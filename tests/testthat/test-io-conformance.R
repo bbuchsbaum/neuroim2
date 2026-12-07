@@ -417,11 +417,11 @@ test_that("a truncated file says what was expected and what arrived", {
 test_that("a file that is not an image is rejected with the reason", {
   f <- tempfile(fileext = ".nii")
   writeBin(as.raw(rep(0L, 400)), f)
-  expect_error(read_header(f), "does\\s+not\\s+start with a NIfTI")
+  expect_error(read_header(f), "does\\s+not\\s+start\\s+with\\s+a\\s+NIfTI")
 
   g <- tempfile(fileext = ".nii")
   writeBin(as.raw(rep(0L, 3)), g)
-  expect_error(read_header(g), "3 bytes long")
+  expect_error(read_header(g), "3\\s+bytes\\s+long")
 })
 
 # ---------------------------------------------------------------------------

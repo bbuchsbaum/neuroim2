@@ -1,3 +1,8 @@
+# neuroim2 0.19.2
+
+* The tests for invalid NIfTI headers now accept line breaks in the error
+  messages. This fixes the failures on CRAN's macOS checks.
+
 # neuroim2 0.19.1
 
 * Dense `vectors()` iteration now extracts its underlying array once, avoiding
