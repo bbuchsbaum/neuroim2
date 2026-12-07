@@ -1,6 +1,8 @@
 name: release-preflight
 
 on:
+  push:
+    branches: [release/cran-0.19.2]
   pull_request:
     branches: [master]
 
@@ -17,13 +19,13 @@ env:
 
 jobs:
   source-build:
-    if: startsWith(github.head_ref, 'release/cran-')
+    if: startsWith(github.head_ref || github.ref_name, 'release/cran-')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
@@ -71,20 +73,20 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-build-${{ github.event.pull_request.head.sha }}
+          name: release-build-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/release-evidence
           retention-days: 30
 
 
   source-check:
-    if: startsWith(github.head_ref, 'release/cran-')
+    if: startsWith(github.head_ref || github.ref_name, 'release/cran-')
     needs: source-build
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -102,7 +104,7 @@ jobs:
           needs: check
       - uses: actions/download-artifact@v4
         with:
-          name: release-build-${{ github.event.pull_request.head.sha }}
+          name: release-build-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/release-evidence
       - name: Check exact release-built tarball with R-devel, including manual and vignettes
         env:
@@ -113,12 +115,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-source-${{ github.event.pull_request.head.sha }}
+          name: release-source-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/release-evidence
           retention-days: 30
 
   rhub-setup:
-    if: startsWith(github.head_ref, 'release/cran-')
+    if: startsWith(github.head_ref || github.ref_name, 'release/cran-')
     needs: source-build
     runs-on: ubuntu-latest
     outputs:
@@ -147,10 +149,10 @@ jobs:
     steps:
       - uses: r-hub/actions/checkout@v1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Verify the exact candidate from the container's R process
         env:
-          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         shell: Rscript {0}
         run: |
           # R and checkout can use different home directories in containers.
@@ -183,7 +185,7 @@ jobs:
           R CMD Rd2pdf --no-preview --force --output="$RELEASE_OUT/rhub-manual-smoke.pdf" .
       - uses: actions/download-artifact@v4
         with:
-          name: release-build-${{ github.event.pull_request.head.sha }}
+          name: release-build-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ env.RELEASE_OUT }}
       # R-hub's default runner rebuilds sources and omits the manual. Its
       # supported custom script checks our unchanged release-built tarball.
@@ -200,19 +202,19 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: release-rhub-${{ matrix.config.label }}-${{ github.event.pull_request.head.sha }}
+          name: release-rhub-${{ matrix.config.label }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ env.RELEASE_OUT }}
           retention-days: 30
 
   downstream:
-    if: startsWith(github.head_ref, 'release/cran-')
+    if: startsWith(github.head_ref || github.ref_name, 'release/cran-')
     needs: source-check
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: r-lib/actions/setup-pandoc@v2
       - uses: r-lib/actions/setup-r@v2
         with:
@@ -223,7 +225,7 @@ jobs:
           needs: check
       - uses: actions/download-artifact@v4
         with:
-          name: release-source-${{ github.event.pull_request.head.sha }}
+          name: release-source-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/release-evidence
       - name: CRAN reverse dependency comparison and pinned lab integration
         env:
@@ -234,6 +236,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: release-downstream-${{ github.event.pull_request.head.sha }}
+          name: release-downstream-${{ github.event.pull_request.head.sha || github.sha }}
           path: ${{ runner.temp }}/downstream-evidence
           retention-days: 30
