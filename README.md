@@ -147,9 +147,9 @@ all.equal(trans(read_vol(out)), trans(r_map))    # geometry survives the round t
   `read_vol()`, `read_vec()`, `read_header()`, `write_vol()`,
   `write_vec()`
 - **Dense CIFTI-2 (experimental)** – Open a scalar, label or time-series
-  file with `read_cifti()`, list its brain models with `cifti_structures()`,
-  and use `cifti_values(x, structure = "CORTEX_LEFT")` to read just that
-  structure. Rows are measurements and columns are sampled vertices or voxels.
+  file with `x <- neuroim2::read_cifti(path)`. Use `x[2:4, ]` for measurement
+  rows, `as_neurovec(x)` for the sampled voxels, or
+  `surface_values(x, "left", maps = 1)` for one map in mesh vertex order.
   Install `xml2` to use the reader.
 - **Containers** – `NeuroVol` (3D) and `NeuroVec` (4D), each in dense,
   sparse, memory-mapped, file-backed and clustered (parcel) forms that

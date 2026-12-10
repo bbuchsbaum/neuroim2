@@ -281,6 +281,9 @@ reference:
   - read_vol
   - read_image
   - read_cifti
+  - cifti-subset
+  - as_neurovec
+  - surface_values
   - as_neuro
   - write_elements
   - write_vec

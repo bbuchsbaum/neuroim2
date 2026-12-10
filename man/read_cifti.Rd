@@ -61,8 +61,10 @@ and the total number of vertices. Supply the matching mesh for rendering.
 }
 \examples{
 \dontrun{
-x <- read_cifti("run.dtseries.nii")
+x <- neuroim2::read_cifti("run.dtseries.nii")
 cifti_structures(x)
-cifti_values(x, maps = 2:4, structure = "CORTEX_LEFT")
+x[2:4, ]
+surface_values(x, "left", maps = 2:4)
+as_neurovec(x, structure = "THALAMUS_LEFT")
 }
 }

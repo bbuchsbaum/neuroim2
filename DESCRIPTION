@@ -40,6 +40,7 @@ Collate:
     'cgb.R'
     'cgb_nuisance.R'
     'cifti.R'
+    'cifti_access.R'
     'cifti_axes.R'
     'cifti_values.R'
     'clustered_neurovec.R'

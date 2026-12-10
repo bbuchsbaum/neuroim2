@@ -58,14 +58,14 @@ setGeneric("header", function(x) standardGeneric("header"))
   hdr <- if (.hasSlot(mi, "header") && is.list(mi@header)) mi@header else list()
   dims <- as.integer(dim(mi))
 
-  # pixdim: from header if available, else reconstruct from spacing
+  # Image objects carry spatial geometry in NeuroSpace; file metadata
+  # stores the same quantities directly in its slots.
+  geometry <- if (is(mi, "NeuroObj")) space(mi) else mi
+  spacing <- as.numeric(geometry@spacing)
+  origin_val <- as.numeric(geometry@origin)
   pixdim <- if (!is.null(hdr$pixdim)) as.numeric(hdr$pixdim) else {
-    sp <- if (.hasSlot(mi, "spacing")) as.numeric(mi@spacing) else numeric(0)
-    c(0, sp, rep(0, max(0, 4 - length(sp))))
+    c(0, spacing, rep(0, max(0, 4 - length(spacing))))
   }
-
-  spacing <- if (.hasSlot(mi, "spacing")) as.numeric(mi@spacing) else numeric(0)
-  origin_val <- if (.hasSlot(mi, "origin")) as.numeric(mi@origin) else numeric(0)
   tx <- trans(mi)
 
   # sform: already a 4x4 matrix in the header list for NIFTIMetaInfo

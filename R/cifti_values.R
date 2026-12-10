@@ -65,12 +65,17 @@ cifti_values <- function(x, maps = NULL, grayordinates = NULL, structure = NULL)
   as.integer(index)
 }
 
-.cifti_structure_indices <- function(structures, structure) {
+.cifti_structure_name <- function(structure) {
   if (!is.character(structure) || length(structure) != 1L || is.na(structure) || !nzchar(structure)) {
     cli::cli_abort("{.arg structure} must be one non-empty CIFTI structure name.")
   }
   name <- toupper(structure)
   if (!startsWith(name, "CIFTI_STRUCTURE_")) name <- paste0("CIFTI_STRUCTURE_", name)
+  name
+}
+
+.cifti_structure_indices <- function(structures, structure) {
+  name <- .cifti_structure_name(structure)
   hit <- which(toupper(structures$structure) == name)
   if (!length(hit)) cli::cli_abort("CIFTI structure {.val {structure}} is not present.")
   unlist(Map(function(offset, count) seq.int(as.integer(offset) + 1L,
