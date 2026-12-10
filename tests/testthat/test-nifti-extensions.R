@@ -216,3 +216,42 @@ test_that("NiftiExtensionCodes contains expected codes", {
   expect_equal(NiftiExtensionCodes["AFNI"], c(AFNI = 4L))
   expect_equal(NiftiExtensionCodes["comment"], c(comment = 6L))
 })
+
+test_that("extension scanning stops exactly at the payload in both NIfTI versions", {
+  vol <- DenseNeuroVol(array(1:8, c(2L, 2L, 2L)), NeuroSpace(c(2L, 2L, 2L)))
+  path <- tempfile(fileext = ".nii")
+  on.exit(unlink(path))
+  for (version in 1:2) {
+    ext <- list(NiftiExtension(6L, "first"), NiftiExtension(6L, "second"))
+    hdr <- as_nifti_header(vol, path, extensions = ext, version = version)
+    write_nifti_header(hdr, file(path, "wb"))
+    # End the file at the declared payload. Even one extra header read would fail.
+    expect_equal(file.size(path), hdr$vox_offset)
+    expect_equal(hdr$vox_offset %% 16, 0)
+    expect_silent(parsed <- read_nifti_header(path))
+    expect_equal(vapply(parsed$extensions, parse_extension, character(1)), c("first", "second"))
+  }
+  ref <- test_path("fixtures", "cifti", "two-map.dscalar.nii")
+  expect_silent(h <- read_nifti_header(ref))
+  expect_setequal(vapply(h$extensions, function(ext) ext@ecode, integer(1)), c(6L, 32L))
+  expect_equal(h$vox_offset, 2016)
+  expect_equal(h$vox_offset %% 16, 0)
+})
+
+test_that("a short extension header leaves ordinary NIfTI voxel data readable", {
+  path <- tempfile(fileext = ".nii")
+  on.exit(unlink(path))
+  values <- array(1:16, c(2L, 2L, 2L, 2L))
+  RNifti::writeNifti(values, path, version = 1L, datatype = "int16")
+  h <- read_nifti_header(path)
+  bytes <- readBin(path, "raw", file.size(path))
+  header <- bytes[seq_len(348L)]
+  header[109:112] <- writeBin(356, raw(), size = 4L, endian = h$endian)
+  payload <- bytes[seq.int(h$vox_offset + 1L, length(bytes))]
+  writeBin(c(header, as.raw(1), raw(7L), payload), path)
+
+  expect_warning(vol <- read_vol(path, index = 2L), "extension header at byte 352")
+  expect_equal(as.array(vol), values[, , , 2L])
+  expect_warning(vec <- read_vec(path), "extension header at byte 352")
+  expect_equal(as.array(vec), values)
+})

@@ -403,7 +403,7 @@ NeuroVecSource <- function(file_name, indices=NULL, mask=NULL) {
 	  cli::cli_abort("File {.path {file_name}} does not exist.")
 	}
 
-	meta_info <- read_header(file_name)
+	meta_info <- .read_volume_header(file_name)
 	meta_info <- .collapse_degenerate_4th_axis(meta_info)
 
 	if (!is.null(indices) && max(indices) > 1) {
@@ -1417,6 +1417,8 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
     for (i in seq_along(file_name)) {
       fname <- file_name[i]
       if (endsWith(fname, ".gz")) {
+        # Reject CIFTI before inflating a potentially large payload.
+        .read_volume_header(fname)
         if (!requireNamespace("R.utils")) {
           stop("must install 'R.utils' to enable temporary gzip decompression")
         }

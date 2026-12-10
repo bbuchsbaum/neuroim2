@@ -62,7 +62,7 @@ FileBackedNeuroVec <- function(file_name, label = basename(file_name)) {
     cli::cli_abort("File {.path {file_name}} does not exist.")
   }
 
-  meta <- read_header(file_name)
+  meta <- .read_volume_header(file_name)
   if (length(meta@dims) != 4) {
     cli::cli_abort("Input data must be 4-dimensional (3D + time), not {length(meta@dims)}D.")
   }

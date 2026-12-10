@@ -36,6 +36,7 @@ details. Ignored for 3D and 5D dispatch.}
 \value{
 The return type depends on dispatch:
 \itemize{
+  \item \strong{CIFTI dispatch}: a file-backed \code{\linkS4class{CiftiImage}}.
   \item \strong{3D dispatch} (single effectively-3D file, or \code{type = "vol"}):
         a \code{\linkS4class{DenseNeuroVol}}.
   \item \strong{4D dispatch} (single 4D file, or \code{type = "vec"} with one file):
@@ -63,6 +64,8 @@ Auto-dispatch (\code{type = "auto"}) uses the following rules:
         so the result is a \code{\linkS4class{NeuroVecSeq}} regardless of
         whether the individual files are 3D, 4D, or a mix. See
         \code{\link{read_vec}} for the return-type details.
+  \item Single dense CIFTI-2 file: routed to \code{\link{read_cifti}}, returning
+        a file-backed \code{\linkS4class{CiftiImage}}. Use \code{\link{cifti_values}} for selections.
   \item Single file with a 5th dimension \code{> 1}: routed to
         \code{\link{read_hyper_vec}}, returning a \code{\linkS4class{NeuroHyperVec}}.
   \item Single file with a 4th dimension \code{> 1}: routed to

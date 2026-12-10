@@ -639,7 +639,7 @@ createNIfTIHeader <- function(oneFile=TRUE, file_name=NULL) {
 
 #' @keywords internal
 #' @noRd
-read_nifti_header <- function(fname, read_extensions = TRUE) {
+read_nifti_header <- function(fname, read_extensions = TRUE, strict_extensions = FALSE) {
 	header <- list()
 	header$file_type <- "NIfTI"
 
@@ -696,7 +696,10 @@ read_nifti_header <- function(fname, read_extensions = TRUE) {
 	# single-file layout.
 	hdr_size <- .nifti_header_size(ev$version)
 	if (read_extensions && header$onefile && header$vox_offset > hdr_size + 4) {
-		header$extensions <- read_nifti_extensions(conn, header$vox_offset, endian)
+		file_size <- if (header$encoding == "binary") file.size(fname) else Inf
+		header$extensions <- read_nifti_extensions(conn, header$vox_offset, endian,
+		                                            hdr_size + 4, file_size,
+		                                            strict_extensions || .is_cifti_header(header))
 	} else {
 		header$extensions <- new("NiftiExtensionList")
 	}
@@ -760,10 +763,12 @@ read_nifti_header <- function(fname, read_extensions = TRUE) {
 #' @keywords internal
 #' @noRd
 .read_nifti2_fields <- function(conn, header, endian) {
-	header$magic <- .bytes_to_string(readBin(conn, integer(), n=8, size=1, signed=FALSE))
+	header$magic_bytes <- readBin(conn, "raw", n = 8L)
+	header$magic <- .bytes_to_string(header$magic_bytes)
 	header$datatype <- readBin(conn, integer(), n=1, size=2, endian=endian)
 	header$bitpix <- readBin(conn, integer(), n=1, size=2, endian=endian)
 	header$dimensions <- .read_int64(conn, 8L, endian)
+	header$declared_dimensions <- header$dimensions
 	header <- .normalize_nifti_dims(header)
 
 	header$intent1 <- readBin(conn, double(), n=1, size=8, endian=endian)

@@ -120,6 +120,7 @@ reference:
   desc: |
     S4 classes for various neuroimaging objects
   contents:
+  - CiftiImage-class
   - BinaryReader-class
   - ColumnReader-class
   - FileBackedNeuroVec-class
@@ -279,6 +280,10 @@ reference:
   - read_vec
   - read_vol
   - read_image
+  - read_cifti
+  - cifti-subset
+  - as_neurovec
+  - surface_values
   - as_neuro
   - write_elements
   - write_vec

@@ -1,5 +1,10 @@
-# neuroim2 0.19.1.9000
+# neuroim2 0.19.2.9000
 
+* Experimental dense CIFTI-2 support reads scalar, label and time-series files.
+  Open with `neuroim2::read_cifti()` and index by measurement and grayordinate.
+  `as_neurovec()` extracts the sampled voxels and `surface_values()` returns
+  cortical values in mesh vertex order. `read_image()` recognizes CIFTI
+  before volumetric dispatch. CIFTI metadata requires the suggested xml2 package.
 * Slice labels in `plot_overlay()` and `plot_montage()` no longer sit on the
   anatomy in small tiles. The label has a fixed physical size while the crop
   margin around the head is proportional to the head, so with many slices in

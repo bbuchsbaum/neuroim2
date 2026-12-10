@@ -127,6 +127,11 @@ unlink(out)
 ## What is in the package
 
 - **Reading and writing** -- NIfTI (`.nii`, `.nii.gz`) and AFNI (`.HEAD`/`.BRIK`), with header inspection before you load: `read_vol()`, `read_vec()`, `read_header()`, `write_vol()`, `write_vec()`
+- **Dense CIFTI-2 (experimental)** -- Open a scalar, label or time-series
+  file with `x <- neuroim2::read_cifti(path)`. Use `x[2:4, ]` for measurement
+  rows, `as_neurovec(x)` for the sampled voxels, or
+  `surface_values(x, "left", maps = 1)` for one map in mesh vertex order.
+  Install `xml2` to use the reader.
 - **Containers** -- `NeuroVol` (3D) and `NeuroVec` (4D), each in dense, sparse, memory-mapped, file-backed and clustered (parcel) forms that share one interface
 - **Coordinates** -- conversion between linear index, grid index and world millimetres, orientation codes, reorientation and deobliquing
 - **Regions and searchlights** -- spherical, cuboid and parcel ROIs; exhaustive, random and clustered searchlights, in parallel if you want

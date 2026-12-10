@@ -1,7 +1,7 @@
 Package: neuroim2
 Type: Package
 Title: Data Structures for Brain Imaging Data
-Version: 0.19.1.9000
+Version: 0.19.2.9000
 LinkingTo: 
   Rcpp,
   RcppArmadillo,
@@ -39,6 +39,10 @@ Collate:
     'binary_io.R'
     'cgb.R'
     'cgb_nuisance.R'
+    'cifti.R'
+    'cifti_access.R'
+    'cifti_axes.R'
+    'cifti_values.R'
     'clustered_neurovec.R'
     'clustervol.R'
     'common.R'
@@ -123,6 +127,7 @@ Suggests:
     spelling,
     systemfonts,
     vdiffr,
+    withr,
     xml2
 URL: https://github.com/bbuchsbaum/neuroim2,
     https://bbuchsbaum.github.io/neuroim2/
