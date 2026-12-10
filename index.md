@@ -149,6 +149,11 @@ all.equal(trans(read_vol(out)), trans(r_map))    # geometry survives the round t
   [`read_header()`](https://bbuchsbaum.github.io/neuroim2/reference/read_header.md),
   [`write_vol()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vol-methods.md),
   [`write_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vec-methods.md)
+- **Dense CIFTI-2 (experimental)** – Open a scalar, label or time-series
+  file with `x <- neuroim2::read_cifti(path)`. Use `x[2:4, ]` for
+  measurement rows, `as_neurovec(x)` for the sampled voxels, or
+  `surface_values(x, "left", maps = 1)` for one map in mesh vertex
+  order. Install `xml2` to use the reader.
 - **Containers** – `NeuroVol` (3D) and `NeuroVec` (4D), each in dense,
   sparse, memory-mapped, file-backed and clustered (parcel) forms that
   share one interface

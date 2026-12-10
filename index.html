@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="index.html">neuroim2</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -148,6 +148,8 @@
 <li>
 <strong>Reading and writing</strong> – NIfTI (<code>.nii</code>, <code>.nii.gz</code>) and AFNI (<code>.HEAD</code>/<code>.BRIK</code>), with header inspection before you load: <code><a href="reference/read_vol.html">read_vol()</a></code>, <code><a href="reference/read_vec.html">read_vec()</a></code>, <code><a href="reference/read_header.html">read_header()</a></code>, <code><a href="reference/write_vol-methods.html">write_vol()</a></code>, <code><a href="reference/write_vec-methods.html">write_vec()</a></code>
 </li>
+<li>
+<strong>Dense CIFTI-2 (experimental)</strong> – Open a scalar, label or time-series file with <code>x &lt;- neuroim2::read_cifti(path)</code>. Use <code>x[2:4, ]</code> for measurement rows, <code>as_neurovec(x)</code> for the sampled voxels, or <code>surface_values(x, "left", maps = 1)</code> for one map in mesh vertex order. Install <code>xml2</code> to use the reader.</li>
 <li>
 <strong>Containers</strong> – <code>NeuroVol</code> (3D) and <code>NeuroVec</code> (4D), each in dense, sparse, memory-mapped, file-backed and clustered (parcel) forms that share one interface</li>
 <li>

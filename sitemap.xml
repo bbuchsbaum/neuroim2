@@ -33,6 +33,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/BinaryReader.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/BinaryWriter-class.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/BinaryWriter.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVec-class.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVec.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVol-class.html</loc></url>
@@ -127,6 +128,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/as_canonical.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/as_mmap.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/as_neurovec.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/as_nifti_header.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/automask-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/axcodes-methods.html</loc></url>
@@ -140,6 +142,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/cgb_make_graph.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/cgb_smooth.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/cgb_smooth_loro.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/cifti-subset.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/clip_level-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/close-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/cluster_searchlight_series.html</loc></url>
@@ -238,6 +241,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/print.neuro_fig.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/quaternToMatrix.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/random_searchlight.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/read_columns-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/read_elements-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/read_header.html</loc></url>
@@ -283,6 +287,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/sub_clusters.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/summary-neuro-methods.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/surface_values.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/temporal_access-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/theme_neuro.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/trans-methods.html</loc></url>

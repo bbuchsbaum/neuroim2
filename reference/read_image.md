@@ -63,6 +63,9 @@ read_image(
 
 The return type depends on dispatch:
 
+- **CIFTI dispatch**: a file-backed
+  [`CiftiImage`](https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.md).
+
 - **3D dispatch** (single effectively-3D file, or `type = "vol"`): a
   [`DenseNeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/DenseNeuroVol-class.md).
 
@@ -92,6 +95,14 @@ Auto-dispatch (`type = "auto"`) uses the following rules:
   regardless of whether the individual files are 3D, 4D, or a mix. See
   [`read_vec`](https://bbuchsbaum.github.io/neuroim2/reference/read_vec.md)
   for the return-type details.
+
+- Single dense CIFTI-2 file: routed to
+  [`read_cifti`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md),
+  returning a file-backed
+  [`CiftiImage`](https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.md).
+  Use
+  [`cifti_values`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md)
+  for selections.
 
 - Single file with a 5th dimension `> 1`: routed to
   [`read_hyper_vec`](https://bbuchsbaum.github.io/neuroim2/reference/read_hyper_vec.md),

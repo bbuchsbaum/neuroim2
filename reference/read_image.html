@@ -13,7 +13,7 @@ read_hyper_vec for 5D data."><link href="../albers.css" rel="stylesheet"><script
 
     <a class="navbar-brand me-2" href="../index.html">neuroim2</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -97,7 +97,8 @@ details. Ignored for 3D and 5D dispatch.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>The return type depends on dispatch:</p><ul><li><p><strong>3D dispatch</strong> (single effectively-3D file, or <code>type = "vol"</code>):
+    <p>The return type depends on dispatch:</p><ul><li><p><strong>CIFTI dispatch</strong>: a file-backed <code><a href="CiftiImage-class.html">CiftiImage</a></code>.</p></li>
+<li><p><strong>3D dispatch</strong> (single effectively-3D file, or <code>type = "vol"</code>):
         a <code><a href="DenseNeuroVol-class.html">DenseNeuroVol</a></code>.</p></li>
 <li><p><strong>4D dispatch</strong> (single 4D file, or <code>type = "vec"</code> with one file):
         a <code><a href="NeuroVec-class.html">NeuroVec</a></code> (concrete subclass depends on <code>mode</code>).</p></li>
@@ -116,6 +117,8 @@ details. Ignored for 3D and 5D dispatch.</p></dd>
         so the result is a <code><a href="NeuroVecSeq-class.html">NeuroVecSeq</a></code> regardless of
         whether the individual files are 3D, 4D, or a mix. See
         <code><a href="read_vec.html">read_vec</a></code> for the return-type details.</p></li>
+<li><p>Single dense CIFTI-2 file: routed to <code><a href="read_cifti.html">read_cifti</a></code>, returning
+        a file-backed <code><a href="CiftiImage-class.html">CiftiImage</a></code>. Use <code><a href="read_cifti.html">cifti_values</a></code> for selections.</p></li>
 <li><p>Single file with a 5th dimension <code>&gt; 1</code>: routed to
         <code><a href="read_hyper_vec.html">read_hyper_vec</a></code>, returning a <code><a href="NeuroHyperVec-class.html">NeuroHyperVec</a></code>.</p></li>
 <li><p>Single file with a 4th dimension <code>&gt; 1</code>: routed to

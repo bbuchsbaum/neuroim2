@@ -182,6 +182,9 @@ Constructors for creating and initializing various neuroimaging objects
 
 S4 classes for various neuroimaging objects
 
+- [`dim(`*`<CiftiImage>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.md)
+  [`show(`*`<CiftiImage>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.md)
+  : A file-backed dense CIFTI-2 image
 - [`BinaryReader-class`](https://bbuchsbaum.github.io/neuroim2/reference/BinaryReader-class.md)
   : BinaryReader Class
 - [`ColumnReader-class`](https://bbuchsbaum.github.io/neuroim2/reference/ColumnReader-class.md)
@@ -632,6 +635,21 @@ Methods for input-output operations
 - [`read_image()`](https://bbuchsbaum.github.io/neuroim2/reference/read_image.md)
   : read_image
 
+- [`read_cifti()`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md)
+  [`cifti_axes()`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md)
+  [`cifti_structures()`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md)
+  [`cifti_values()`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md)
+  : Read a dense CIFTI-2 image
+
+- [`` `[`( ``*`<CiftiImage>`*`,`*`<ANY>`*`,`*`<ANY>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/cifti-subset.md)
+  : Index measurements and grayordinates in a dense CIFTI image
+
+- [`as_neurovec()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neurovec.md)
+  : Extract the voxel models of a dense CIFTI image
+
+- [`surface_values()`](https://bbuchsbaum.github.io/neuroim2/reference/surface_values.md)
+  : Extract CIFTI values in cortical mesh vertex order
+
 - [`as_neuro()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md)
   [`as_nifti()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md)
   [`asNifti(`*`<NeuroObj>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md)
@@ -716,6 +734,9 @@ Miscellaneous methods and functions
 - [`` `[[`( ``*`<AbstractSparseNeuroVec>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/SparseNeuroVec-methods.md)
   : \[\[
 
+- [`` `[`( ``*`<CiftiImage>`*`,`*`<ANY>`*`,`*`<ANY>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/cifti-subset.md)
+  : Index measurements and grayordinates in a dense CIFTI image
+
 - [`` `[`( ``*`<DenseNeuroVec>`*`,`*`<numeric>`*`,`*`<numeric>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/extract-methods.md)
   [`` `[`( ``*`<DenseNeuroVol>`*`,`*`<numeric>`*`,`*`<missing>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/extract-methods.md)
   [`` `[`( ``*`<DenseNeuroVol>`*`,`*`<integer>`*`,`*`<missing>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/extract-methods.md)
@@ -754,6 +775,10 @@ Miscellaneous methods and functions
   [`` `[`( ``*`<ClusteredNeuroVec>`*`,`*`<missing>`*`,`*`<missing>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/extractor4d.md)
   [`` `[`( ``*`<ClusteredNeuroVec>`*`,`*`<numeric>`*`,`*`<numeric>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/extractor4d.md)
   : Array-like access for 4-dimensional data structures
+
+- [`dim(`*`<CiftiImage>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.md)
+  [`show(`*`<CiftiImage>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/CiftiImage-class.md)
+  : A file-backed dense CIFTI-2 image
 
 - [`dim(`*`<ClusteredNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/dim-methods.md)
   [`dim(`*`<FileMetaInfo>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/dim-methods.md)
@@ -906,6 +931,9 @@ Miscellaneous methods and functions
   [`as_nifti()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md)
   [`asNifti(`*`<NeuroObj>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md)
   : Convert between neuroim2 objects and RNifti / oro.nifti images
+
+- [`as_neurovec()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neurovec.md)
+  : Extract the voxel models of a dense CIFTI image
 
 - [`as_nifti_header()`](https://bbuchsbaum.github.io/neuroim2/reference/as_nifti_header.md)
   : Construct a Minimal NIfTI-1 Header from a NeuroVol

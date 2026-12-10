@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">neuroim2</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.1.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.19.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -475,6 +475,13 @@
 
 
       <dl><dt>
+
+          <code><a href="CiftiImage-class.html">dim(<i>&lt;CiftiImage&gt;</i>)</a></code> <code><a href="CiftiImage-class.html">show(<i>&lt;CiftiImage&gt;</i>)</a></code>
+
+        </dt>
+        <dd>A file-backed dense CIFTI-2 image</dd>
+
+        <dt>
 
           <code><a href="BinaryReader-class.html">BinaryReader-class</a></code>
 
@@ -1465,6 +1472,34 @@
 
         <dt>
 
+          <code><a href="read_cifti.html">read_cifti()</a></code> <code><a href="read_cifti.html">cifti_axes()</a></code> <code><a href="read_cifti.html">cifti_structures()</a></code> <code><a href="read_cifti.html">cifti_values()</a></code>
+
+        </dt>
+        <dd>Read a dense CIFTI-2 image</dd>
+
+        <dt>
+
+          <code><a href="cifti-subset.html">`[`(<i>&lt;CiftiImage&gt;</i>,<i>&lt;ANY&gt;</i>,<i>&lt;ANY&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Index measurements and grayordinates in a dense CIFTI image</dd>
+
+        <dt>
+
+          <code><a href="as_neurovec.html">as_neurovec()</a></code>
+
+        </dt>
+        <dd>Extract the voxel models of a dense CIFTI image</dd>
+
+        <dt>
+
+          <code><a href="surface_values.html">surface_values()</a></code>
+
+        </dt>
+        <dd>Extract CIFTI values in cortical mesh vertex order</dd>
+
+        <dt>
+
           <code><a href="as_neuro.html">as_neuro()</a></code> <code><a href="as_neuro.html">as_nifti()</a></code> <code><a href="as_neuro.html">asNifti(<i>&lt;NeuroObj&gt;</i>)</a></code>
 
         </dt>
@@ -1651,6 +1686,13 @@
 
         <dt>
 
+          <code><a href="cifti-subset.html">`[`(<i>&lt;CiftiImage&gt;</i>,<i>&lt;ANY&gt;</i>,<i>&lt;ANY&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Index measurements and grayordinates in a dense CIFTI image</dd>
+
+        <dt>
+
           <code><a href="extract-methods.html">`[`(<i>&lt;DenseNeuroVec&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;DenseNeuroVol&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;DenseNeuroVol&gt;</i>,<i>&lt;integer&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[[`(<i>&lt;NeuroVec&gt;</i>,<i>&lt;numeric&gt;</i>)</a></code> <code><a href="extract-methods.html">`[[`(<i>&lt;NeuroVec&gt;</i>,<i>&lt;character&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;NeuroVol&gt;</i>,<i>&lt;ROICoords&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;NeuroVol&gt;</i>,<i>&lt;ROIVol&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;DenseNeuroVol&gt;</i>,<i>&lt;ROIVol&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;SparseNeuroVol&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;logical&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;ROICoords&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;matrix&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;logical&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;ROICoords&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROIVol&gt;</i>,<i>&lt;matrix&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;ROICoords&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;missing&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code> <code><a href="extract-methods.html">`[`(<i>&lt;AbstractSparseNeuroVec&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;numeric&gt;</i>,<i>&lt;ANY&gt;</i>)</a></code>
 
         </dt>
@@ -1669,6 +1711,13 @@
 
         </dt>
         <dd>Array-like access for 4-dimensional data structures</dd>
+
+        <dt>
+
+          <code><a href="CiftiImage-class.html">dim(<i>&lt;CiftiImage&gt;</i>)</a></code> <code><a href="CiftiImage-class.html">show(<i>&lt;CiftiImage&gt;</i>)</a></code>
+
+        </dt>
+        <dd>A file-backed dense CIFTI-2 image</dd>
 
         <dt>
 
@@ -1872,6 +1921,13 @@
 
         </dt>
         <dd>Convert between neuroim2 objects and RNifti / oro.nifti images</dd>
+
+        <dt>
+
+          <code><a href="as_neurovec.html">as_neurovec()</a></code>
+
+        </dt>
+        <dd>Extract the voxel models of a dense CIFTI image</dd>
 
         <dt>
 
