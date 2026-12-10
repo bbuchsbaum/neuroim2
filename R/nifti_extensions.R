@@ -82,32 +82,60 @@ NiftiExtension <- function(ecode, data) {
 #' @param endian Header byte order.
 #' @param start Offset of the first block, including the four-byte extender.
 #' @param file_size Physical file size for uncompressed inputs.
+#' @param strict Report malformed extensions as errors on the CIFTI path.
 #' @keywords internal
 #' @noRd
-read_nifti_extensions <- function(conn, vox_offset, endian, start = 352, file_size = Inf) {
-  extender <- readBin(conn, "raw", 4L)
-  if (length(extender) != 4L) stop("Truncated NIfTI extension flag.")
+read_nifti_extensions <- function(conn, vox_offset, endian, start = 352,
+                                  file_size = Inf, strict = FALSE) {
   blocks <- list()
-  if (extender[1L] != as.raw(0)) {
-    pos <- as.double(start)
-    while (pos < vox_offset) {
-      if (min(vox_offset, file_size) - pos < 8) {
-        stop("Truncated NIfTI extension header at byte ", pos, ".")
-      }
-      fields <- readBin(conn, integer(), 2L, size = 4L, endian = endian)
-      if (length(fields) != 2L) stop("Truncated NIfTI extension header at byte ", pos, ".")
-      size <- fields[1L]
-      if (is.na(size) || size < 16L || size %% 16L != 0L || pos + size > vox_offset) {
-        warning("Invalid NIfTI extension size at byte ", pos, ". Stopping extension read.")
-        break
-      }
-      if (pos + size > file_size) stop("Truncated NIfTI extension at byte ", pos, ".")
-      data <- readBin(conn, "raw", size - 8L)
-      if (length(data) != size - 8L) stop("Truncated NIfTI extension at byte ", pos, ".")
-      blocks[[length(blocks) + 1L]] <- new("NiftiExtension", ecode = fields[2L],
-                                           esize = size, edata = data)
-      pos <- pos + size
+  problem <- function(message) {
+    if (strict) cli::cli_abort("{message}")
+    warning(message, " Stopping extension read.", call. = FALSE)
+    new("NiftiExtensionList", blocks)
+  }
+
+  extender <- readBin(conn, "raw", 4L)
+  if (length(extender) != 4L) return(problem("Truncated NIfTI extension flag."))
+  if (extender[1L] == as.raw(0)) return(new("NiftiExtensionList"))
+
+  pos <- as.double(start)
+  while (pos < vox_offset) {
+    if (min(vox_offset, file_size) - pos < 8) {
+      return(problem(sprintf("Truncated NIfTI extension header at byte %.0f.", pos)))
     }
+    fields <- readBin(conn, integer(), 2L, size = 4L, endian = endian)
+    if (length(fields) != 2L) {
+      return(problem(sprintf("Truncated NIfTI extension header at byte %.0f.", pos)))
+    }
+    if (isTRUE(fields[2L] == 32L)) strict <- TRUE
+    size <- fields[1L]
+    if (strict && length(blocks) && identical(fields, c(0L, 0L))) {
+      # Some files zero-fill the gap after the last extension. Verify all of
+      # that gap before accepting it, without touching the payload.
+      remaining <- vox_offset - pos - 8
+      while (remaining > 0) {
+        n <- min(remaining, 65536L)
+        padding <- readBin(conn, "raw", n)
+        if (length(padding) != n || any(padding != as.raw(0))) {
+          return(problem(sprintf("Invalid CIFTI extension padding at byte %.0f.", pos)))
+        }
+        remaining <- remaining - n
+      }
+      break
+    }
+    if (is.na(size) || size < 16L || size %% 16L != 0L || pos + size > vox_offset) {
+      return(problem(sprintf("Invalid NIfTI extension size at byte %.0f.", pos)))
+    }
+    if (pos + size > file_size) {
+      return(problem(sprintf("Truncated NIfTI extension at byte %.0f.", pos)))
+    }
+    data <- readBin(conn, "raw", size - 8L)
+    if (length(data) != size - 8L) {
+      return(problem(sprintf("Truncated NIfTI extension at byte %.0f.", pos)))
+    }
+    blocks[[length(blocks) + 1L]] <- new("NiftiExtension", ecode = fields[2L],
+                                         esize = size, edata = data)
+    pos <- pos + size
   }
   new("NiftiExtensionList", blocks)
 }

@@ -1,7 +1,8 @@
 #' @param x A \code{CiftiImage} returned by \code{read_cifti()}.
 #' @param maps Map, scalar, or series indices.  \code{NULL} selects all maps.
 #' @param grayordinates One-based dense-grayordinate indices.  \code{NULL}
-#'   selects all grayordinates.
+#'   selects all grayordinates in scope. If a structure is supplied, every
+#'   explicit index must belong to it. Order and duplicates are preserved.
 #' @param structure Optional CIFTI structure name, with or without the
 #'   \code{CIFTI_STRUCTURE_} prefix.
 #' @export
@@ -17,18 +18,28 @@ cifti_values <- function(x, maps = NULL, grayordinates = NULL, structure = NULL)
   grays <- .cifti_indices(grayordinates, dims[2L], "grayordinates")
   if (!is.null(structure)) {
     keep <- .cifti_structure_indices(cifti_structures(x), structure)
-    grays <- if (is.null(grayordinates)) keep else grays[grays %in% keep]
-  }
-  if (!length(maps) || !length(grays)) {
-    return(matrix(numeric(), nrow = length(maps), ncol = length(grays)))
+    if (is.null(grayordinates)) {
+      grays <- keep
+    } else {
+      outside <- grays[!grays %in% keep]
+      if (length(outside)) {
+        cli::cli_abort("Grayordinate {outside[1L]} is outside structure {.val {structure}}.")
+      }
+    }
   }
 
   bytes <- header$bitpix / 8
   expected <- header$vox_offset + prod(as.double(dims)) * bytes
-  size <- file.size(x@path)
-  if (is.na(size) || size < expected) {
-    stop("CIFTI payload is truncated: ", x@path, " needs ", expected - header$vox_offset,
-         " bytes starting at byte ", header$vox_offset, "; file size is ", size, ".")
+  stat <- file.info(x@path, extra_cols = FALSE)
+  if (is.na(stat$size) || stat$size < expected) {
+    cli::cli_abort("CIFTI payload is truncated: {x@path} needs {expected - header$vox_offset} bytes starting at byte {header$vox_offset}. File size is {stat$size}.")
+  }
+  original <- header$source_stat
+  if (!is.null(original) && (stat$size != original$size || stat$mtime != original$mtime)) {
+    cli::cli_abort("CIFTI source has changed since opening. Reopen {.path {x@path}}.")
+  }
+  if (!length(maps) || !length(grays)) {
+    return(matrix(numeric(), nrow = length(maps), ncol = length(grays)))
   }
 
   ordered_maps <- if (is.unsorted(maps, strictly = TRUE)) sort(unique(maps)) else maps
@@ -172,7 +183,9 @@ cifti_values <- function(x, maps = NULL, grayordinates = NULL, structure = NULL)
       cli::cli_abort("CIFTI label map {maps[[row]]} contains a non-finite or non-integer label key.")
     }
     unknown <- setdiff(unique(observed), table$key)
-    if (length(unknown)) cli::cli_abort("CIFTI label map {maps[[row]]} contains keys absent from its label table.")
+    if (length(unknown)) {
+      cli::cli_warn("CIFTI label map {maps[[row]]} contains keys absent from its label table: {.val {unknown}}.")
+    }
   }
   invisible(NULL)
 }

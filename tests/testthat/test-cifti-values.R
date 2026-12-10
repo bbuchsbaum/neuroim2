@@ -18,7 +18,10 @@ test_that("cifti_values validates label keys per selected map", {
   axes$measurements$label_tables[[1]] <- subset(
     axes$measurements$label_tables[[1]], key != -3)
   x@axes <- axes
-  expect_error(cifti_values(x, maps = 1), "absent from its label table")
+  expect_warning(values <- cifti_values(x, maps = c(1L, 1L)),
+                 "absent from its label table.*-3")
+  expect_equal(values, matrix(rep(c(0, -3, -3, 0, -3, 0, -3), each = 2L), 2L))
+  expect_silent(cifti_values(x, maps = 1L, grayordinates = 1L))
   expect_silent(cifti_values(x, maps = 2))
 })
 
@@ -139,4 +142,17 @@ test_that("selection rejects out-of-range double indices without coercion", {
   x <- read_cifti(.cifti_value_fixture("two-map.dscalar.nii"))
   expect_error(cifti_values(x, maps = 1e12), "outside")
   expect_error(cifti_values(x, grayordinates = matrix(1L)), "integer indices")
+})
+
+test_that("explicit grayordinates must all belong to the requested structure", {
+  skip_if_not_installed("xml2")
+  for (file in c("series.dtseries.nii", "reversed.dtseries.nii")) {
+    x <- read_cifti(.cifti_value_fixture(file))
+    expect_error(cifti_values(x, grayordinates = c(1, 6), structure = "CORTEX_RIGHT"),
+                 "6 is outside structure")
+    expect_equal(cifti_values(x, maps = 1L, grayordinates = c(3, 1, 3),
+                              structure = "CORTEX_RIGHT"), matrix(c(2, 0, 2), 1L))
+    expect_equal(dim(cifti_values(x, grayordinates = integer(), structure = "CORTEX_RIGHT")),
+                 c(6L, 0L))
+  }
 })

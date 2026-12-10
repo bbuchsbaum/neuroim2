@@ -23,7 +23,8 @@ cifti_values(x, maps = NULL, grayordinates = NULL, structure = NULL)
 \item{maps}{Map, scalar, or series indices.  \code{NULL} selects all maps.}
 
 \item{grayordinates}{One-based dense-grayordinate indices.  \code{NULL}
-selects all grayordinates.}
+selects all grayordinates in scope. If a structure is supplied, every
+explicit index must belong to it. Order and duplicates are preserved.}
 
 \item{structure}{Optional CIFTI structure name, with or without the
 \code{CIFTI_STRUCTURE_} prefix.}
@@ -41,7 +42,8 @@ and voxel IJKs are zero-based. R selections are one-based.
 \description{
 Open an uncompressed dense scalar, label or time-series file
 with the optional xml2 package. Only the header and mappings are read.
-Keep the source file in place and unchanged while using the descriptor.
+Keep the source file in place while using the descriptor. Reopen it after
+its size or modification time changes.
 }
 \details{
 In a standard dtseries file, each grayordinate's measurements
@@ -49,6 +51,8 @@ occupy one contiguous range. Selecting a structure permits sequential
 reads of that range. Selecting a few measurements across the whole brain
 may stream the entire payload in bounded blocks.
 
+For label maps, integer keys missing from the selected map's table are
+returned unchanged with a warning. Noninteger or nonfinite keys are errors.
 On a series axis, the interval in the stated unit is
 \code{step * 10^exponent}; the first sample is \code{start * 10^exponent}.
 The volume affine maps zero-based IJKs into units of

@@ -610,7 +610,7 @@ read_header <- function(file_name) {
 .read_volume_header <- function(file_name) {
   meta <- read_header(file_name)
   if (is(meta, "NIFTIMetaInfo") && .is_cifti_header(meta@header)) {
-    stop("This file has CIFTI axes. Use read_cifti() and cifti_values() to read its measurements.")
+    cli::cli_abort("This file has CIFTI axes. Use read_cifti() and cifti_values() to read its measurements.")
   }
   meta
 }

@@ -126,6 +126,7 @@ Suggests:
     spelling,
     systemfonts,
     vdiffr,
+    withr,
     xml2
 URL: https://github.com/bbuchsbaum/neuroim2,
     https://bbuchsbaum.github.io/neuroim2/

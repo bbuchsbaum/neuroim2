@@ -639,7 +639,7 @@ createNIfTIHeader <- function(oneFile=TRUE, file_name=NULL) {
 
 #' @keywords internal
 #' @noRd
-read_nifti_header <- function(fname, read_extensions = TRUE) {
+read_nifti_header <- function(fname, read_extensions = TRUE, strict_extensions = FALSE) {
 	header <- list()
 	header$file_type <- "NIfTI"
 
@@ -698,7 +698,8 @@ read_nifti_header <- function(fname, read_extensions = TRUE) {
 	if (read_extensions && header$onefile && header$vox_offset > hdr_size + 4) {
 		file_size <- if (header$encoding == "binary") file.size(fname) else Inf
 		header$extensions <- read_nifti_extensions(conn, header$vox_offset, endian,
-		                                            hdr_size + 4, file_size)
+		                                            hdr_size + 4, file_size,
+		                                            strict_extensions || .is_cifti_header(header))
 	} else {
 		header$extensions <- new("NiftiExtensionList")
 	}

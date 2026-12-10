@@ -22,48 +22,48 @@ setClass("CiftiImage", slots = c(path = "character", header = "list", axes = "li
 
 .require_cifti_xml <- function() {
   if (!requireNamespace("xml2", quietly = TRUE)) {
-    stop("Reading CIFTI metadata requires the optional package 'xml2'.", call. = FALSE)
+    cli::cli_abort("Reading CIFTI metadata requires the optional package 'xml2'.")
   }
 }
 
 .open_cifti <- function(header) {
-  if (!identical(header$encoding, "binary")) stop("Compressed CIFTI input is unsupported.")
+  if (!identical(header$encoding, "binary")) cli::cli_abort("Compressed CIFTI input is unsupported.")
   magic <- as.raw(c(110, 43, 50, 0, 13, 10, 26, 10))
-  if (!identical(header$magic_bytes, magic)) stop("CIFTI requires a single-file NIfTI-2 header.")
+  if (!identical(header$magic_bytes, magic)) cli::cli_abort("CIFTI requires a single-file NIfTI-2 header.")
   dims <- header$declared_dimensions
   # Some NIfTI writers omit a trailing singleton map axis from the rank.
   if (!(dims[1L] %in% c(5L, 6L)) || any(dims[2:5] != 1) ||
       dims[6L] < 1 || (dims[1L] == 6L && dims[7L] < 1) ||
       (dims[1L] == 5L && !(dims[7L] %in% 0:1))) {
-    stop("Expected two CIFTI matrix dimensions in NIfTI-2.")
+    cli::cli_abort("Expected two CIFTI matrix dimensions in NIfTI-2.")
   }
   dims <- header$dimensions[6:7]
-  if (any(dims > .Machine$integer.max)) stop("CIFTI dimensions exceed the R matrix limit.")
+  if (any(dims > .Machine$integer.max)) cli::cli_abort("CIFTI dimensions exceed the R matrix limit.")
   if (!(header$intent_code %in% c(3002L, 3006L, 3007L))) {
-    stop("Unsupported CIFTI intent ", header$intent_code,
-         ". Supported intents are dense series, scalar and label.")
+    cli::cli_abort("Unsupported CIFTI intent {header$intent_code}. Supported intents are dense series, scalar and label.")
   }
   if (!(header$datatype %in% c(2L, 4L, 8L, 16L, 64L, 256L, 512L, 768L)) ||
       header$bitpix != 8L * .getDataSize(header$data_storage)) {
-    stop("Unsupported or inconsistent CIFTI numeric storage.")
+    cli::cli_abort("Unsupported or inconsistent CIFTI numeric storage.")
   }
   if (header$vox_offset < 544 || header$vox_offset %% 16 != 0 ||
       header$vox_offset + prod(dims) * (header$bitpix / 8) >= 2^53) {
-    stop("Invalid or unrepresentable CIFTI payload extent.")
+    cli::cli_abort("Invalid or unrepresentable CIFTI payload extent.")
   }
   selected <- .cifti_extension_index(header)
-  if (length(selected) != 1L) stop("CIFTI requires exactly one XML extension with code 32.")
-  if (540 + total_extension_size(header$extensions) != header$vox_offset) {
-    stop("Invalid CIFTI extension layout before the payload.")
+  if (length(selected) != 1L) cli::cli_abort("CIFTI requires exactly one XML extension with code 32.")
+  if (540 + total_extension_size(header$extensions) > header$vox_offset) {
+    cli::cli_abort("Invalid CIFTI extension layout before the payload.")
   }
   .require_cifti_xml()
   bytes <- header$extensions[[selected]]@edata
   # CIFTI extensions can contain a terminating NUL and alignment padding.
   end <- match(as.raw(0), bytes, nomatch = length(bytes) + 1)
   if (end <= length(bytes) && any(bytes[end:length(bytes)] != as.raw(0))) {
-    stop("Unexpected bytes after the end of the CIFTI XML extension.")
+    cli::cli_abort("Unexpected bytes after the end of the CIFTI XML extension.")
   }
   axes <- .cifti_parse_axes(rawToChar(bytes[seq_len(end - 1)]), dims, header$intent_code)
+  header$source_stat <- file.info(header$file_name, extra_cols = FALSE)[c("size", "mtime")]
   new("CiftiImage", path = normalizePath(header$file_name, mustWork = TRUE),
       header = header, axes = axes)
 }
@@ -72,7 +72,8 @@ setClass("CiftiImage", slots = c(path = "character", header = "list", axes = "li
 #'
 #' @description Open an uncompressed dense scalar, label or time-series file
 #' with the optional xml2 package. Only the header and mappings are read.
-#' Keep the source file in place and unchanged while using the descriptor.
+#' Keep the source file in place while using the descriptor. Reopen it after
+#' its size or modification time changes.
 #' @param file Path to a single-file CIFTI-2 image.
 #' @param x A \code{CiftiImage} returned by \code{read_cifti()}.
 #' @return \code{read_cifti()} returns a file-backed \code{CiftiImage}.
@@ -88,6 +89,8 @@ setClass("CiftiImage", slots = c(path = "character", header = "list", axes = "li
 #' reads of that range. Selecting a few measurements across the whole brain
 #' may stream the entire payload in bounded blocks.
 #'
+#' For label maps, integer keys missing from the selected map's table are
+#' returned unchanged with a warning. Noninteger or nonfinite keys are errors.
 #' On a series axis, the interval in the stated unit is
 #' \code{step * 10^exponent}; the first sample is \code{start * 10^exponent}.
 #' The volume affine maps zero-based IJKs into units of
@@ -102,9 +105,9 @@ setClass("CiftiImage", slots = c(path = "character", header = "list", axes = "li
 #' @export
 read_cifti <- function(file) {
   if (!is.character(file) || length(file) != 1L || is.na(file) || !file.exists(file) ||
-      dir.exists(file)) stop("Expected a path to an existing CIFTI file.")
-  if (endsWith(tolower(file), ".gz")) stop("Compressed CIFTI input is unsupported.")
-  .open_cifti(read_nifti_header(file))
+      dir.exists(file)) cli::cli_abort("Expected a path to an existing CIFTI file.")
+  if (endsWith(tolower(file), ".gz")) cli::cli_abort("Compressed CIFTI input is unsupported.")
+  .open_cifti(read_nifti_header(file, strict_extensions = TRUE))
 }
 
 #' @rdname read_cifti
@@ -126,7 +129,7 @@ setMethod("dim", "CiftiImage", function(x) {
 #' @export
 setMethod("show", "CiftiImage", function(object) {
   dims <- dim(object)
-  cat("CIFTI-2 dense", object@axes$measurements$type, "\n",
-      dims[1L], "measurements x", dims[2L], "grayordinates\n",
-      object@path, "\n")
+  show_header("CiftiImage", paste("CIFTI-2 dense", object@axes$measurements$type))
+  show_field("Dimensions", dims[1L], " measurements x ", dims[2L], " grayordinates")
+  show_field("File", object@path)
 })

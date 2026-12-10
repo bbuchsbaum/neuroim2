@@ -127,3 +127,44 @@ test_that("a one-map scalar image retains its singleton in either file order", {
     expect_equal(cifti_values(x), expected)
   }
 })
+
+test_that("CIFTI accepts zero padding but rejects malformed extension tails", {
+  skip_if_not_installed("xml2")
+  ref <- dense_fixture("two-map.dscalar.nii")
+  expected <- cifti_values(read_cifti(ref))
+  h <- read_nifti_header(ref)
+  bytes <- readBin(ref, "raw", file.size(ref))
+  header <- bytes[seq_len(h$vox_offset)]
+  payload <- bytes[seq.int(h$vox_offset + 1L, length(bytes))]
+  # vox_offset is an int64 at byte 168 in this little-endian NiBabel fixture.
+  header[169:172] <- writeBin(as.integer(h$vox_offset + 16L), raw(), endian = "little")
+  path <- tempfile(fileext = ".nii")
+  on.exit(unlink(path))
+  writeBin(c(header, raw(16L), payload), path)
+  for (open in list(read_image, read_cifti)) {
+    expect_silent(x <- open(path))
+    expect_equal(cifti_values(x), expected)
+  }
+  writeBin(c(header, raw(15L), as.raw(1), payload), path)
+  for (open in list(read_image, read_cifti)) expect_error(open(path), "extension padding")
+  writeBin(c(header, raw(4L)), path)
+  for (open in list(read_image, read_cifti)) expect_error(open(path), "extension header")
+  writeBin(c(header, as.raw(1L), raw(15L), payload), path)
+  for (open in list(read_image, read_cifti)) expect_error(open(path), "extension size")
+})
+
+test_that("payload access detects changes to the source size or modification time", {
+  skip_if_not_installed("xml2")
+  path <- tempfile(fileext = ".nii")
+  on.exit(unlink(path))
+  file.copy(dense_fixture("two-map.dscalar.nii"), path)
+  x <- read_cifti(path)
+  Sys.setFileTime(path, file.mtime(path) - 60)
+  expect_error(cifti_values(x), "source has changed")
+  x <- read_image(path)
+  expect_equal(cifti_values(x, maps = 1, grayordinates = 1), matrix(11, 1L))
+  con <- file(path, "ab")
+  writeBin(as.raw(0), con)
+  close(con)
+  expect_error(cifti_values(x), "source has changed")
+})
