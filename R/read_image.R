@@ -13,6 +13,8 @@
 #'         so the result is a \code{\linkS4class{NeuroVecSeq}} regardless of
 #'         whether the individual files are 3D, 4D, or a mix. See
 #'         \code{\link{read_vec}} for the return-type details.
+#'   \item Single dense CIFTI-2 file: routed to \code{\link{read_cifti}}, returning
+#'         a file-backed \code{\linkS4class{CiftiImage}}. Use \code{\link{cifti_values}} for selections.
 #'   \item Single file with a 5th dimension \code{> 1}: routed to
 #'         \code{\link{read_hyper_vec}}, returning a \code{\linkS4class{NeuroHyperVec}}.
 #'   \item Single file with a 4th dimension \code{> 1}: routed to
@@ -52,6 +54,7 @@
 #'
 #' @return The return type depends on dispatch:
 #' \itemize{
+#'   \item \strong{CIFTI dispatch}: a file-backed \code{\linkS4class{CiftiImage}}.
 #'   \item \strong{3D dispatch} (single effectively-3D file, or \code{type = "vol"}):
 #'         a \code{\linkS4class{DenseNeuroVol}}.
 #'   \item \strong{4D dispatch} (single 4D file, or \code{type = "vec"} with one file):
@@ -115,6 +118,12 @@ read_image <- function(file_name,
   }
 
   meta <- read_header(file_name)
+  if (is(meta, "NIFTIMetaInfo") && .is_cifti_header(meta@header)) {
+    if (!missing(index) || !is.null(indices) || !is.null(mask) || match.arg(mode) != "normal") {
+      stop("Use cifti_values() to select CIFTI measurements or grayordinates.")
+    }
+    return(.open_cifti(meta@header))
+  }
   dims <- dim(meta)
   extra_hyper_dims <- if (length(dims) > 4L) dims[-(1:4)] else integer(0)
   extra_dims <- if (length(dims) > 3L) dims[-(1:3)] else integer(0)
@@ -150,7 +159,7 @@ read_hyper_vec <- function(file_name, mask = NULL) {
     stop("file does not exist: ", file_name)
   }
 
-  meta <- read_header(file_name)
+  meta <- .read_volume_header(file_name)
   dims <- dim(meta)
   if (length(dims) != 5L) {
     stop("read_hyper_vec currently requires a 5D image, got dimensions: ",

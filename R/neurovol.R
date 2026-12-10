@@ -422,7 +422,7 @@ NeuroVolSource <- function(input, index=1) {
 
 	stopifnot(file.exists(input))
 
-	meta_info <- read_header(input)
+	meta_info <- .read_volume_header(input)
 
 	if (length(meta_info@dims) < 4) {
 		if (index > 1) {

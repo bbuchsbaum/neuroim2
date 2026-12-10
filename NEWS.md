@@ -1,5 +1,9 @@
-# neuroim2 0.19.1.9000
+# neuroim2 0.19.2.9000
 
+* Experimental dense CIFTI-2 support reads scalar, label and time-series files.
+  Use `read_cifti()` to inspect axes and structures and `cifti_values()` to
+  read a measurement-by-grayordinate matrix. `read_image()` recognizes CIFTI
+  before volumetric dispatch. CIFTI metadata requires the suggested xml2 package.
 * Slice labels in `plot_overlay()` and `plot_montage()` no longer sit on the
   anatomy in small tiles. The label has a fixed physical size while the crop
   margin around the head is proportional to the head, so with many slices in

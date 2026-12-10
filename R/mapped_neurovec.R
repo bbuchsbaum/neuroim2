@@ -79,7 +79,7 @@ MappedNeuroVecSource <- function(file_name) {
   }
 
   # Read and validate header
-  meta <- read_header(file_name)
+  meta <- .read_volume_header(file_name)
   if (length(dim(meta)) < 3) {
     cli::cli_abort("Input data must be at least 3-dimensional, not {length(dim(meta))}D.")
   }

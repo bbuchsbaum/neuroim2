@@ -76,73 +76,40 @@ NiftiExtension <- function(ecode, data) {
 #' Read NIfTI Extensions from File
 #'
 #' @description
-#' Reads all extension blocks from a NIfTI file. Extensions are located between
-#' byte 352 (after the standard header + extender bytes) and vox_offset.
-#'
-#' @param conn An open binary connection to the NIfTI file, positioned at byte 348.
-#' @param vox_offset The byte offset to image data (from header).
-#' @param endian Character string specifying byte order ("little" or "big").
-#'
-#' @return A \code{\link{NiftiExtensionList-class}} object containing all extensions,
-#'   or an empty list if no extensions are present.
-#'
-#' @details
-#' The function first reads the 4-byte extender field at bytes 348-351. If the
-
-#' first byte is non-zero, extensions are present. It then reads each extension
-#' block sequentially until vox_offset is reached.
-#'
+#' Reads padded extension blocks from a connection positioned at the extender.
+#' @param conn An open binary connection immediately after the fixed header.
+#' @param vox_offset Byte offset of the image payload.
+#' @param endian Header byte order.
+#' @param start Offset of the first block, including the four-byte extender.
+#' @param file_size Physical file size for uncompressed inputs.
 #' @keywords internal
 #' @noRd
-read_nifti_extensions <- function(conn, vox_offset, endian) {
-  # Read the 4-byte extender field (bytes 348-351)
-  extender <- readBin(conn, what = "raw", n = 4)
-
-  # Check if extensions are present (first byte != 0)
-  if (extender[1] == as.raw(0)) {
-    return(new("NiftiExtensionList"))
-  }
-
-  # Extensions are present - read them
-  extensions <- list()
-  current_pos <- 352L
-
-  while (current_pos < vox_offset) {
-    # Read esize (4 bytes)
-    esize <- readBin(conn, what = "integer", n = 1, size = 4, endian = endian)
-
-    # Validate esize
-    if (is.na(esize) || esize < 16 || (esize %% 16) != 0) {
-      warning(sprintf("Invalid extension size %s at byte %d. Stopping extension read.",
-                     if (is.na(esize)) "NA" else esize, current_pos))
-      break
+read_nifti_extensions <- function(conn, vox_offset, endian, start = 352, file_size = Inf) {
+  extender <- readBin(conn, "raw", 4L)
+  if (length(extender) != 4L) stop("Truncated NIfTI extension flag.")
+  blocks <- list()
+  if (extender[1L] != as.raw(0)) {
+    pos <- as.double(start)
+    while (pos < vox_offset) {
+      if (min(vox_offset, file_size) - pos < 8) {
+        stop("Truncated NIfTI extension header at byte ", pos, ".")
+      }
+      fields <- readBin(conn, integer(), 2L, size = 4L, endian = endian)
+      if (length(fields) != 2L) stop("Truncated NIfTI extension header at byte ", pos, ".")
+      size <- fields[1L]
+      if (is.na(size) || size < 16L || size %% 16L != 0L || pos + size > vox_offset) {
+        warning("Invalid NIfTI extension size at byte ", pos, ". Stopping extension read.")
+        break
+      }
+      if (pos + size > file_size) stop("Truncated NIfTI extension at byte ", pos, ".")
+      data <- readBin(conn, "raw", size - 8L)
+      if (length(data) != size - 8L) stop("Truncated NIfTI extension at byte ", pos, ".")
+      blocks[[length(blocks) + 1L]] <- new("NiftiExtension", ecode = fields[2L],
+                                           esize = size, edata = data)
+      pos <- pos + size
     }
-
-    # Check if extension would exceed vox_offset
-    if (current_pos + esize > vox_offset) {
-      warning(sprintf("Extension at byte %d (size %d) would exceed vox_offset (%d). Stopping.",
-                     current_pos, esize, vox_offset))
-      break
-    }
-
-    # Read ecode (4 bytes)
-    ecode <- readBin(conn, what = "integer", n = 1, size = 4, endian = endian)
-
-    # Read edata (esize - 8 bytes)
-    edata_size <- esize - 8L
-    edata <- readBin(conn, what = "raw", n = edata_size)
-
-    # Create extension object
-    ext <- new("NiftiExtension",
-               ecode = as.integer(ecode),
-               esize = as.integer(esize),
-               edata = edata)
-
-    extensions <- c(extensions, list(ext))
-    current_pos <- current_pos + esize
   }
-
-  new("NiftiExtensionList", extensions)
+  new("NiftiExtensionList", blocks)
 }
 
 

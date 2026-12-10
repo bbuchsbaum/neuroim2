@@ -58,3 +58,21 @@ the honest "read the whole image" comparison — `np.asanyarray(img.dataobj)`
 returns a memmap without touching the data, so its near-zero timing is not a
 read. And neuroim2 always materialises `double`, while nibabel keeps the native
 dtype, so for int16 input neuroim2 moves 4x the bytes by construction.
+
+## CIFTI-2 selected reads
+
+From this directory, run the following against an installed reader. The Python
+step writes a 220 MB synthetic time series. The R probe checks every selected
+value and records the offsets and sizes requested from the file connection.
+The three selections cover an entire structure, three frames across the brain,
+and three frames from one structure.
+
+```sh
+uv run --no-project --with nibabel==5.3.2 python make_cifti_dense.py --series-91k /tmp/reader-probe.dtseries.nii
+Rscript probe_cifti_91k.R /tmp/reader-probe.dtseries.nii
+```
+
+Running the generator without arguments regenerates the tiny series, reversed
+series and label inputs in `tests/testthat/fixtures/cifti`. The scalar input
+has a separate generator, `make_cifti_scalar.py`, and a pinned checksum in
+[the implementation plan](../../cifti-2-plan.md).

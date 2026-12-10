@@ -12,6 +12,7 @@ test_data
 ^Meta$
 benchmark
 ^\.travis\.yml$
+^\.git$
 ^\.github$
 ^LICENSE\.md$
 cran-comments.md
