@@ -421,16 +421,31 @@ setMethod(f="grid_to_grid", signature=signature(x="matrix", vox="matrix"),
             stopifnot(ncol(vox) == nd)
             tx <- x[1:nd, 1:nd]
             ovox <- vox %*% tx[1:nd, 1:nd]
-            offset <- map_int(1:ncol(tx), function(i) {
-              if (any(tx[,i] < 0)) {
-                dim(x)[i] + 1
+
+            # Flip offsets need the *volume* dimensions (dim + 1 - index), not
+            # the transform matrix dimensions. Callers must attach them as
+            # attr(transform, "imagedim") <- dim(volume)[1:nd].
+            vol_dim <- attr(x, "imagedim", exact = TRUE)
+            needs_flip <- vapply(seq_len(ncol(tx)), function(i) any(tx[, i] < 0), logical(1))
+            if (any(needs_flip)) {
+              if (is.null(vol_dim) || length(vol_dim) < nd || any(!is.finite(vol_dim[seq_len(nd)])) ||
+                  any(vol_dim[seq_len(nd)] <= 0)) {
+                stop(paste0(
+                  "grid_to_grid(<matrix>, ...) requires attr(x, \"imagedim\") ",
+                  "with positive volume dimensions when the transform flips an axis"
+                ))
+              }
+            }
+
+            offset <- map_int(seq_len(ncol(tx)), function(i) {
+              if (needs_flip[i]) {
+                as.integer(vol_dim[i] + 1L)
               } else {
-                0
+                0L
               }
             })
 
-            sweep(ovox, 2,offset, "+")
-
+            sweep(ovox, 2, offset, "+")
           })
 
 
