@@ -154,7 +154,9 @@ test_that("as_mmap overwrite and .gz rejection edges", {
   tmp <- tempfile(fileext = ".nii")
   on.exit(unlink(tmp), add = TRUE)
 
-  as_mmap(vec, file = tmp)
+  # Create an existing .nii without holding an open mmap (Windows locks mapped
+  # files, so overwrite cannot rewrite a still-mapped path).
+  write_vec(vec, tmp)
   expect_error(
     as_mmap(vec, file = tmp, overwrite = FALSE),
     "already exists|overwrite"
