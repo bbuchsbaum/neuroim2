@@ -5,16 +5,18 @@ parse_niml_element <- function(el) {
   if (length(items) > 1) {
     items <- items[items != "" & items != ">"]
     label <- items[1]
+    # Named atomic vectors do not pluck via purrr::map(..., "[[", "key");
+    # extract key/val with ordinary subsetting so attributes stay usable.
     els <- lapply(items[2:length(items)], function(it) {
       keyval <- strsplit(it, "=")[[1]]
-      c(key=keyval[1], val=keyval[2])
+      c(key = keyval[1], val = if (length(keyval) >= 2L) keyval[2] else NA_character_)
     })
-    keys <- unlist(map(els, "[[", "key"))
-    vals <- map(els, "[[", "val")
+    keys <- vapply(els, function(e) unname(e[["key"]]), character(1))
+    vals <- lapply(els, function(e) unname(e[["val"]]))
     names(vals) <- keys
-    list(label=label, attr=vals)
+    list(label = label, attr = vals)
   } else if (length(items) == 1) {
-    list(label=items[[1]], attr=NULL)
+    list(label = sub(">$", "", items[[1]]), attr = NULL)
   }
 }
 
