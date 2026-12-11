@@ -335,3 +335,29 @@ test_that("theme_neuro dark style and AFNIMetaInfo alternate brick types", {
   expect_s4_class(meta, "AFNIMetaInfo")
   expect_equal(meta@data_type, "SHORT")
 })
+
+test_that("read_vec mmap decompresses gzip and rejects indices", {
+  skip_if_not_installed("R.utils")
+  set.seed(41)
+  vec <- make_vec(c(4L, 4L, 3L), ntime = 3L)
+  gzpath <- tempfile(fileext = ".nii.gz")
+  path <- tempfile(fileext = ".nii")
+  on.exit(unlink(c(gzpath, path)), add = TRUE)
+  write_vec(vec, gzpath)
+  write_vec(vec, path)
+
+  expect_warning(
+    mm <- read_vec(gzpath, mode = "mmap"),
+    regexp = "uncompressing|temporary"
+  )
+  expect_s4_class(mm, "MappedNeuroVec")
+  expect_equal(dim(mm), dim(vec))
+
+  expect_error(read_vec(path, mode = "mmap", indices = 1:2), "indices")
+  expect_error(neuroim2:::NeuroVecSource("no-such-file.nii"), "does not exist")
+  expect_error(neuroim2:::NeuroVecSource(1L), "character")
+  expect_error(
+    neuroim2:::NeuroVecSource(path, mask = c(TRUE, NA, FALSE)),
+    "NA"
+  )
+})
