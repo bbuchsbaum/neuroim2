@@ -270,3 +270,68 @@ test_that("deoblique and apply_mask SparseNeuroVol cover remaining branches", {
   masked <- apply_mask(svol, mask)
   expect_true(inherits(masked, "SparseNeuroVol") || inherits(masked, "NeuroVol"))
 })
+
+test_that("series_roi on NeuroVecSeq covers 1/2/3+ concat branches", {
+  set.seed(31)
+  v1 <- make_vec(c(5L, 4L, 3L), ntime = 4L)
+  v2 <- make_vec(c(5L, 4L, 3L), ntime = 5L)
+  v3 <- make_vec(c(5L, 4L, 3L), ntime = 3L)
+  coords <- matrix(c(2, 2, 2,
+                     3, 2, 2,
+                     2, 3, 2), ncol = 3, byrow = TRUE)
+
+  one <- NeuroVecSeq(v1)
+  roi1 <- series_roi(one, coords)
+  expect_s4_class(roi1, "ROIVec")
+  expect_equal(nrow(roi1@.Data), 4L)
+  expect_equal(ncol(roi1@.Data), nrow(coords))
+
+  two <- NeuroVecSeq(v1, v2)
+  roi2 <- series_roi(two, coords)
+  expect_s4_class(roi2, "ROIVec")
+  expect_equal(nrow(roi2@.Data), 9L)
+
+  three <- NeuroVecSeq(v1, v2, v3)
+  roi3 <- series_roi(three, coords)
+  expect_s4_class(roi3, "ROIVec")
+  expect_equal(nrow(roi3@.Data), 12L)
+
+  expect_error(series_roi(three, matrix(1:4, ncol = 2)), "3 columns")
+})
+
+test_that("theme_neuro dark style and AFNIMetaInfo alternate brick types", {
+  th <- theme_neuro(base_size = 9, style = "dark")
+  expect_s3_class(th, "theme")
+
+  dir <- tempfile("afni-short")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+
+  # BRICK_TYPES = 1 (SHORT) exercises the non-FLOAT switch branches
+  block <- function(type, nm, vals) {
+    vals <- if (type == "string") paste0("'", vals, "~") else paste(vals, collapse = " ")
+    count <- if (type == "string") nchar(vals) - 1L else length(strsplit(vals, " ")[[1]])
+    c("", paste0("type = ", type, "-attribute"), paste0("name = ", nm),
+      paste0("count = ", count), vals)
+  }
+  dims <- c(3L, 3L, 3L)
+  lines <- c(
+    block("integer", "DATASET_DIMENSIONS", c(dims, 0L, 0L)),
+    block("integer", "DATASET_RANK", c(3L, 1L)),
+    block("integer", "BRICK_TYPES", 1L),
+    block("float", "BRICK_FLOAT_FACS", 0),
+    block("string", "BYTEORDER_STRING", "LSB_FIRST"),
+    block("integer", "ORIENT_SPECIFIC", c(0L, 3L, 4L)),
+    block("float", "ORIGIN", c(-1, -1, -1)),
+    block("float", "DELTA", c(1, 1, 1))
+  )
+  head <- file.path(dir, "short+orig.HEAD")
+  writeLines(lines, head)
+  con <- file(file.path(dir, "short+orig.BRIK"), "wb")
+  writeBin(as.integer(seq_len(prod(dims))), con, size = 2, endian = "little")
+  close(con)
+
+  meta <- read_header(head)
+  expect_s4_class(meta, "AFNIMetaInfo")
+  expect_equal(meta@data_type, "SHORT")
+})
