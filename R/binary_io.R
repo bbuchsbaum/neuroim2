@@ -76,7 +76,10 @@ ensure_reader_seekable <- function(con, byte_offset, bytes_per_element, data_typ
       stop("Input connection must be seekable for Binary I/O.")
   } else {
     n <- as.integer(byte_offset / bytes_per_element)
-    skipped <- readBin(con, what = data_type, size = bytes_per_element, endian = endian, n = n)
+    # data_type may be a NIfTI-style label (e.g. "DOUBLE"); readBin needs the
+    # corresponding R storage mode ("double" / "integer").
+    skipped <- readBin(con, what = .getRStorage(data_type), size = bytes_per_element,
+                       endian = endian, n = n)
     if (length(skipped) != n) {
       stop("Unable to advance gzipped input to requested offset; file may be truncated")
     }

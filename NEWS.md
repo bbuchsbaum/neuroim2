@@ -1,5 +1,21 @@
 # neuroim2 0.19.2.9000
 
+* Coverage repair for portfolio gate #69: added meaningful tests for CGB,
+  sparse/hyper vector IO, IndexLookupVol, NIML parsing, AFNI meta readers,
+  searchlight/filter edges, and plot draw paths. Local covr line coverage
+  moved from 83.84% to 90.13%.
+* `grid_to_grid(<matrix>, ...)` flip offsets now use `attr(x, "imagedim")`
+  volume dimensions instead of the transform matrix dimensions.
+* `coords(<IndexLookupVol>)` maps the original linear indices to grid
+  coordinates (not sparse ordinals).
+* `read_vol_list()` dimension checks wrap `all.equal()` with `isTRUE()` so
+  mismatched volumes raise the intended error.
+* `ensure_reader_seekable()` maps NIfTI type labels to R storage modes before
+  `readBin()`.
+* `matchAnatomy2D()` / `matchAnatomy3D()` error messages print axis names.
+* `parse_niml_element()` keeps NIML attributes when key/value pairs are
+  named atomic vectors.
+
 * Experimental dense CIFTI-2 support reads scalar, label and time-series files.
   Open with `neuroim2::read_cifti()` and index by measurement and grayordinate.
   `as_neurovec()` extracts the sampled voxels and `surface_values()` returns

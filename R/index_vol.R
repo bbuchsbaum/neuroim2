@@ -232,12 +232,14 @@ setMethod(f = "coords",
               stop("'i' must be within the range of the space dimensions")
             }
 
-            idx <- lookup(x, i)
-            idx <- idx[idx != 0]
-            if (length(idx) == 0) {
+            # lookup() returns sparse positions; keep the original linear
+            # indices that are mapped and convert those to grid coords.
+            mapped <- lookup(x, i)
+            keep <- which(mapped != 0L)
+            if (length(keep) == 0L) {
               NA
             } else {
-              index_to_grid(x@space, idx)
+              index_to_grid(x@space, i[keep])
             }
           })
 
