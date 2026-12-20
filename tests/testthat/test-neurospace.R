@@ -267,3 +267,55 @@ test_that("voxel (1,1,1) sits exactly on the origin", {
   expect_equal(as.vector(index_to_coord(sp, 1L)), origin(sp))
   expect_equal(as.vector(grid_to_coord(sp, matrix(c(1, 1, 1), nrow = 1))), origin(sp))
 })
+
+# ---- grid_to_grid(<matrix>, <matrix>) ----
+# The matrix method maps row-vector grid coordinates: out = vox %*% x[1:3, 1:3].
+# A flipped output axis j must be offset by the size of the INPUT axis i that
+# feeds it (tx[i, j] < 0), which a bare matrix cannot know: `dims` supplies it.
+
+test_that("grid_to_grid(<matrix>) leaves coordinates unchanged under identity", {
+  vox <- matrix(c(1, 2, 3, 8, 9, 10), ncol = 3, byrow = TRUE)
+  expect_equal(grid_to_grid(diag(4), vox), vox)
+  expect_equal(grid_to_grid(diag(4), vox, dims = c(10, 20, 30)), vox)
+})
+
+test_that("grid_to_grid(<matrix>) offsets a permuted flip by the input axis size", {
+  # out1 = -in2, out2 = in1, out3 = in3 on a 10 x 20 x 30 input grid.
+  tx <- diag(4)
+  tx[1:3, 1:3] <- 0
+  tx[2, 1] <- -1
+  tx[1, 2] <- 1
+  tx[3, 3] <- 1
+  # By hand: voxel (3, 7, 5) -> (20 + 1 - 7, 3, 5) = (14, 3, 5).
+  expect_equal(grid_to_grid(tx, matrix(c(3, 7, 5), nrow = 1), dims = c(10, 20, 30)),
+               matrix(c(14, 3, 5), nrow = 1))
+
+  # Brute force: B is A with axes 1 and 2 swapped and the new axis 1 reversed,
+  # so B[grid_to_grid(vox)] must equal A[vox] for every voxel.
+  dims <- c(4L, 5L, 3L)
+  A <- array(seq_len(prod(dims)), dims)
+  B <- aperm(A, c(2, 1, 3))[dims[2]:1, , , drop = FALSE]
+  vox <- as.matrix(expand.grid(seq_len(dims[1]), seq_len(dims[2]), seq_len(dims[3])))
+  out <- grid_to_grid(tx, vox, dims = dims)
+  expect_equal(B[out], A[vox])
+})
+
+test_that("grid_to_grid(<matrix>) flips a single axis within its own extent", {
+  tx <- diag(4)
+  tx[1, 1] <- -1
+  vox <- matrix(c(1, 1, 1, 5, 5, 5, 10, 10, 10), ncol = 3, byrow = TRUE)
+  out <- grid_to_grid(tx, vox, dims = c(10, 20, 30))
+  expected <- vox
+  expected[, 1] <- 11 - vox[, 1]
+  expect_equal(out, expected)
+})
+
+test_that("grid_to_grid(<matrix>) requires dims for a flip and a signed permutation", {
+  tx <- diag(4)
+  tx[2, 2] <- -1
+  vox <- matrix(c(2, 3, 4), ncol = 3)
+  expect_error(grid_to_grid(tx, vox), "dims")
+  expect_error(grid_to_grid(tx, vox, dims = c(10, 20)), "dims")
+  scaled <- diag(c(2, 1, 1, 1))
+  expect_error(grid_to_grid(scaled, vox), "signed permutation")
+})

@@ -1036,8 +1036,12 @@ setGeneric(name="grid_to_coord",   def=function(x, coords) standardGeneric("grid
 
 #' Generic function to convert voxel coordinates in the reference space (LPI) to native array space.
 #'
-#' @param x the object
-#' @param vox a matrix of LPI voxel coordinates
+#' @param x the object: a \code{NeuroSpace}, or a square matrix whose leading
+#'   block is a signed permutation applied as \code{vox \%*\% x} (row-vector
+#'   convention)
+#' @param vox a matrix of voxel coordinates, one point per row (LPI coordinates
+#'   for the \code{NeuroSpace} method)
+#' @param ... additional arguments passed to methods
 #' @return A numeric \code{matrix} of native voxel coordinates.
 #' @export
 #' @examples
@@ -1052,7 +1056,7 @@ setGeneric(name="grid_to_coord",   def=function(x, coords) standardGeneric("grid
 #' new_coords <- grid_to_grid(space_ras, voxel_coords)
 #' print(new_coords)
 #' @rdname grid_to_grid-methods
-setGeneric(name="grid_to_grid",   def=function(x, vox) standardGeneric("grid_to_grid"))
+setGeneric(name="grid_to_grid",   def=function(x, vox, ...) standardGeneric("grid_to_grid"))
 
 
 #' Generic function to convert N-dimensional grid coordinates to 1D indices
