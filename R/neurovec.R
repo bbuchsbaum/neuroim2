@@ -49,6 +49,20 @@ NULL
   invisible(i)
 }
 
+#' Check volume indices for sub_vector()
+#'
+#' One or more indices in \code{1..nt}. Zero and negative indices are
+#' refused rather than given base R's meaning: the result's fourth dimension
+#' is \code{length(i)}, which an exclusion index would not match.
+#' @keywords internal
+#' @noRd
+.check_volume_index <- function(i, nt) {
+  if (length(i) == 0L || anyNA(i) || any(i < 1) || any(i >= nt + 1)) {
+    cli::cli_abort("{.arg i} must be one or more volume indices in [1, {nt}].")
+  }
+  invisible(i)
+}
+
 #' @keywords internal
 #' @noRd
 .subset_volume_labels <- function(volume_labels, i) {
@@ -1641,11 +1655,11 @@ setMethod(f="vols", signature=signature(x="NeuroVec", indices="missing"),
 #' @export
 setMethod(f="sub_vector", signature=signature(x="NeuroVec", i="numeric"),
           def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
-            }
+            .check_volume_index(i, dim(x)[4])
             xs <- space(x)
-            dat <- x[,,,i]
+            # drop = FALSE: with one volume, x[,,,i] is a 3-D array, and the
+            # result was a DenseNeuroVec whose payload had no fourth dimension
+            dat <- x[,,,i, drop = FALSE]
 
             newdim <- c(dim(x)[1:3], length(i))
             bspace <- NeuroSpace(newdim, spacing=spacing(xs), origin=origin(xs), axes(xs), trans(xs))

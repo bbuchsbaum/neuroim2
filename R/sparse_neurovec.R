@@ -773,9 +773,7 @@ setMethod(f="[", signature=signature(x = "AbstractSparseNeuroVec", i = "numeric"
 #' @export
 setMethod(f="sub_vector", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
           def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
-            }
+            .check_volume_index(i, dim(x)[4])
 
             # Get the subset of data for the requested timepoints
             res <- temporal_access(x, i)

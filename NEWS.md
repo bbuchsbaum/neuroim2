@@ -172,6 +172,14 @@
   such point. `grid_to_index()` also truncates each coordinate on its own: a
   fractional y or z no longer leaks into x. Code that relied on the silent
   wrap must now drop or clip points outside the image first.
+* `sub_vector()` with a single volume index on a dense or memory-mapped
+  vector (also through a one-volume block of `split_blocks()` or a
+  `NeuroVecSeq`) returns a usable 4-D vector. Its data had lost the fourth
+  dimension, so `[[`, `[`, `vols()`, `series()`, `concat()` and printing all
+  failed with "incorrect number of dimensions". `sub_vector()` on dense,
+  mapped and sparse vectors now also refuses an index of 0, a negative or
+  `NA` index, and an empty index; 0 and negative indices used to produce an
+  object whose data did not match its declared number of volumes.
 
 ## Documentation
 
