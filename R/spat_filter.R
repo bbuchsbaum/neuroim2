@@ -344,6 +344,10 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' @param radius An integer specifying the spatial radius of the filter. Default is 4.
 #' @param epsilon A numeric value specifying the regularization parameter. It controls
 #'   the degree of smoothing and edge preservation. Default is 0.49 (0.7^2).
+#' @param mask Optional \code{\linkS4class{NeuroVol}} with the same dimensions as
+#'   \code{vol}. Non-zero voxels are filtered; the others are neither read nor
+#'   filtered and are 0 in the result. If \code{NULL} (the default) every voxel
+#'   is filtered, and voxels whose value is 0 are treated as data.
 #'
 #' @return A \code{\linkS4class{NeuroVol}} object representing the filtered image.
 #'
@@ -353,8 +357,13 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' The 'radius' parameter determines the size of the local neighborhood, while 'epsilon'
 #' controls the smoothness of the filter.
 #'
-#' The implementation uses box blur operations for efficiency, which approximates
-#' the behavior of the original guided filter algorithm.
+#' This is Algorithm 1 of He, Sun and Tang (2013) with the image as its own
+#' guide. Each box mean is taken over the voxels of the \eqn{(2r+1)^3} box that
+#' lie inside the image and inside \code{mask}, so a constant region is returned
+#' unchanged up to the volume faces and the mask edge. To keep a zero background
+#' (for example around a skull-stripped brain) from entering the local models of
+#' the voxels next to it, pass the brain as \code{mask}. Non-finite values in the
+#' filtered region spread to every voxel within \code{2 * radius} of them.
 #'
 #' @examples
 #' # Load an example brain volume
@@ -379,32 +388,52 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' \code{\link{gaussian_blur}}, \code{\link{bilateral_filter}}, \code{\link{NeuroVol-class}}
 #'
 #' @export
-guided_filter <- function(vol, radius = 4, epsilon = 0.7^2) {
+guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
   if (!inherits(vol, "NeuroVol")) {
     cli::cli_abort("{.arg vol} must be a {.cls NeuroVol} object.")
   }
-  if (radius < 1) {
-    cli::cli_abort("{.arg radius} must be >= 1, not {.val {radius}}.")
+  if (!is.numeric(radius) || length(radius) != 1L || !is.finite(radius) || radius < 1) {
+    cli::cli_abort("{.arg radius} must be a single finite number >= 1, not {.val {radius}}.")
   }
-  if (epsilon <= 0) {
-    cli::cli_abort("{.arg epsilon} must be positive, not {.val {epsilon}}.")
+  if (!is.numeric(epsilon) || length(epsilon) != 1L || !is.finite(epsilon) || epsilon <= 0) {
+    cli::cli_abort("{.arg epsilon} must be a single finite positive number, not {.val {epsilon}}.")
   }
+  d <- as.integer(dim(vol)[1:3])
+  if (is.null(mask)) {
+    mask_idx <- seq_len(prod(d))
+  } else {
+    if (!inherits(mask, "NeuroVol")) {
+      cli::cli_abort("{.arg mask} must be {.code NULL} or a {.cls NeuroVol} object.")
+    }
+    if (!identical(as.integer(dim(mask)), d)) {
+      cli::cli_abort(c(
+        "{.arg mask} and {.arg vol} must have the same dimensions.",
+        i = "{.arg vol} is {.val {d}}, {.arg mask} is {.val {dim(mask)}}."
+      ))
+    }
+    mask_idx <- which(as.array(mask) != 0)
+    if (length(mask_idx) == 0L) {
+      cli::cli_abort("{.arg mask} is empty; nothing to filter.")
+    }
+  }
+  # A radius past the largest dimension already covers the whole image.
+  radius <- as.integer(min(round(radius), max(d)))
 
-  mask_idx <- which(vol !=0)
-  mean_I = box_blur(vol, mask_idx, radius)
-  mean_II = box_blur(vol*vol, mask_idx, radius)
-  var_I = mean_II - mean_I * mean_I
-  mean_p = box_blur(vol, mask_idx, radius)
-  mean_Ip = box_blur(vol*vol, mask_idx, radius)
-
-  cov_Ip = mean_Ip - mean_I * mean_p
-  a = cov_Ip / (var_I + epsilon)
-  b = mean_p - a * mean_I
-  mean_a = box_blur(a, mask_idx, radius)
-  mean_b = box_blur(b, mask_idx, radius)
-  out = mean_a * vol + mean_b
-  ovol = NeuroVol(out, space(vol))
-  ovol
+  # He, Sun & Tang (2013), Algorithm 1 with the image as its own guide. Every
+  # box mean is over the in-image, in-mask voxels of the box (box_blur), so
+  # faces and mask edges are not pulled toward zero.
+  outside <- rep(TRUE, prod(d))
+  outside[mask_idx] <- FALSE
+  I <- .image_array(vol)
+  I[outside] <- 0
+  mean_I <- box_blur(I, mask_idx, radius)
+  var_I <- box_blur(I * I, mask_idx, radius) - mean_I * mean_I
+  var_I[var_I < 0] <- 0
+  a <- var_I / (var_I + epsilon)
+  b <- mean_I - a * mean_I
+  out <- box_blur(a, mask_idx, radius) * I + box_blur(b, mask_idx, radius)
+  out[outside] <- 0
+  NeuroVol(out, space(vol))
 }
 
 #' Apply a bilateral filter to a volumetric image

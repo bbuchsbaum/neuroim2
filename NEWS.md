@@ -187,6 +187,23 @@ earlier versions returned.
   the image and could return garbage or end the R session. The compiled
   graph builders also reject out-of-range mask indices, run boundaries and
   projector sizes instead of reading outside the data.
+* `guided_filter()` is now the published guided filter (He, Sun and Tang
+  2013) all the way to the edges of the image. Its box means were zero-padded
+  sums divided by the full box size, and every voxel equal to 0 was treated as
+  outside the image, so values within `radius` voxels of a volume face or of
+  any zero voxel were pulled toward zero: a constant image came back at
+  17-56% of its value on its faces, the rim of a skull-stripped brain at about
+  half, and an interior voxel that was exactly 0 stayed 0. Box means now
+  average only the voxels of the box that lie in the image. Zeros are data
+  unless the new `mask` argument says otherwise; pass the brain as `mask` to
+  keep a zero background out of the local models (voxels outside the mask are
+  returned as 0). Affected: every `guided_filter()` result; values more than
+  `radius` voxels from every face and from every zero voxel are unchanged.
+* `enhance_stat_map()` uses the same corrected box mean in its despiking,
+  noise estimate, guided base layer and detail stage, averaging over the
+  in-mask voxels of each box. Results change near the faces of the volume and
+  near the edge of the mask (on a 20 x 20 x 20 test map, most voxels moved by
+  more than 1%); maps produced for display should be regenerated.
 
 # neuroim2 0.19.1
 
