@@ -179,3 +179,63 @@ test_that("non-finite values with positive weight drop that frame from the pair"
                ref_graph(arr2, idx, c(nt, 2L * nt), c(w, rep(1, nt)), rbind(conf, conf)),
                tolerance = 1e-8)
 })
+
+test_that("a low-variance series keeps its correlation; exact constants get none", {
+  # Review of f695a52f: a tolerance relative to the uncentred sum of squares
+  # zeroed real signal whose sd was a small fraction of its mean.
+  set.seed(3)
+  nt <- 100L
+  s <- rnorm(nt)
+  e <- rnorm(nt)
+  yb <- s + 0.5 * rnorm(nt)
+  # r recovered from a two-voxel graph: off/self = r^2 * k / 1e-12
+  implied_r <- function(x, w = NULL, conf = NULL) {
+    dims <- c(2L, 1L, 1L, nt)
+    run <- DenseNeuroVec(array(c(rbind(x, yb)), dims), NeuroSpace(dims))
+    g <- cgb_make_graph(run, time_weights = w, confounds = conf, topk = 0L)
+    i <- (g$row_ptr[1] + 1):g$row_ptr[2]
+    self <- g$col_ind[i] == g$mask_idx[1] - 1L
+    if (all(self)) return(0)
+    sqrt(g$val[i][!self] / g$val[i][self] * 1e-12 / exp(-1 / 8))
+  }
+  for (cv in c(1e-5, 1e-6, 1e-7)) {
+    x <- 1e4 + cv * 1e4 * (s + 0.5 * e)
+    expect_equal(implied_r(x), cor(x, yb), tolerance = 1e-5, info = paste("unweighted, sd/mean", cv))
+    expect_equal(implied_r(x, rep(1, nt)), cor(x, yb), tolerance = 1e-5,
+                 info = paste("unit weights, sd/mean", cv))
+  }
+
+  for (cval in c(0.1 * 3, 100, 12345.678, -7.3e5, 3.3e7)) {
+    for (n in c(5L, 37L, 200L, 1000L)) {
+      for (w in c(FALSE, TRUE)) {
+        dims <- c(2L, 1L, 1L, n)
+        run <- DenseNeuroVec(array(c(rbind(rep(cval, n), cval + rnorm(n))), dims), NeuroSpace(dims))
+        g <- cgb_make_graph(run, time_weights = if (w) runif(n, 0.3, 1),
+                            confounds = if (w) cbind(rnorm(n)), topk = 0L)
+        expect_equal(length(g$val), 2L, info = paste("constant", cval, "frames", n, "weighted", w))
+      }
+    }
+  }
+})
+
+test_that("frames missing everywhere and shared missing patterns give the reference graph", {
+  # Exercises the per-pattern residual cache: a frame that is NA in every
+  # voxel, a group of voxels sharing one extra NA frame, and one voxel with
+  # its own pattern.
+  set.seed(34)
+  d <- c(3L, 3L, 2L)
+  nt <- 25L
+  arr <- array(rnorm(prod(d) * nt), c(d, nt)) + rep(rnorm(nt), each = prod(d))
+  arr[, , , 6] <- NA
+  arr[1:2, , 1, 12] <- NaN
+  arr[3, 3, 2, c(2, 19)] <- NA
+  vec <- DenseNeuroVec(arr, NeuroSpace(dim(arr)))
+  conf <- cbind(seq_len(nt))
+  w <- runif(nt, 0.2, 1)
+  idx <- seq_len(prod(d))
+  g0 <- cgb_make_graph(vec, window = 1L, spatial_sigma = 3, topk = 0L)
+  expect_equal(dense_graph(g0), ref_graph(arr, idx, nt, rep(1, nt), NULL), tolerance = 1e-8)
+  g1 <- cgb_make_graph(vec, window = 1L, spatial_sigma = 3, topk = 0L,
+                       time_weights = w, confounds = conf)
+  expect_equal(dense_graph(g1), ref_graph(arr, idx, nt, w, conf), tolerance = 1e-8)
+})

@@ -189,8 +189,11 @@ earlier versions returned.
   (for example a constant voxel) got a correlation made of round-off, which
   could link it to a neighbour: two voxels holding 2 and 5 were smoothed to
   3.69 and 3.31 with unit weights and left alone without weights. It now
-  gets a correlation of 0, as without weights; the unweighted path now also
-  uses a relative tolerance for "no variance". A frame with weight 0 is now
+  gets a correlation of 0, as without weights. Both paths now form the
+  centred (or projected) series explicitly, so only a residual below
+  round-off (1e-18 of the series' weighted sum of squares) counts as no
+  variance, and a series whose sd is as small as 1e-8 of its mean keeps its
+  correlation. A frame with weight 0 is now
   left out of every sum, so censoring a frame gives the same graph as
   deleting it even when the frame holds `NA` (it used to turn the whole run's
   correlations into 0). A non-finite value in a frame with positive weight
