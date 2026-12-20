@@ -1128,14 +1128,14 @@ setValidity("DenseNeuroVec", function(object) {
 #' \code{\link[mmap]{mmap}} for details on memory-mapped file objects.
 #'
 #' @examples
+#' # Memory mapping needs the suggested mmap package
+#' if (requireNamespace("mmap", quietly = TRUE)) {
+#'   file_path <- system.file("extdata", "global_mask_v4.nii", package = "neuroim2")
+#'   mapped_vec <- MappedNeuroVec(file_path)
 #'
-#
-#' # Create a MappedNeuroVec object (pseudo-code)
-#' file_path <- system.file("extdata", "global_mask_v4.nii", package = "neuroim2")
-#' mapped_vec <- MappedNeuroVec(file_path)
-#'
-#' # Access a subset of the data
-#' subset <- mapped_vec[,,, 1:2]
+#'   # Access a subset of the data
+#'   subset <- mapped_vec[,,, 1:2]
+#' }
 #'
 #'
 #' @export

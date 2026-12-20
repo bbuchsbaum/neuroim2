@@ -86,7 +86,8 @@ background uses a non-grayscale palette, or \code{cbar_title} is supplied.}
 
 \item{assemble}{Logical; if \code{TRUE} (default) return one assembled
 \pkg{patchwork} figure; if \code{FALSE} return the named list of the
-\code{axial}, \code{coronal} and \code{sagittal} ggplots.}
+\code{axial}, \code{coronal} and \code{sagittal} ggplots. The assembled figure needs the
+suggested \pkg{patchwork} package; the list does not.}
 
 \item{overlay}{Optional 3D statistical volume on the same grid as \code{vol},
 drawn over all three views.}
@@ -126,8 +127,13 @@ The affine determines which native voxel axis is nearest each
 \examples{
 \donttest{
 bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
-p <- plot_ortho(bg, coord = c(24, 26, 26))
-ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 9, height = 3.5)
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_ortho(bg, coord = c(24, 26, 26))
+  ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 9, height = 3.5)
+}
+# Without patchwork, ask for the three views as a list of ggplot panels
+views <- plot_ortho(bg, coord = c(24, 26, 26), assemble = FALSE)
 }
 }
 \seealso{

@@ -125,7 +125,8 @@ is forwarded as arguments to \code{enhance_stat_map()}.}
 
 \item{assemble}{Logical; if \code{TRUE} (default), return one assembled
 \pkg{patchwork} figure. If \code{FALSE}, return the list of per-slice
-ggplots.}
+ggplots. The assembled figure needs the suggested \pkg{patchwork}
+package; the list does not.}
 
 \item{colorbar}{Logical; draw the colorbar (default \code{TRUE}).}
 
@@ -214,9 +215,14 @@ on: \code{p <- plot_overlay(...); ggsave("fig.png", p, width = 6, height =
 bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 stat <- bg
 stat[] <- rnorm(length(stat)) * (bg[] > stats::quantile(bg[], 0.6))
-p <- plot_overlay(bg, stat, ov_thresh = 1.5, cbar_title = "z")
-tf <- tempfile(fileext = ".png")
-ggplot2::ggsave(tf, p, width = 7, height = 5)
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_overlay(bg, stat, ov_thresh = 1.5, cbar_title = "z")
+  tf <- tempfile(fileext = ".png")
+  ggplot2::ggsave(tf, p, width = 7, height = 5)
+}
+# Without patchwork, ask for the slices as a list of ggplot panels
+panels <- plot_overlay(bg, stat, ov_thresh = 1.5, assemble = FALSE)
 }
 }
 \seealso{

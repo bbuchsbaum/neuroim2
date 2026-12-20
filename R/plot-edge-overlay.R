@@ -38,7 +38,8 @@
 #'   interpreted. Panels are labelled in world coordinates.
 #' @param annotate Logical; draw orientation letters on the first panel.
 #' @param assemble Logical; return one \pkg{patchwork} figure (default) or the
-#'   list of panel ggplots.
+#'   list of panel ggplots. The assembled figure needs the suggested
+#'   \pkg{patchwork} package; the list does not.
 #' @param n_slices Number of automatically chosen slices.
 #' @param thin Logical; thin edge bands to their ridge lines (1--2 pixels) so
 #'   the two contours can be compared precisely. Default \code{TRUE}.
@@ -68,9 +69,12 @@
 #' fixed <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 #' moving <- fixed
 #' moving[] <- fixed[c(2:dim(fixed)[1], 1), , ]   # a one-voxel shift
-#' p <- plot_edge_overlay(fixed, fixed, moving, compute_edges = TRUE,
-#'                        labels = c("template", "registered"))
-#' ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' # The assembled figure needs the suggested patchwork package
+#' if (requireNamespace("patchwork", quietly = TRUE)) {
+#'   p <- plot_edge_overlay(fixed, fixed, moving, compute_edges = TRUE,
+#'                          labels = c("template", "registered"))
+#'   ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' }
 #' }
 #' @family plot_neuro
 #' @export

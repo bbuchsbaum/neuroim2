@@ -50,12 +50,16 @@
 #' @return A figure (class \code{neuro_fig}, a \pkg{patchwork} wrapping one
 #'   faceted ggplot with one facet per slice), returned visibly; invisibly when
 #'   \code{draw = TRUE}. Its layout is re-fitted to the device it is drawn on,
-#'   so \code{ggsave()} at any size gives a filled, centred grid.
+#'   so \code{ggsave()} at any size gives a filled, centred grid. Needs the
+#'   suggested \pkg{patchwork} package.
 #' @examples
 #' \donttest{
 #' bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
-#' p <- plot_montage(bg, title = "MNI152 (downsampled)")
-#' ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' # The assembled figure needs the suggested patchwork package
+#' if (requireNamespace("patchwork", quietly = TRUE)) {
+#'   p <- plot_montage(bg, title = "MNI152 (downsampled)")
+#'   ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' }
 #' }
 #' @family plot_neuro
 #' @export

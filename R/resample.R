@@ -75,6 +75,9 @@ convert_hd <- function(hd, tmat) {
 
 #' Resample a neuroimaging volume
 #'
+#' Resampling a volume uses the NiftyReg engine of the suggested
+#' \pkg{RNiftyReg} package, which must be installed.
+#'
 #' @rdname resample-methods
 #' @param source The source volume to resample
 #' @param target The target space to resample to
@@ -84,8 +87,10 @@ convert_hd <- function(hd, tmat) {
 #' src_vol <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 #' targ_vol <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 #'
-#' # Resample source to match target
-#' resampled <- resample(src_vol, targ_vol, interpolation=1)
+#' # Resample source to match target (needs the suggested RNiftyReg package)
+#' if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+#'   resampled <- resample(src_vol, targ_vol, interpolation=1)
+#' }
 #' 
 #'
 #' @seealso \code{\link{NeuroVol}} for the base volume class

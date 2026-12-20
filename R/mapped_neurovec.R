@@ -145,17 +145,20 @@ MappedNeuroVecSource <- function(file_name) {
 #' }
 #'
 #' @examples
-#' # Create mapped vector from NIFTI file
-#' mvec <- MappedNeuroVec(system.file("extdata", "global_mask_v4.nii", package = "neuroim2"))
+#' # Memory mapping needs the suggested mmap package
+#' if (requireNamespace("mmap", quietly = TRUE)) {
+#'   # Create mapped vector from NIFTI file
+#'   mvec <- MappedNeuroVec(system.file("extdata", "global_mask_v4.nii", package = "neuroim2"))
 #'
-#' # Extract first volume
-#' vol1 <- mvec[[1]]
+#'   # Extract first volume
+#'   vol1 <- mvec[[1]]
 #'
-#' # Get dimensions
-#' dim(mvec)
+#'   # Get dimensions
+#'   dim(mvec)
 #'
-#' # Access specific timepoint
-#' timepoint <- mvec[, , , 2]
+#'   # Access specific timepoint
+#'   timepoint <- mvec[, , , 2]
+#' }
 #'
 #'
 #' @seealso

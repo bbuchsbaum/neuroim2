@@ -84,7 +84,8 @@ interpreted. Panels are labelled in world coordinates.}
 \item{annotate}{Logical; draw orientation letters on the first panel.}
 
 \item{assemble}{Logical; return one \pkg{patchwork} figure (default) or the
-list of panel ggplots.}
+list of panel ggplots. The assembled figure needs the suggested
+\pkg{patchwork} package; the list does not.}
 
 \item{n_slices}{Number of automatically chosen slices.}
 
@@ -125,8 +126,11 @@ slices. This is useful for visual registration QC.
 fixed <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 moving <- fixed
 moving[] <- sqrt(fixed[c(2:dim(fixed)[1], 1), , ])   # shifted, different contrast
-p <- plot_checkerboard(fixed, moving)
-ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_checkerboard(fixed, moving)
+  ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+}
 }
 }
 \seealso{
