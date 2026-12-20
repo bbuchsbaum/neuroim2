@@ -7,18 +7,21 @@
   `sqrt()`, `round()`, ...), `Summary` functions, `!`, `as.array()`,
   `as.vector()`, `as.dense()`, `write_vec()`, `as_nifti()`, `downsample()`,
   `gaussian_blur()`, `bilateral_filter_4d()` and the `cgb_*()` functions;
-  most of these used to error. Results keep the input's space. A dense input
-  gives a `DenseNeuroVec`; a `SparseNeuroVec` stays sparse when the
-  operation maps zero to zero and becomes dense otherwise; the file-backed
-  classes give a `DenseNeuroVec`; comparisons give a logical
-  `DenseNeuroVec`. Comparing two vectors used to return a bare array.
+  most of these used to error. `DenseNeuroVec` results are unchanged, and
+  every other class returns the same type as a `DenseNeuroVec` does:
+  `vec * 2`, `vec > 0`, `vec == vec` and `!vec` give a plain array, while
+  unary minus and `Math` functions give a `DenseNeuroVec` on the same space.
+  (Adding two `SparseNeuroVec`s still gives a `SparseNeuroVec`, as before.)
+  `is.na()` on these classes now gives a logical array; it returned a single
+  `FALSE`, and `!` on a `SparseNeuroVec` returned an empty vector.
 * `SparseNeuroVol` arithmetic between two sparse volumes now works for every
   operator (`/`, `^`, `%%` and `%/%` errored), comparisons against dense or
-  sparse volumes work, unary minus and `Math` functions work, `mean()` is the
+  sparse volumes work, unary minus and `Math` functions work (returning a
+  `DenseNeuroVol`, as for a dense volume), `mean()` is the
   mean over all voxels (it was `NA`), `length()` is the number of voxels (it
   was 1) and `as.matrix()` has one row per voxel. `prod()` of a sparse
-  object is 0 when it has a structural zero. `is.na()` on a 4-D or sparse
-  object returns a plain logical array.
+  object is 0 when it has a structural zero. `is.na()` on a `SparseNeuroVol`
+  returns a logical array.
 * One-voxel selections return a time x 1 matrix for every class:
   `series(x, i, drop = FALSE)`, `series(x, <1-row matrix>)` and
   `NeuroVecSeq` coordinate selections used to return a bare vector or
