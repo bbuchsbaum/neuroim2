@@ -611,19 +611,26 @@ setMethod("extensions", "FileMetaInfo", function(x, ...) extensions(x@header))
 
 #' @rdname extensions
 #' @export
-setMethod("extensions", "ANY", function(x, ...) RNifti::extensions(x))
+setMethod("extensions", "ANY", function(x, ...) {
+  .rnifti_or_no_method(x, "extensions", RNifti::extensions)
+})
 
 
 #' Get Extension by Code
 #'
 #' @description
-#' Retrieve extensions with a specific extension code from a list.
+#' Retrieve extensions with a specific extension code from a list, an image
+#' or a header.
 #'
-#' @param x A \code{\link{NiftiExtensionList-class}} object.
+#' @param x A \code{\link{NiftiExtensionList-class}} object, a neuroim2
+#'   image (\code{NeuroObj}), a header (\code{FileMetaInfo}), or an RNifti
+#'   image (passed to \code{RNifti::extension()}).
 #' @param ecode Integer extension code to filter by.
 #'
 #' @return A \code{\link{NiftiExtensionList-class}} containing only extensions
-#'   with the specified code.
+#'   with the specified code. For a list, an empty list when none has the
+#'   code; for an image or header, \code{NULL} when none has it (as
+#'   \code{RNifti::extension()} returns).
 #'
 #' @export
 setGeneric("extension", function(x, ecode) standardGeneric("extension"))
@@ -632,20 +639,28 @@ setGeneric("extension", function(x, ecode) standardGeneric("extension"))
 #' @rdname extension
 #' @export
 setMethod("extension", c("NeuroObj", "numeric"), function(x, ecode) {
-  extension(extensions(x), ecode)
+  .extension_or_null(extensions(x), ecode)
 })
 
 #' @rdname extension
 #' @export
 setMethod("extension", c("FileMetaInfo", "numeric"), function(x, ecode) {
-  extension(extensions(x), ecode)
+  .extension_or_null(extensions(x), ecode)
 })
 
 #' @rdname extension
 #' @export
 setMethod("extension", c("ANY", "ANY"), function(x, ecode) {
-  RNifti::extension(x, ecode)
+  .rnifti_or_no_method(x, "extension", function(img) RNifti::extension(img, ecode))
 })
+
+# For an image or header, no extension with the code gives NULL, as
+# RNifti::extension() does; a NiftiExtensionList filtered by code still
+# gives an empty list (pinned by test-nifti-extensions.R).
+.extension_or_null <- function(exts, ecode) {
+  out <- extension(exts, ecode)
+  if (length(out) == 0L) NULL else out
+}
 
 #' @rdname extension
 #' @export

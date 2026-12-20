@@ -150,3 +150,26 @@ test_that("unary minus and plus keep integer storage, as base R does", {
   dbl <- DenseNeuroVec(arr + 0.5, sp)
   expect_identical(as.array(-dbl), -(arr + 0.5))
 })
+
+test_that("RNifti deferral is limited to RNifti images; other objects keep the dispatch error", {
+  arr <- array(1, c(2, 2, 2))
+  for (f in list(ndim, origin, extensions)) {
+    expect_error(f(arr), "unable to find an inherited method")
+  }
+  expect_error(extension(arr, 4), "unable to find an inherited method")
+  expect_error(ndim(list(1)), "unable to find an inherited method")
+  img <- RNifti::asNifti(arr)
+  expect_equal(ndim(img), RNifti::ndim(img))
+  internal <- RNifti::asNifti(arr, internal = TRUE)
+  expect_equal(ndim(internal), RNifti::ndim(internal))
+  expect_equal(origin(internal), RNifti::origin(internal))
+  expect_null(extension(img, 4))
+})
+
+test_that("extension(<image or header>, code) is NULL when no extension has the code", {
+  vol <- DenseNeuroVol(array(as.numeric(1:8), c(2L, 2L, 2L)), NeuroSpace(c(2L, 2L, 2L)))
+  path <- tempfile(fileext = ".nii")
+  write_vol(vol, path)
+  expect_null(extension(read_vol(path), 4))
+  expect_null(extension(read_header(path), 4))
+})

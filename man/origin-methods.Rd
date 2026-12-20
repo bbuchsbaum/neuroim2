@@ -32,7 +32,7 @@ A numeric vector giving the origin of \code{x}.
 Extract Image Origin
 }
 \details{
-For any other object (an RNifti \code{niftiImage}, say),
+For an RNifti image (\code{niftiImage} or \code{internalImage}),
   \code{origin()} returns \code{RNifti::origin(x)}, the voxel origin.
 }
 \examples{

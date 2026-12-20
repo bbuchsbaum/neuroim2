@@ -42,7 +42,7 @@ Extract the number of dimensions of an object
 Get number of dimensions in axis set
 }
 \details{
-For any other object (an RNifti \code{niftiImage}, say),
+For an RNifti image (\code{niftiImage} or \code{internalImage}),
   \code{ndim()} returns \code{RNifti::ndim(x)}.
 }
 \examples{
