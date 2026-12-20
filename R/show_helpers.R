@@ -63,10 +63,11 @@ show_field <- function(label, ..., width = 14) {
 show_range <- function(x) {
   if (length(x) == 0L) {
     show_field("Range", "none (no values)")
-  } else if (all(is.na(x))) {
+  } else if (anyNA(x) && all(is.na(x))) {
     show_field("Range", "all NA")
   } else {
-    rng <- range(x, na.rm = TRUE)
+    # min()/max() read x in place; range(na.rm = TRUE) would copy it.
+    rng <- c(min(x, na.rm = TRUE), max(x, na.rm = TRUE))
     show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
   }
 }

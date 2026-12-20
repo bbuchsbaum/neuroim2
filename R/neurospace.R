@@ -263,12 +263,32 @@ setMethod(f="ndim", signature=signature(x = "NeuroSpace"),
 		def=function(x) length(x@dim))
 
 
+#' Apply an affine to points held one per row
+#'
+#' \code{X \%*\% t(A[1:d, 1:d])} plus the translation, for an n x d matrix
+#' \code{X} and a (d + 1) x (d + 1) affine \code{A}. Equivalent to
+#' \code{t(A \%*\% t(cbind(X, 1)))[, 1:d]} without its four n x (d + 1)
+#' temporaries (audit 2026-12-20, PERF-11).
+#' @keywords internal
+#' @noRd
+.affine_rows <- function(A, X) {
+  d <- ncol(X)
+  out <- X %*% t(A[seq_len(d), seq_len(d), drop = FALSE])
+  for (j in seq_len(d)) out[, j] <- out[, j] + A[j, ncol(A)]
+  out
+}
+
 #' @export
 #' @rdname centroid-methods
 setMethod(f="centroid", signature=signature(x = "NeuroSpace"),
           def=function(x)  {
-            ind <- 1:prod(dim(x))
-            colMeans(index_to_coord(x,ind))
+            # The affine is linear, so the mean world coordinate of the voxels
+            # is the image of the mean grid position, (d - 1) / 2 per axis.
+            # Enumerating every voxel (every element of a 4-D grid) took
+            # seconds and gigabytes (audit 2026-12-20, SPACES-13).
+            nd <- min(3L, ndim(x))
+            d <- dim(x)[seq_len(nd)]
+            as.vector((trans(x) %*% c((d - 1) / 2, 1))[seq_len(nd)])
           })
 
 
@@ -396,8 +416,13 @@ setMethod(f="coord_to_index", signature=signature(x="NeuroSpace", coords="numeri
 setMethod(f="coord_to_grid", signature=signature(x="NeuroSpace", coords="matrix"),
           def=function(x, coords) {
             .check_coord_cols(coords, x)
-            grid = t(inverse_trans(x) %*% t(cbind(coords, rep(1, nrow(coords)))))
-            grid[,1:3] + 1
+            if (ncol(coords) == 3L) {
+              # [, 1:3] keeps the historic shape: one point gives a vector.
+              (.affine_rows(inverse_trans(x), coords) + 1)[, 1:3]
+            } else {
+              grid = t(inverse_trans(x) %*% t(cbind(coords, rep(1, nrow(coords)))))
+              grid[,1:3] + 1
+            }
           })
 
 
@@ -464,10 +489,7 @@ setMethod(f="grid_to_grid", signature=signature(x="matrix", vox="matrix"),
 setMethod(f="grid_to_coord", signature=signature(x="NeuroSpace", coords="matrix"),
           def=function(x, coords) {
             .check_coord_cols(coords, x)
-            input <- t(cbind(coords-1, rep(1, nrow(coords))))
-            ret <- t(trans(x) %*% input)
-            md <- min(ndim(x), 3)
-            ret[,1:md,drop=FALSE]
+            .affine_rows(trans(x), coords - 1)
           })
 
 

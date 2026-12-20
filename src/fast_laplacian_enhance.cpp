@@ -43,146 +43,6 @@ static void extract_patch(const NumericVector &vol, int nx, int ny, int nz,
   }
 }
 
-// Build W from K and d (no in-place modification)
-static arma::sp_mat buildW(const arma::sp_mat &K, const arma::vec &d_vals, bool use_nf) {
-  int n = (int)K.n_rows;
-  if (use_nf) {
-    double alpha = 1.0/arma::mean(d_vals);
-
-    // alpha*(K - D) + I
-    // We'll reconstruct from scratch
-    std::vector<arma::uword> Ii;
-    std::vector<arma::uword> Jj;
-    std::vector<double> Vv;
-    Ii.reserve(K.n_nonzero + (size_t)n);
-    Jj.reserve(K.n_nonzero + (size_t)n);
-    Vv.reserve(K.n_nonzero + (size_t)n);
-
-    // Store entries of alpha*(K-D)
-    // K-D means subtract d_vals[r] from diagonal elements.
-    // Then add I at the end.
-    std::unordered_map<std::size_t,double> diag_map;
-    diag_map.reserve((size_t)n);
-
-    for (auto it = K.begin(); it!=K.end(); ++it) {
-      arma::uword r = it.row();
-      arma::uword c = it.col();
-      double val = (*it);
-      if (r == c) {
-        val -= d_vals[r];
-      }
-      val *= alpha;
-      if (std::fabs(val) > 1e-15) {
-        Ii.push_back(r);
-        Jj.push_back(c);
-        Vv.push_back(val);
-        if (r == c) {
-          std::size_t key = (std::size_t)r + (std::size_t)n*(std::size_t)c;
-          diag_map[key] = (double)Vv.size()-1; // store index
-        }
-      }
-    }
-
-    // Add I
-    for (int i=0; i<n; i++) {
-      std::size_t key = (std::size_t)i + (std::size_t)n*(std::size_t)i;
-      // Check if diagonal was present
-      //double added = 1.0;
-      // If diagonal element existed in Vv:
-      auto f = diag_map.find(key);
-      if (f != diag_map.end()) {
-        // increment existing diagonal
-        arma::uword idx = (arma::uword)f->second;
-        Vv[idx] += 1.0;
-      } else {
-        // add new diagonal
-        Ii.push_back((arma::uword)i);
-        Jj.push_back((arma::uword)i);
-        Vv.push_back(1.0);
-      }
-    }
-
-    arma::umat locs(2, Ii.size());
-    for (size_t i=0; i<Ii.size(); i++){
-      locs(0,i) = Ii[i];
-      locs(1,i) = Jj[i];
-    }
-    arma::vec vals(Vv);
-    arma::sp_mat W(locs, vals, (arma::uword)n, (arma::uword)n);
-    return W;
-  } else {
-    // W = D^-1 K
-    std::vector<arma::uword> Ii;
-    std::vector<arma::uword> Jj;
-    std::vector<double> Vv;
-    Ii.reserve(K.n_nonzero);
-    Jj.reserve(K.n_nonzero);
-    Vv.reserve(K.n_nonzero);
-
-    for (auto it = K.begin(); it != K.end(); ++it) {
-      arma::uword r = it.row();
-      arma::uword c = it.col();
-      double val = (*it)/(d_vals[r]+1e-15);
-      if (std::fabs(val)>1e-15) {
-        Ii.push_back(r);
-        Jj.push_back(c);
-        Vv.push_back(val);
-      }
-    }
-    arma::umat locs(2, Ii.size());
-    for (size_t i=0; i<Ii.size(); i++){
-      locs(0,i) = Ii[i];
-      locs(1,i) = Jj[i];
-    }
-    arma::vec vals(Vv);
-    arma::sp_mat W(locs, vals, (arma::uword)n, (arma::uword)n);
-    return W;
-  }
-}
-
-// Hadamard (element-wise) product for sparse
-static arma::sp_mat hadamard(const arma::sp_mat &A, const arma::sp_mat &B) {
-  // Create a map for B
-  std::unordered_map<std::size_t,double> Bmap;
-  Bmap.reserve(B.n_nonzero);
-  {
-    for (auto it = B.begin(); it != B.end(); ++it) {
-      std::size_t key = (std::size_t)it.row() + ((std::size_t)B.n_rows*(std::size_t)it.col());
-      Bmap[key] = (*it);
-    }
-  }
-
-  std::vector<arma::uword> Ii;
-  std::vector<arma::uword> Jj;
-  std::vector<double> Vv;
-  Ii.reserve(std::min(A.n_nonzero, B.n_nonzero));
-  Jj.reserve(std::min(A.n_nonzero, B.n_nonzero));
-  Vv.reserve(std::min(A.n_nonzero, B.n_nonzero));
-
-  for (auto it = A.begin(); it != A.end(); ++it) {
-    arma::uword r = it.row();
-    arma::uword c = it.col();
-    std::size_t key = (std::size_t)r + ((std::size_t)A.n_rows*(std::size_t)c);
-    auto f = Bmap.find(key);
-    if (f != Bmap.end()) {
-      double val = (*it)*f->second;
-      if (std::fabs(val)>1e-15) {
-        Ii.push_back(r);
-        Jj.push_back(c);
-        Vv.push_back(val);
-      }
-    }
-  }
-
-  arma::umat locs(2, Ii.size());
-  for (size_t i=0; i<Ii.size(); i++) {
-    locs(0,i)=Ii[i]; locs(1,i)=Jj[i];
-  }
-  arma::vec vals(Vv);
-  arma::sp_mat C(locs, vals, A.n_rows, A.n_cols);
-  return C;
-}
-
 // Sigmoid mappings
 inline double detail_map(double x, double a, double width) {
   return 2.0/(1.0+std::exp(-a*x*width))-1.0;
@@ -268,32 +128,27 @@ NumericVector fast_multilayer_laplacian_enhancement_masked(
   }
   int n_offsets = (int)dx.size();
 
-  // Compute NLM weights for W1 over masked voxels only
-  std::vector<arma::uword> Ivec;
-  std::vector<arma::uword> Jvec;
-  std::vector<double> Vvec;
-  Ivec.reserve((size_t)M* (size_t)(n_offsets/5)); // heuristic
-  Jvec.reserve(Ivec.capacity());
-  Vvec.reserve(Ivec.capacity());
-
+  // Matrix-free evaluation (audit 2026-12-20, FILTER-12). The filter only
+  // ever needs W_l %*% y and the row sums d_l of each level's kernel K_l,
+  // where K_1 holds the patch weights k_ij > 1e-8 and K_l is the elementwise
+  // square of K_{l-1} with entries <= 1e-15 dropped. Building the M x M
+  // sparse matrices took about 37 KB per in-mask voxel. Here the weights are
+  // recomputed from the patches in two passes over each voxel's search
+  // window: the first accumulates d_l, the second W_l %*% y. Neighbours are
+  // visited in increasing masked index, the order in which the sparse
+  // products accumulated, and every threshold of the matrix version is kept.
   std::vector<double> center_patch, neigh_patch;
   center_patch.reserve((size_t)patch_size*patch_size*patch_size);
   neigh_patch.reserve(center_patch.size());
 
-  auto idxToCoord = [&](int idx){
-    int z_ = idx/(nx*ny);
-    int rest = idx%(nx*ny);
-    int y_ = rest/nx;
-    int x_ = rest%nx;
-    return IntegerVector::create(x_, y_, z_);
-  };
-
-  arma::vec d_vals(M, arma::fill::zeros);
-
-  for (int m=0; m<M; m++) {
-    int i_global = masked_indices[m];
-    IntegerVector c = idxToCoord(i_global);
-    int x = c[0], y=c[1], z=c[2];
+  // Calls fn(j_m, k_ij) for each in-mask neighbour j of masked voxel m whose
+  // level-1 weight exceeds 1e-8, in increasing j.
+  auto visit = [&](int m, auto&& fn) {
+    const int i_global = masked_indices[m];
+    const int z = i_global/(nx*ny);
+    const int rest = i_global%(nx*ny);
+    const int y = rest/nx;
+    const int x = rest%nx;
     extract_patch(img_norm, nx, ny, nz, x, y, z, half_p, center_patch);
 
     for (int o=0; o<n_offsets; o++) {
@@ -307,9 +162,7 @@ NumericVector fast_multilayer_laplacian_enhancement_masked(
       if (j_m<0) continue; // not in mask
 
       double dist2=0.0;
-      if (j_global==i_global) {
-        dist2=0.0;
-      } else {
+      if (j_global!=i_global) {
         extract_patch(img_norm, nx, ny, nz, xx, yy, zz, half_p, neigh_patch);
         for (size_t pi=0; pi<center_patch.size(); pi++) {
           double diff = center_patch[pi]-neigh_patch[pi];
@@ -317,60 +170,81 @@ NumericVector fast_multilayer_laplacian_enhancement_masked(
         }
       }
       double kij = std::exp(-dist2/(h_y+1e-15));
-      if (kij>1e-8) {
-        Ivec.push_back((arma::uword)m);
-        Jvec.push_back((arma::uword)j_m);
-        Vvec.push_back(kij);
-        d_vals[m] += kij;
-      }
+      if (kij>1e-8) fn(j_m, kij);
     }
+  };
+
+  // Pass 1: row sums of every level.
+  std::vector<arma::vec> D_list((size_t)k, arma::vec(M, arma::fill::zeros));
+  for (int m=0; m<M; m++) {
+    visit(m, [&](int, double kij) {
+      double kl = kij;
+      D_list[0][m] += kl;
+      for (int level=1; level<k; level++) {
+        kl = kl*kl;
+        if (!(std::fabs(kl)>1e-15)) break;   // dropped from this level on
+        D_list[(size_t)level][m] += kl;
+      }
+    });
+    if ((m & 4095) == 0) Rcpp::checkUserInterrupt();
+  }
+
+  std::vector<double> alpha((size_t)k, 0.0);
+  if (use_normalization_free)
+    for (int level=0; level<k; level++) alpha[(size_t)level] = 1.0/arma::mean(D_list[(size_t)level]);
+
+  arma::vec y_vec(M);
+  for (int i=0; i<M; i++) {
+    y_vec[i] = img_norm[masked_indices[i]];
+  }
+
+  // Pass 2: W_l %*% y. Normalisation-free W = alpha*(K - D) + I; otherwise
+  // W = D^-1 K. An entry whose magnitude is <= 1e-15 is absent, as it was
+  // from the sparse W.
+  std::vector<arma::vec> WY((size_t)k, arma::vec(M, arma::fill::zeros));
+  std::vector<double> acc((size_t)k);
+  for (int m=0; m<M; m++) {
+    std::fill(acc.begin(), acc.end(), 0.0);
+    visit(m, [&](int j_m, double kij) {
+      double kl = kij;
+      for (int level=0; level<k; level++) {
+        if (level>0) {
+          kl = kl*kl;
+          if (!(std::fabs(kl)>1e-15)) break;
+        }
+        const double dl = D_list[(size_t)level][m];
+        double w;
+        if (use_normalization_free) {
+          w = kl;
+          if (j_m==m) w -= dl;
+          w *= alpha[(size_t)level];
+          if (std::fabs(w)>1e-15) {
+            if (j_m==m) w += 1.0;
+          } else {
+            if (j_m!=m) continue;
+            w = 1.0;                       // the identity's diagonal alone
+          }
+        } else {
+          w = kl/(dl+1e-15);
+          if (!(std::fabs(w)>1e-15)) continue;
+        }
+        acc[(size_t)level] += w*y_vec[j_m];
+      }
+    });
+    for (int level=0; level<k; level++) WY[(size_t)level][m] = acc[(size_t)level];
+    if ((m & 4095) == 0) Rcpp::checkUserInterrupt();
   }
 
   {
-    arma::umat locs(2, Ivec.size());
-    for (size_t i=0; i<Ivec.size(); i++){
-      locs(0,i)=Ivec[i]; locs(1,i)=Jvec[i];
-    }
-    arma::vec vals(Vvec);
-    arma::sp_mat K(locs, vals, (arma::uword)M, (arma::uword)M);
-
-    arma::sp_mat W1 = buildW(K, d_vals, use_normalization_free);
-
-    // Compute higher order filters if k>1
-    std::vector<arma::sp_mat> W_list; W_list.reserve((size_t)k);
-    std::vector<arma::vec> D_list; D_list.reserve((size_t)k);
-    W_list.push_back(W1);
-    D_list.push_back(d_vals);
-
-    arma::sp_mat prevK = K;
-    for (int level=2; level<=k; level++) {
-      // K_next = K_l * K_l (hadamard)
-      arma::sp_mat K_next = hadamard(prevK, prevK);
-      arma::vec d_next(K_next.n_rows, arma::fill::zeros);
-      for (auto it = K_next.begin(); it!=K_next.end(); ++it) {
-        d_next[it.row()] += (*it);
-      }
-      arma::sp_mat W_next = buildW(K_next, d_next, use_normalization_free);
-      W_list.push_back(W_next);
-      D_list.push_back(d_next);
-      prevK = K_next;
-    }
-
-    // Apply filters to masked voxels
-    arma::vec y_vec(M);
-    for (int i=0; i<M; i++) {
-      y_vec[i] = img_norm[masked_indices[i]];
-    }
-
-    arma::vec base_layer = W_list[0]*y_vec;
+    arma::vec base_layer = WY[0];
 
     std::vector<arma::vec> detail_layers;
     for (int level=1; level<k; level++) {
-      arma::vec dl = (W_list[level]*y_vec - W_list[level-1]*y_vec);
+      arma::vec dl = (WY[(size_t)level] - WY[(size_t)level-1]);
       detail_layers.push_back(dl);
     }
 
-    arma::vec high_pass_layer = (y_vec - W_list[k-1]*y_vec);
+    arma::vec high_pass_layer = (y_vec - WY[(size_t)k-1]);
 
     // Get mapping params
     auto get_map_params = [&](std::string name, double &a, double &width){

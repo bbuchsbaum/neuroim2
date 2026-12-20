@@ -163,7 +163,15 @@ setMethod(f="centroids", signature=signature(x="ClusteredNeuroVol"),
           def = function(x, type=c("center_of_mass", "medoid")) {
             type <- match.arg(type)
             if (type == "center_of_mass") {
-              do.call(rbind, split_clusters(x@mask, x) %>% map(~ centroid(.)) )
+              # Grouped sums of the mask voxels' grid coordinates, rows in
+              # sorted cluster id order as split_clusters() gives them. One
+              # ROIVol per cluster made this 3x to 73x slower
+              # (audit 2026-12-20, VOL-13).
+              g <- index_to_grid(space(x), which(x@mask@.Data))
+              sums <- rowsum(g, x@clusters, reorder = TRUE)
+              out <- sums / as.vector(table(x@clusters))
+              dimnames(out) <- NULL
+              out
             } else {
               if (!requireNamespace("Gmedian", quietly = TRUE)) {
                 stop("Package \"Gmedian\" needed for this function to work. Please install it.",
