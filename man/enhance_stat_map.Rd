@@ -24,7 +24,8 @@ enhance_stat_map(
 
 \item{mask}{An optional \code{\linkS4class{NeuroVol}} / \code{\linkS4class{LogicalNeuroVol}}
 restricting the region processed. If omitted, all non-zero, finite voxels
-of \code{vol} are used.}
+of \code{vol} are used. It must be in the same space as \code{vol} (same
+dimensions and affine); the result keeps the space of \code{vol}.}
 
 \item{despike}{Logical; run the selective median despike stage (default \code{TRUE}).}
 

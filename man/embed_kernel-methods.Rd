@@ -22,6 +22,8 @@ embed_kernel(x, sp, center_voxel, ...)
 }
 \value{
 An object representing the embedded kernel in the specified space.
+  Kernel voxels that fall outside the space are left out, so the weights of
+  a kernel placed near a face sum to less than \code{weight}.
 }
 \description{
 Generic function to position kernel in a position in image space

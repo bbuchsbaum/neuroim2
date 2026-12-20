@@ -70,10 +70,21 @@
 #'   returns a list of graphs where run \code{u} excludes its own correlations.
 #' @param run_weights Optional numeric weights per run used in Fisher-z pooling.
 #'   Defaults to \eqn{n_k - 3} (usable frames minus three) when omitted.
-#' @param add_self Logical; always inject a tiny self-edge before normalization.
+#' @param add_self Logical; always inject a tiny self-edge (weight
+#'   \code{1e-12} before normalization), so that a voxel with no usable
+#'   neighbor keeps its own value. With \code{TRUE} the center voxel is not
+#'   otherwise a candidate neighbor. With \code{FALSE} no self-edge is added
+#'   and the center voxel instead competes as an ordinary neighbor with
+#'   correlation 1, so it receives a large weight.
 #' @param time_weights Optional list (or single vector) of per-run time weights
 #'   \eqn{w_t \in [0,1]} applied before correlation estimation. An intercept is
 #'   always included so correlations are computed on weighted, demeaned series.
+#'   A frame with weight 0 is left out entirely, so censoring a frame gives the
+#'   same correlations as deleting it, even if the frame holds \code{NA}.
+#'   With or without weights, a non-finite value in a frame that is used drops
+#'   that frame from the correlation of every pair involving that voxel; a pair
+#'   with fewer than 3 usable frames, or a series with no variance left after
+#'   the projection (such as a constant voxel), has correlation 0 in that run.
 #' @param confounds Optional list (or single matrix) of per-run confound
 #'   regressors to project out prior to correlation estimation.
 #' @param robust One of \code{"none"}, \code{"huber"}, or \code{"tukey"}; when
@@ -283,7 +294,9 @@ cgb_make_graph <- function(runs,
 #' Apply a precomputed CGB graph to volumetric data
 #'
 #' @param x A \code{\linkS4class{NeuroVec}} (4D) or \code{\linkS4class{NeuroVol}} (3D).
-#' @param graph Graph list returned by \code{\link{cgb_make_graph}}.
+#' @param graph Graph list returned by \code{\link{cgb_make_graph}}. It must
+#'   have been built on the spatial grid of \code{x}; a graph for a grid of
+#'   another shape is an error.
 #' @param passes Number of smoothing passes (>=1). Each pass multiplies by
 #'   \code{W}; if \code{lambda < 1} a simple diffusion blend
 #'   \code{(1 - lambda)I + lambda W} is applied per pass.
@@ -293,11 +306,20 @@ cgb_make_graph <- function(runs,
 #' @export
 cgb_smooth <- function(x, graph, passes = 1L, lambda = 1) {
   .cgb_validate_graph(graph)
-  passes <- as.integer(passes)
-  if (passes < 1L) stop("'passes' must be >= 1.")
-  if (!is.numeric(lambda) || lambda < 0 || lambda > 1) {
+  passes <- suppressWarnings(as.integer(passes))
+  if (length(passes) != 1L || is.na(passes) || passes < 1L) {
+    stop("'passes' must be >= 1.")
+  }
+  if (!is.numeric(lambda) || length(lambda) != 1L || is.na(lambda) ||
+      lambda < 0 || lambda > 1) {
     stop("'lambda' must lie in [0, 1].")
   }
+  if (!inherits(x, "NeuroVol") && !inherits(x, "NeuroVec")) {
+    stop("'x' must be a NeuroVol or NeuroVec.")
+  }
+  # The compiled routine indexes the image through the graph, so a graph built
+  # for another grid must be refused before it runs.
+  .cgb_check_graph_fits(graph, dim(x)[1:3])
 
   if (inherits(x, "NeuroVol")) {
     arr <- as.array(x)
@@ -537,4 +559,55 @@ cgb_filter <- function(runs,
   if (!is.list(graph) || !all(required %in% names(graph))) {
     stop("Graph must be a list returned by 'cgb_make_graph'.")
   }
+}
+
+# A graph indexes voxels of the grid it was built on. Applied to an image of
+# another shape those indices address other voxels, or memory outside the
+# image, so the pairing is checked before the compiled call.
+.cgb_check_graph_fits <- function(graph, dims3) {
+  dims3 <- as.integer(dims3)
+  shape <- function(d) paste(d, collapse = " x ")
+
+  if (!is.null(graph$dims3d)) {
+    graph_dims <- suppressWarnings(as.integer(graph$dims3d))
+    if (length(graph_dims) != 3L || anyNA(graph_dims) || !all(graph_dims == dims3)) {
+      cli::cli_abort(c(
+        "The graph was built for a different image grid.",
+        "x" = "Graph grid: {shape(graph$dims3d)}. Image grid: {shape(dims3)}.",
+        "i" = "Build the graph with {.fn cgb_make_graph} from images that have
+               the spatial dimensions of {.arg x}."
+      ))
+    }
+  }
+
+  nvox <- prod(dims3)
+  bad <- function(what) {
+    cli::cli_abort(c(
+      "The graph does not fit this image.",
+      "x" = what,
+      "i" = "Use a graph returned by {.fn cgb_make_graph} for an image with
+             the spatial dimensions of {.arg x} ({shape(dims3)})."
+    ), call = NULL)
+  }
+  whole <- function(v) is.numeric(v) && !anyNA(v) && all(v == floor(v))
+
+  mask_idx <- graph$mask_idx
+  if (!whole(mask_idx) || any(mask_idx < 1) || any(mask_idx > nvox)) {
+    bad("{.field mask_idx} must hold voxel indices between 1 and {nvox}.")
+  }
+  row_ptr <- graph$row_ptr
+  col_ind <- graph$col_ind
+  if (!whole(row_ptr) || length(row_ptr) != length(mask_idx) + 1L ||
+      row_ptr[1] != 0 || is.unsorted(row_ptr) ||
+      row_ptr[length(row_ptr)] != length(col_ind)) {
+    bad("{.field row_ptr} must have one entry per mask voxel plus one, start at
+         0, not decrease, and end at the number of edges.")
+  }
+  if (!whole(col_ind) || any(col_ind < 0) || any(col_ind >= nvox)) {
+    bad("{.field col_ind} must hold 0-based voxel indices below {nvox}.")
+  }
+  if (!is.numeric(graph$val) || length(graph$val) != length(col_ind)) {
+    bad("{.field val} must have one weight per entry of {.field col_ind}.")
+  }
+  invisible(TRUE)
 }

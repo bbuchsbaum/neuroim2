@@ -313,21 +313,74 @@ namespace indexfuns {
         return out;
     }
 
+    // Sum of `in` over the window [i - w, i + w] along one axis of a 3-D
+    // array, clipped to the array. Summed directly, not as a running sum, so a
+    // non-finite value affects only the windows that contain it.
+    static void box_sum_axis(const std::vector<double>& in, std::vector<double>& out,
+                             const int d[3], int axis, int w) {
+        const R_xlen_t stride[3] = {1, (R_xlen_t) d[0], (R_xlen_t) d[0] * d[1]};
+        const int len = d[axis];
+        if (w > len - 1) w = len - 1;
+        const int a1 = (axis == 0) ? 1 : 0;
+        const int a2 = (axis == 2) ? 1 : 2;
+        const R_xlen_t st = stride[axis];
+        for (int p = 0; p < d[a2]; p++) {
+            for (int q = 0; q < d[a1]; q++) {
+                const R_xlen_t base = (R_xlen_t) p * stride[a2] + (R_xlen_t) q * stride[a1];
+                for (int i = 0; i < len; i++) {
+                    const int lo = (i - w < 0) ? 0 : i - w;
+                    const int hi = (i + w > len - 1) ? len - 1 : i + w;
+                    double acc = 0.0;
+                    for (int j = lo; j <= hi; j++) acc += in[base + j * st];
+                    out[base + i * st] = acc;
+                }
+            }
+        }
+    }
+
+    // Box mean over the in-image, in-mask voxels of the (2w+1)^3 box around
+    // each in-mask voxel; 0 outside the mask. Out-of-mask values are never
+    // read. Until the 2026-12-20 audit (FILTER-1) this was a zero-padded box
+    // sum divided by (2w+1)^3, which pulled every mean toward zero within w
+    // voxels of a face or of an out-of-mask voxel.
     NumericVector box_blur_impl(NumericVector arr, IntegerVector mask_idx, int window) {
-        IntegerVector dims = arr.attr("dim");
-        NumericVector out = NumericVector(arr.length());
-        NumericVector local = NumericVector(pow((window*2)+1, 3));
+        SEXP dim_attr = arr.attr("dim");
+        if (Rf_isNull(dim_attr) || Rf_xlength(dim_attr) != 3)
+            stop("box_blur: 'arr' must have a 3-D dim attribute");
+        IntegerVector dims = dim_attr;
+        if (window == NA_INTEGER || window < 0)
+            stop("box_blur: 'window' must be a non-negative integer");
+        const int d[3] = {dims[0], dims[1], dims[2]};
+        const R_xlen_t n = arr.length();
+        if (d[0] < 0 || d[1] < 0 || d[2] < 0 || (R_xlen_t) d[0] * d[1] * d[2] != n)
+            stop("box_blur: 'arr' length does not match its dim attribute");
 
-        NumericMatrix cds = indexToGridCpp(mask_idx, dims);
-        int slicedim = dims[0]*dims[1];
+        NumericVector out(n);
+        out.attr("dim") = dims;
+        if (mask_idx.length() == 0 || n == 0) return out;
 
-        for (int i = 0; i < mask_idx.length(); i++) {
-            NumericVector ret = box_nbhd(arr, dims, cds(i,0)-1, cds(i,1)-1, cds(i,2)-1, 
-                                       window, local, slicedim);
-            out[mask_idx[i]-1] = mean(ret);
+        std::vector<double> s(n, 0.0), c(n, 0.0);
+        for (R_xlen_t i = 0; i < mask_idx.length(); i++) {
+            const int v = mask_idx[i];
+            if (v == NA_INTEGER || v < 1 || (R_xlen_t) v > n)
+                stop("box_blur: 'mask_idx' out of bounds");
+            s[v - 1] = arr[v - 1];
+            c[v - 1] = 1.0;
         }
 
-        out.attr("dim") = dims;
+        std::vector<double> tmp(n);
+        for (int axis = 0; axis < 3; axis++) {
+            box_sum_axis(s, tmp, d, axis, window);
+            s.swap(tmp);
+            box_sum_axis(c, tmp, d, axis, window);
+            c.swap(tmp);
+        }
+
+        // The centre voxel is in the mask, so every count is at least 1.
+        for (R_xlen_t i = 0; i < mask_idx.length(); i++) {
+            const R_xlen_t v = mask_idx[i] - 1;
+            out[v] = s[v] / c[v];
+        }
         return out;
     }
 

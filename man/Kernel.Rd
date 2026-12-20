@@ -21,6 +21,12 @@ A Kernel object with the specified dimensions, voxel dimensions, and kernel func
 \description{
 This function creates a Kernel object using a kernel function (\code{FUN}) that takes the distance from the center of the kernel as its first argument.
 }
+\details{
+Each weight is \code{FUN} evaluated at the Euclidean distance, in the units
+of \code{vdim}, between the centre of that voxel and the centre of the
+kernel; the weights are then scaled to sum to 1. An even entry of
+\code{kerndim} is reduced by one, so the kernel always has a centre voxel.
+}
 \examples{
 kdim <- c(3, 3, 3)
 vdim <- c(1, 1, 1)

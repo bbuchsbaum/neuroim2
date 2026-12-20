@@ -71,6 +71,22 @@ setGeneric("resample", function(source, target, ...) standardGeneric("resample")
 #' @param x An object representing the image to be downsampled (typically a DenseNeuroVec for 4D data).
 #' @param ... Additional arguments passed to specific downsample methods.
 #'
+#' @details
+#' The \code{"box"} method divides the grid along each axis into
+#' \code{new_n} equal blocks of \code{old_n / new_n} input voxels and returns
+#' the mean of each block. A voxel that straddles two blocks contributes to
+#' both in proportion to its overlap. Non-finite values are left out of a
+#' dense block mean; for a \code{SparseNeuroVec} the mean is taken over the
+#' in-mask voxels of the block only, and an output voxel is in the mask when
+#' at least one in-mask voxel overlaps its block. Unlike the dense methods,
+#' the sparse method does not skip non-finite values: an \code{NA} or
+#' \code{NaN} in-mask voxel makes every block it overlaps \code{NA}.
+#'
+#' The affine of the result places each output voxel at the centre of the
+#' block it averages, so the image keeps its position in world coordinates
+#' and its outer faces stay where they were. This is not the grid that
+#' \code{\link{rescale_affine}} gives, which holds the centre voxel fixed.
+#'
 #' @return An object of the same class as \code{x}, downsampled according to the specified parameters.
 #'
 #' @export
@@ -1740,6 +1756,8 @@ setGeneric(name="read_meta_info", def=function(x, file_name) standardGeneric("re
 #' @param center_voxel the voxel marking the center of the kernel in the embedded space
 #' @param ... extra args
 #' @return An object representing the embedded kernel in the specified space.
+#'   Kernel voxels that fall outside the space are left out, so the weights of
+#'   a kernel placed near a face sum to less than \code{weight}.
 #' @export
 #' @rdname embed_kernel-methods
 #' @examples

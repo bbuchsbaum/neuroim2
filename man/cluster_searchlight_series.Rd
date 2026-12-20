@@ -15,6 +15,7 @@ cluster_searchlight_series(x, cvol = NULL, k = 10L, radius = NULL, label = "")
 Will be capped at the total number of clusters if specified value exceeds it.}
 
 \item{radius}{Numeric distance in mm. If given, use all clusters within this radius
+(inclusive, with a relative tolerance of 1e-6 for the rounding of the affine)
 instead of k-nearest neighbors. Cannot be used together with \code{k}.}
 
 \item{label}{Optional character label for the returned windows}
@@ -24,9 +25,11 @@ A list of \code{ROIVec} objects, one per cluster, where each ROIVec contains:
 \describe{
   \item{values}{A TxN matrix where T is the number of timepoints and N is the number
     of neighboring clusters (including the seed itself)}
-  \item{coords}{The centroid coordinates of the neighboring clusters}
+  \item{coords}{The centroid coordinates of the neighboring clusters, in
+    voxel (grid) units}
 }
-The seed cluster's time-series is always the first column in each ROIVec.
+The seed cluster's time-series is always the first column in each ROIVec,
+and the other clusters follow in order of increasing distance.
 }
 \description{
 Iterate over clusters by their centroids and, for each seed cluster, return the
@@ -39,6 +42,9 @@ The function creates a searchlight around each cluster's centroid, selecting eit
   \item The k nearest clusters (when \code{k} is specified)
   \item All clusters within a given radius (when \code{radius} is specified)
 }
+Distances are measured between cluster centroids in mm, through the affine of
+the cluster volume's space, so voxel size and anisotropy are taken into
+account.
 
 This is particularly useful for cluster-level connectivity analyses or when
 working with parcellated data where voxel-level searchlights would be redundant.
