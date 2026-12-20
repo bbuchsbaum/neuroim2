@@ -233,6 +233,21 @@ setMethod("labels", "ClusteredNeuroVec", function(object) object@label)
 #' @export
 setMethod("num_clusters", "ClusteredNeuroVec", function(x) ncol(x@ts))
 
+#' @rdname mean-methods
+#' @details For a \code{ClusteredNeuroVec}, the mean volume holds each
+#'   cluster's mean over time in every voxel of that cluster and \code{NA}
+#'   outside the clusters, as \code{x[,,,t]} does. It used to return
+#'   \code{NA} with a warning, while the other 4-D classes returned the mean
+#'   volume.
+#' @export
+setMethod("mean", signature(x = "ClusteredNeuroVec"), function(x, ..., na.rm = FALSE) {
+  sp3 <- space(x@cvol)
+  out <- array(NA_real_, dim = dim(sp3))
+  nz <- which(x@cl_map > 0)
+  out[nz] <- colMeans(x@ts, na.rm = na.rm)[x@cl_map[nz]]
+  DenseNeuroVol(out, sp3)
+})
+
 #' @rdname as.matrix-methods
 #' @param by For ClusteredNeuroVec: controls the conversion target.
 #' Defaults to "cluster" to return a TxK matrix of cluster time-series.

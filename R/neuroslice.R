@@ -251,8 +251,7 @@ setMethod(f="show",
             show_field("Spacing", paste(round(sp@spacing, 3), collapse = " x "))
             show_field("Origin", paste(round(sp@origin, 2), collapse = ", "))
             show_rule("Data")
-            rng <- range(object, na.rm = TRUE)
-            show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+            show_range(as.vector(object@.Data))
             n_na <- sum(is.na(object))
             if (n_na > 0) show_field("NAs", format(n_na, big.mark = ","))
 

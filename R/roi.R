@@ -542,8 +542,7 @@ setMethod(f="coords", signature=signature(x = "ROIVol"),
 setMethod("show", "ROIVol", function(object) {
   show_header("ROIVol", paste(length(object@.Data), "voxels"))
   show_field("Coords", paste(nrow(coords(object)), "x 3"))
-  rng <- range(object@.Data, na.rm = TRUE)
-  show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  show_range(object@.Data)
 })
 
 
@@ -1131,8 +1130,7 @@ setMethod("show", "ROIVec", function(object) {
   show_field("Features", nf)
   show_field("Size", format_mem(object))
   show_rule("Data")
-  rng <- range(object@.Data, na.rm = TRUE)
-  show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  show_range(object@.Data)
   nas <- sum(is.na(object@.Data))
   if (nas > 0) show_field("NAs", format(nas, big.mark = ","))
 })

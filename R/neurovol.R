@@ -288,8 +288,7 @@ setMethod("show", "DenseNeuroVol", function(object) {
   show_field("Origin", paste(round(origin(sp), 2), collapse = ", "))
   show_field("Orientation", safe_axcodes(sp))
   show_rule("Data")
-  rng <- range(object@.Data, na.rm = TRUE)
-  show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  show_range(object@.Data)
   nas <- sum(is.na(object@.Data))
   if (nas > 0) show_field("NAs", format(nas, big.mark = ","))
 })
@@ -387,8 +386,7 @@ setMethod(f="show", signature=signature("SparseNeuroVol"),
             show_field("Active", paste0(format(n_nonzero, big.mark = ","), " / ",
                        format(n_total, big.mark = ",")))
             if (n_nonzero > 0) {
-              rng <- range(as.numeric(object), na.rm = TRUE)
-              show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+              show_range(as.numeric(object))
             }
             show_field("Size", format_mem(object))
           }

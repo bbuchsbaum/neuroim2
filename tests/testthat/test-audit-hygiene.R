@@ -95,3 +95,46 @@ test_that("the package namespace does not import all of RNifti (HEALTH-13)", {
   expect_false(exists("readNifti", envir = imports_env, inherits = FALSE))
   expect_true(exists("asNifti", envir = imports_env, inherits = FALSE))
 })
+
+test_that("show() raises no condition on all-NA or empty data (HEALTH-17)", {
+  sp <- NeuroSpace(c(2L, 2L, 2L))
+  objs <- list(
+    DenseNeuroVol(array(NA_real_, c(2, 2, 2)), sp),
+    NeuroSlice(matrix(NA_real_, 2, 2), NeuroSpace(c(2L, 2L))),
+    ROIVol(sp, matrix(1L, 1, 3), NA_real_),
+    ROIVol(sp, matrix(integer(0), 0, 3), numeric(0))
+  )
+  for (o in objs) {
+    out <- expect_silent(capture.output(show(o)))
+    rng <- grep("Range", out, value = TRUE)
+    expect_length(rng, 1L)
+    expect_false(grepl("Inf", rng))
+    expect_true(grepl("all NA|none", rng))
+  }
+  vol <- DenseNeuroVol(array(c(NA, 1:7), c(2, 2, 2)), sp)
+  expect_true(any(grepl("[1.000, 7.000]", capture.output(show(vol)), fixed = TRUE)))
+})
+
+test_that("summary(<ROIVol>) summarises the values, NA and empty ROIs included (HEALTH-17)", {
+  sp <- NeuroSpace(c(4L, 4L, 4L))
+  roi <- ROIVol(sp, cbind(1:3, 1L, 1L), c(1, NA, 3))
+  expect_equal(summary(roi), summary(c(1, NA, 3)))
+  empty <- ROIVol(sp, matrix(integer(0), 0, 3), numeric(0))
+  expect_equal(summary(empty), summary(numeric(0)))
+})
+
+test_that("mean(<ClusteredNeuroVec>) is the mean volume, NA outside clusters (HEALTH-17)", {
+  sp4 <- NeuroSpace(c(3L, 3L, 2L, 4L))
+  arr <- array(rnorm(3 * 3 * 2 * 4), c(3, 3, 2, 4))
+  vec <- DenseNeuroVec(arr, sp4)
+  mask <- array(TRUE, c(3, 3, 2)); mask[1, 1, 1] <- FALSE
+  mvol <- LogicalNeuroVol(mask, drop_dim(sp4))
+  cvol <- ClusteredNeuroVol(mvol, clusters = rep(c(2L, 5L, 9L), length.out = 17))
+  cv <- ClusteredNeuroVec(vec, cvol)
+  m <- mean(cv)
+  expect_s4_class(m, "DenseNeuroVol")
+  # the same as averaging the 4-D array x[] over time
+  expect_equal(as.vector(m@.Data), as.vector(apply(cv[], 1:3, mean)))
+  expect_true(is.na(m[1, 1, 1]))
+  expect_equal(space(m), drop_dim(sp4))
+})
