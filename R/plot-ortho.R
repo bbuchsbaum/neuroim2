@@ -250,7 +250,8 @@ plot_ortho <- function(
       neuro_colorbar(scale$lim, scale$pal, thresh = ov_thresh, diverging = scale$diverging,
                      skip = scale$skip, tokens = tokens, title = cbar_title,
                      alpha_fun = if (ov_alpha_mode == "binary") NULL else alpha_fun,
-                     alpha = ov_alpha, over_hi = scale$over_hi, over_lo = scale$over_lo)
+                     alpha = ov_alpha, over_hi = scale$over_hi, over_lo = scale$over_lo,
+                   show_lo = scale$shown_lo, show_hi = scale$shown_hi)
     } else {
       neuro_colorbar(lim, resolve_cmap(cmap, 256), positions = FALSE,
                      tokens = tokens, title = cbar_title)

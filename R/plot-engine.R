@@ -240,6 +240,23 @@ canvas_size <- function(canvas = NULL, default = c(10, 7.5)) {
   default
 }
 
+#' Scale factor for in-tile text, from the tile height (inches)
+#'
+#' Shared by every slice figure so slice labels have one size per tile size.
+#' @keywords internal
+#' @noRd
+tile_text_scale <- function(tile_h) min(1, max(0.9, tile_h / 2.4))
+
+#' Outer margin (inches) for a canvas
+#'
+#' A quarter inch suits a page-sized figure but wastes a third of a
+#' two-inch README strip, so the margin shrinks with the canvas's short side.
+#' @keywords internal
+#' @noRd
+figure_margin <- function(dev) {
+  min(0.25, max(0.06, 0.05 * min(dev)))
+}
+
 #' Round a positive number up to two significant digits
 #' @keywords internal
 #' @noRd
@@ -283,7 +300,11 @@ overlay_scale <- function(values, ov_range = "robust", probs = c(.02, .98),
                           ov_cap = NULL) {
   fin <- values[is.finite(values)]
   signed <- length(fin) > 0L && min(fin) < 0 && max(fin) > 0
-  symmetric <- if (is.null(ov_symmetric)) signed else isTRUE(ov_symmetric)
+  # A map with only negative values (e.g. a deactivation contrast) takes the
+  # cold arm of a two-sided scale, so magnitude stays visible; a one-sided
+  # warm ramp would paint every voxel at its threshold colour.
+  neg_only <- length(fin) > 0L && min(fin) < 0 && max(fin) <= 0
+  symmetric <- if (is.null(ov_symmetric)) signed || neg_only else isTRUE(ov_symmetric)
   lim <- overlay_display_limits(ov_range, values, probs = probs, thresh = thresh)
   auto_range <- !is.numeric(ov_range)
   cap <- if (!is.null(ov_cap)) abs(ov_cap) else max(abs(lim), na.rm = TRUE)
@@ -309,6 +330,8 @@ overlay_scale <- function(values, ov_range = "robust", probs = c(.02, .98),
   list(lim = lim, pal = overlay_palette(ov_cmap), cmap = ov_cmap,
        skip = overlay_skip(ov_cmap, symmetric),
        diverging = symmetric, signed = signed,
+       shown_lo = any(fin < 0 & abs(fin) >= thresh),
+       shown_hi = any(fin > 0 & abs(fin) >= thresh),
        over_hi = length(fin) > 0L && max(fin) > lim[2] * (1 + 1e-9),
        over_lo = length(fin) > 0L && min(fin) < lim[1] * (1 + 1e-9) && lim[1] < 0)
 }
@@ -520,24 +543,28 @@ neuro_tile <- function(oriented, bg_lim, bg_cmap = "grays", layers = list(),
                        window = NULL, label = NULL, orient = NULL,
                        tokens = neuro_style_tokens("light"),
                        interpolate = FALSE, label_size = 3.1, extra = list(),
-                       floor_y = -Inf) {
-  df <- oriented_raster_df(oriented)
+                       floor_y = -Inf, upsample = interpolate) {
   xr <- raster_extent_from_centers(oriented$x)
   yr <- raster_extent_from_centers(oriented$y)
+  df <- oriented_raster_df(oriented)
   if (is.null(window)) window <- list(xlim = xr, ylim = yr)
   # The tile field (and any padding beyond the image) takes the palette's
   # lowest colour, so it is continuous with the image's own background
   # whatever the colour map.
   tokens$tile <- resolve_cmap(bg_cmap, 2L)[[1L]]
   p <- ggplot2::ggplot(df, ggplot2::aes(x, y, fill = value)) +
-    ggplot2::geom_raster(interpolate = interpolate) +
+    # Display-only cubic upsampling of the background image; overlay layers
+    # keep their own native-grid rasters.
+    geom_neuro_raster(interpolate = interpolate, upsample = upsample) +
     scale_fill_neuro(cmap = bg_cmap, limits = bg_lim, guide = "none",
                      na.value = tokens$tile)
+  # Extra background layers (e.g. plot_ortho's edge fades) go under the
+  # overlays, so a fade can never dim supra-threshold voxels.
+  for (e in extra) p <- p + e
   for (g in layers) {
     p <- p + ggplot2::annotation_custom(g, xmin = xr[1], xmax = xr[2],
                                         ymin = yr[1], ymax = yr[2])
   }
-  for (e in extra) p <- p + e
   p <- p +
     ggplot2::coord_fixed(xlim = window$xlim, ylim = window$ylim, expand = FALSE) +
     neuro_tile_theme(tokens)
@@ -613,9 +640,15 @@ add_tile_text <- function(p, window, label = NULL, orient = NULL, tokens,
                         tokens$tile_fg, tokens$tile, label_size)
   }
   if (!is.null(orient) && length(orient)) {
+    # L/R alone (montage and overlay tiles) go in the lower corners, clear of
+    # the temporal lobes; with all four letters (plot_ortho) each sits at the
+    # middle of its own side so no letter can be read with a neighbour panel.
+    lr_only <- !any(c("top", "bottom") %in% names(orient))
+    y_lr <- if (lr_only) max(window$ylim[1], floor_y) + pad * 0.6 else mean(window$ylim)
+    v_lr <- if (lr_only) 0 else 0.5
     pos <- list(
-      left   = c(window$xlim[1] + pad * 0.8, mean(window$ylim), 0, 0.5),
-      right  = c(window$xlim[2] - pad * 0.8, mean(window$ylim), 1, 0.5),
+      left   = c(window$xlim[1] + pad * 0.8, y_lr, 0, v_lr),
+      right  = c(window$xlim[2] - pad * 0.8, y_lr, 1, v_lr),
       top    = c(mean(window$xlim), window$ylim[2] - pad * 0.6, 0.5, 1),
       # Keep the inferior letter with the image when the view is padded
       # below the field of view.
@@ -663,7 +696,7 @@ tile_aspect_of <- function(window, oriented) {
 #' @keywords internal
 #' @noRd
 foreground_crop_window <- function(bgvol, zlevels, along, extra = list(),
-                                   extra_thresh = 0, margin = 0.07,
+                                   extra_thresh = 0, margin = 0.04,
                                    bg_thresh = NULL) {
   if (is.null(bg_thresh)) {
     vals <- unlist(lapply(zlevels, function(z) as.numeric(volume_slice_matrix(bgvol, z, along))))
@@ -802,7 +835,7 @@ add_crosshair <- function(p, at, window, tokens, gap = 0.045, edge = 0.12) {
 #'
 #' @param lim Display limits.
 #' @param cols Palette colours.
-#' @param thresh Threshold (neutral band and ticks when > 0).
+#' @param thresh Threshold (sub-threshold gap and ticks when > 0).
 #' @param diverging Whether the overlay mapping is two-sided.
 #' @param positions Logical; use \code{overlay_positions()} for colours (overlay
 #'   bars) rather than a plain linear ramp.
@@ -820,9 +853,25 @@ add_crosshair <- function(p, at, window, tokens, gap = 0.045, edge = 0.12) {
 neuro_colorbar <- function(lim, cols, thresh = 0, diverging = FALSE,
                            positions = TRUE, tokens, title = NULL,
                            alpha_fun = NULL, alpha = 1, over_hi = FALSE,
-                           over_lo = FALSE, skip = 0.3) {
+                           over_lo = FALSE, skip = 0.3, show_lo = TRUE,
+                           show_hi = TRUE) {
   n <- 256L
-  edges <- seq(lim[1], lim[2], length.out = n + 1L)
+  # The colour mapping always uses the full limits; the bar itself may omit
+  # an arm that no drawn voxel can take (a signed scale whose supra-threshold
+  # values all share one sign).
+  bar_lim <- lim
+  one_sided <- FALSE
+  if (isTRUE(diverging) && isTRUE(thresh > 0) && thresh < max(abs(lim))) {
+    # A one-armed bar starts at the threshold: it shows exactly the colours
+    # that can appear in the image.
+    if (!isTRUE(show_lo) && isTRUE(show_hi)) { bar_lim[1] <- thresh; one_sided <- TRUE }
+    if (!isTRUE(show_hi) && isTRUE(show_lo)) { bar_lim[2] <- -thresh; one_sided <- TRUE }
+  } else if (!isTRUE(diverging) && isTRUE(thresh > 0) && isTRUE(positions) &&
+             !isTRUE(show_lo) && lim[1] < thresh && thresh < lim[2]) {
+    # One-sided overlay ramp: likewise start at the threshold.
+    bar_lim[1] <- thresh
+  }
+  edges <- seq(bar_lim[1], bar_lim[2], length.out = n + 1L)
   mids <- (edges[-1] + edges[-(n + 1L)]) / 2
   pos <- if (isTRUE(positions)) {
     overlay_positions(mids, lim, thresh = thresh, diverging = diverging, skip = skip)
@@ -838,16 +887,30 @@ neuro_colorbar <- function(lim, cols, thresh = 0, diverging = FALSE,
     ok <- is.finite(idx)
     fill[ok] <- blend_colours(fill[ok], "#b8b8b8", a[ok])
   }
-  # The sub-threshold band is drawn as a narrow neutral strip inside the bar
-  # outline, so it reads as "not shown" rather than as a colour.
-  band <- !is.finite(idx)
   df <- data.frame(ymin = edges[-(n + 1L)], ymax = edges[-1], fill = fill,
-                   xmin = ifelse(band, 0.42, 0), xmax = ifelse(band, 0.58, 1))
+                   xmin = 0, xmax = 1, value = mids)
+  # Display position along the bar. In a two-armed thresholded bar the
+  # sub-threshold interval is drawn as a short empty gap (a fixed 12% of the
+  # bar, outlined), not at its value length: it is "not shown", and at full
+  # length it dominated the bar. Each arm stays linear; ticks mark the joins.
+  band_lo <- if (isTRUE(diverging) && isTRUE(thresh > 0) && !one_sided) -thresh else NA
+  # The data stay in value units; a piecewise-linear y transform squeezes
+  # the band for display.
+  y_trans <- "identity"
+  band <- NULL
+  if (is.finite(band_lo) && bar_lim[1] < -thresh && bar_lim[2] > thresh) {
+    gap <- 0.12 / 0.88 * (diff(bar_lim) - 2 * thresh)
+    y_trans <- gap_transform(thresh, gap)
+    band <- data.frame(xmin = 0, xmax = 1, ymin = -thresh, ymax = thresh)
+  }
+  # Sub-threshold bins are left empty: no voxel is drawn in that range.
+  df$fill[!is.finite(idx)] <- NA
 
   breaks <- if (isTRUE(thresh > 0)) {
     b <- if (diverging) c(lim[1], -thresh, thresh, lim[2]) else c(max(lim[1], thresh), lim[2])
     if (!diverging && lim[1] < thresh) b <- c(lim[1], b)
-    sort(unique(b[b >= lim[1] & b <= lim[2]]))
+    if (diverging && !identical(bar_lim, lim)) b <- c(b, 0)
+    sort(unique(b[b >= bar_lim[1] & b <= bar_lim[2]]))
   } else {
     # Always label both ends of the bar (the window limits), plus round
     # interior values that are not crowded against the ends.
@@ -874,11 +937,11 @@ neuro_colorbar <- function(lim, cols, thresh = 0, diverging = FALSE,
   mark <- rep("", length(labels))
   if (isTRUE(over_hi) && length(breaks)) {
     top <- which.max(breaks)
-    if (isTRUE(all.equal(breaks[top], lim[2]))) mark[top] <- ">="
+    if (isTRUE(all.equal(breaks[top], bar_lim[2]))) mark[top] <- ">="
   }
   if (isTRUE(over_lo) && length(breaks)) {
     bot <- which.min(breaks)
-    if (isTRUE(all.equal(breaks[bot], lim[1]))) mark[bot] <- "<="
+    if (isTRUE(all.equal(breaks[bot], bar_lim[1]))) mark[bot] <- "<="
   }
   if (any(nzchar(mark))) {
     labels <- parse(text = ifelse(nzchar(mark),
@@ -891,9 +954,17 @@ neuro_colorbar <- function(lim, cols, thresh = 0, diverging = FALSE,
   ggplot2::ggplot(df) +
     ggplot2::geom_rect(ggplot2::aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax),
                        fill = df$fill, colour = NA) +
-    ggplot2::scale_y_continuous(position = "right", breaks = breaks,
-                                labels = labels,
-                                expand = ggplot2::expansion(0)) +
+    # The gap keeps only the bar's side edges, so it reads as an interruption
+    # of the bar rather than as a swatch of the page colour.
+    (if (!is.null(band)) ggplot2::geom_segment(
+      data = data.frame(x = c(0, 1), y = band$ymin, yend = band$ymax),
+      ggplot2::aes(x = x, xend = x, y = y, yend = yend),
+      colour = tokens$muted, linewidth = 0.3)) +
+    do.call(ggplot2::scale_y_continuous, c(
+      list(position = "right", breaks = breaks, labels = labels,
+           expand = ggplot2::expansion(0)),
+      # ggplot2 3.5 renamed `trans` to `transform`.
+      if (utils::packageVersion("ggplot2") >= "3.5.0") list(transform = y_trans) else list(trans = y_trans))) +
     ggplot2::scale_x_continuous(expand = ggplot2::expansion(0)) +
     ggplot2::labs(title = title, x = NULL, y = NULL) +
     ggplot2::theme_void(base_size = 9) +
@@ -901,7 +972,7 @@ neuro_colorbar <- function(lim, cols, thresh = 0, diverging = FALSE,
       # Transparent: the card behind it is painted by the figure, and a bar
       # can then never paint over neighbouring tiles.
       plot.background = ggplot2::element_blank(),
-      axis.text.y.right = ggplot2::element_text(colour = tokens$fg, size = 8.5,
+      axis.text.y.right = ggplot2::element_text(colour = tokens$fg, size = 8.5, hjust = 0,
                                                 margin = ggplot2::margin(l = 3)),
       axis.ticks.y.right = ggplot2::element_line(colour = tokens$fg, linewidth = 0.3),
       axis.ticks.length.y.right = grid::unit(3, "pt"),
@@ -913,8 +984,21 @@ neuro_colorbar <- function(lim, cols, thresh = 0, diverging = FALSE,
       plot.margin = grid::unit(c(2, 2, 2, 6), "pt")
 ,
       # A fixed physical bar width, whatever the label lengths.
-      panel.widths = grid::unit(0.3, "in")
+      panel.widths = grid::unit(0.22, "in")
     )
+}
+
+#' Piecewise-linear transform that squeezes (-thresh, thresh) to a gap
+#' @keywords internal
+#' @noRd
+gap_transform <- function(thresh, gap) {
+  fwd <- function(v) ifelse(v <= -thresh, v,
+                            ifelse(v >= thresh, v - 2 * thresh + gap,
+                                   -thresh + (v + thresh) / (2 * thresh) * gap))
+  inv <- function(u) ifelse(u <= -thresh, u,
+                            ifelse(u >= -thresh + gap, u + 2 * thresh - gap,
+                                   -thresh + (u + thresh) / gap * (2 * thresh)))
+  scales::trans_new("neuro_gap", fwd, inv)
 }
 
 #' Blend colours over a background at the given opacities
@@ -974,10 +1058,11 @@ overlay_key <- function(thresh, diverging, quantity, tokens, plane = "Axial") {
   if (isTRUE(thresh > 0)) {
     q <- if (is.null(quantity) || identical(quantity, "value")) "value" else quantity
     thr <- format_tick(thresh)
-    # Single-symbol quantities are italic; |.| is drawn with plotmath group()
-    # delimiters, spaced so the bars read as bars rather than as the letter l.
+    # Single-symbol quantities are italic.
     qe <- if (nchar(q) <= 2L) bquote(italic(.(q))) else q
-    lab <- if (diverging) bquote(group("|", .(qe), "|") ~ phantom() >= .(thr) ~ "shown") else bquote(.(qe) >= .(thr) ~ "shown")
+    # Both signs spelled out: absolute-value bars read as the letter l in
+    # sans faces, and plotmath delimiters come from the symbol font.
+    lab <- if (diverging) bquote(.(qe) <= -.(thr) ~ "or" ~ .(qe) >= .(thr) ~ "shown") else bquote(.(qe) >= .(thr) ~ "shown")
     items <- c(items, list(list(fill = NA, label = lab)))
   }
   neuro_key_strip(items, tokens)
@@ -1021,7 +1106,7 @@ neuro_assemble <- function(plots, ncol = NULL, tile_aspect = 1, colorbar = NULL,
   key_in <- if (is.null(key)) 0 else 0.28
   head_in <- title_block_height(title, subtitle)
   cap_in <- if (is.null(caption)) 0 else 0.28
-  margin_in <- 0.25
+  margin_in <- figure_margin(dev)
   avail_w <- max(dev[1] - 2 * margin_in - cb_in, 1)
   avail_h <- max(dev[2] - 2 * margin_in - head_in - key_in - cap_in, 1)
 
@@ -1041,7 +1126,7 @@ neuro_assemble <- function(plots, ncol = NULL, tile_aspect = 1, colorbar = NULL,
   # Scale in-tile text (slice labels, orientation letters) with the tile
   # height, so small figures (a 3.5 in journal column) stay legible.
   tile_h <- block_h / nrow
-  k <- min(1, max(0.8, tile_h / 2.6))
+  k <- tile_text_scale(tile_h)
   if (k < 0.999) plots <- lapply(plots, scale_tile_text, k = k)
 
   # Give the slice labels a clear strip above the anatomy when the crop
@@ -1115,7 +1200,8 @@ neuro_assemble <- function(plots, ncol = NULL, tile_aspect = 1, colorbar = NULL,
     # below the figure (a little above, so it does not hug the top edge).
     column <- patchwork::wrap_plots(card_spacer(tokens), column, card_spacer(tokens),
                                     ncol = 1L,
-                                    heights = c(spare_h * 0.3, block_h, spare_h * 0.7))
+                                    heights = if (head_in > 0) c(spare_h * 0.3, block_h, spare_h * 0.7)
+                                              else c(spare_h * 0.5, block_h, spare_h * 0.5))
   }
   column + patchwork::plot_annotation(
     theme = ggplot2::theme(

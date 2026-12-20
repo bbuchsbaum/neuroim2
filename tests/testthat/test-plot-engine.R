@@ -179,7 +179,7 @@ test_that("overlay_key states the threshold without 'activation' wording", {
   signed <- key_text(2.5, TRUE, "t-statistic", tokens)
   # Two-sided maps state the threshold as a magnitude (both signs shown).
   # The comparison is plotmath (renders on every device, including pdf()).
-  expect_match(signed, 'group("|", "t-statistic", "|") ~ phantom() >= "2.5"', fixed = TRUE)
+  expect_match(signed, '"t-statistic" <= -"2.5" ~ "or" ~ "t-statistic" >= "2.5"', fixed = TRUE)
   expect_match(signed, "Axial slices, neurological view (L = left)", fixed = TRUE)
   expect_false(grepl("activation", signed, ignore.case = TRUE))
 

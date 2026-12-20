@@ -5,6 +5,18 @@
   `as_neurovec()` extracts the sampled voxels and `surface_values()` returns
   cortical values in mesh vertex order. `read_image()` recognizes CIFTI
   before volumetric dispatch. CIFTI metadata requires the suggested xml2 package.
+* Plot polish across `plot_montage()`, `plot_overlay()` and `plot_ortho()`.
+  Outer margins scale with the device and the crop around the head is
+  tighter, so brains fill more of small strips. Oriented anatomy is drawn
+  with display-only cubic upsampling; layer data stay on the voxel grid and
+  overlays are never smoothed. The colorbar no longer draws a grey stick
+  between its arms: the sub-threshold range is a short gap, and an arm with
+  no voxels past the threshold is left off. Negative-only maps now use the
+  cold arm of the diverging scale (they were drawn in one warm colour).
+  Automatic slices are evenly spaced, L/R letters sit in the lower corners
+  of the first tile, and the `plot_ortho()` edge fade no longer darkens
+  overlay blobs. `scales` is now an imported package (already a ggplot2
+  dependency).
 * Slice labels in `plot_overlay()` and `plot_montage()` no longer sit on the
   anatomy in small tiles. The label has a fixed physical size while the crop
   margin around the head is proportional to the head, so with many slices in

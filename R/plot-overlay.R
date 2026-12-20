@@ -55,7 +55,8 @@
 #'   \code{\link{soft_alpha_params}} (0.2 at the median supra-knee magnitude,
 #'   gamma clamped to [1.5, 5]).
 #' @param ov_symmetric Logical or \code{NULL}. \code{NULL} (default) uses
-#'   symmetric limits around zero when the overlay has both signs.
+#'   symmetric limits around zero when the overlay has both signs, or only
+#'   negative values (which then take the cold arm of the two-sided palette).
 #' @param ov_cap Optional numeric; the magnitude at the upper end of the
 #'   colour/opacity scale. Defaults to the data-driven limit.
 #' @param ncol Number of columns. \code{NULL} (default) picks the layout that
@@ -110,10 +111,11 @@
 #' \strong{Signed maps.} For overlays with both signs (t/z/contrast maps), the
 #' default palette is two-sided and the limits symmetric, so negative values
 #' are as visible as positive ones. With a threshold, the colour ramp starts at
-#' a saturated colour at \eqn{\pm}threshold and brightens toward the cap; the
-#' colorbar shows the sub-threshold band in a neutral tone and ticks the
-#' threshold and cap. When the data exceed the cap, the end tick reads
-#' \eqn{\ge} cap.
+#' a saturated colour at \eqn{\pm}threshold and brightens toward the cap. The
+#' colorbar ticks the threshold and cap; the sub-threshold interval, where no
+#' voxel is drawn, is shown as a short empty gap between the two arms, and an
+#' arm with no supra-threshold voxels is left off the bar. When the data
+#' exceed the cap, the end tick reads \eqn{\ge} cap.
 #'
 #' \strong{Soft opacity.} In \code{ov_alpha_mode = "soft"} the resolved
 #' curve is recorded in \code{attr(result, "soft_alpha")} for either return
@@ -228,7 +230,8 @@ plot_overlay <- function(
     neuro_colorbar(scale$lim, scale$pal, thresh = ov_thresh,
                    diverging = scale$diverging, skip = scale$skip, tokens = tokens, title = cbar_title,
                    alpha_fun = if (ov_alpha_mode == "binary") NULL else alpha_fun,
-                   alpha = ov_alpha, over_hi = scale$over_hi, over_lo = scale$over_lo)
+                   alpha = ov_alpha, over_hi = scale$over_hi, over_lo = scale$over_lo,
+                   show_lo = scale$shown_lo, show_hi = scale$shown_hi)
   }
   key <- if (isTRUE(show_legend)) {
     overlay_key(ov_thresh, scale$diverging, cbar_title, tokens, plane = first$plane)

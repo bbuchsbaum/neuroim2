@@ -95,7 +95,8 @@ least 60\% opacity, and the colorbar is faded with the same curve so it
 matches the picture.}
 
 \item{ov_symmetric}{Logical or \code{NULL}. \code{NULL} (default) uses
-symmetric limits around zero when the overlay has both signs.}
+symmetric limits around zero when the overlay has both signs, or only
+negative values (which then take the cold arm of the two-sided palette).}
 
 \item{alpha_gamma}{Optional exponent for \code{ov_alpha_mode = "soft"}.
 \code{NULL} (default) auto-tunes it from the data.}
@@ -191,10 +192,11 @@ compact colorbar that marks the threshold.
 \strong{Signed maps.} For overlays with both signs (t/z/contrast maps), the
 default palette is two-sided and the limits symmetric, so negative values
 are as visible as positive ones. With a threshold, the colour ramp starts at
-a saturated colour at \eqn{\pm}threshold and brightens toward the cap; the
-colorbar shows the sub-threshold band in a neutral tone and ticks the
-threshold and cap. When the data exceed the cap, the end tick reads
-\eqn{\ge} cap.
+a saturated colour at \eqn{\pm}threshold and brightens toward the cap. The
+colorbar ticks the threshold and cap; the sub-threshold interval, where no
+voxel is drawn, is shown as a short empty gap between the two arms, and an
+arm with no supra-threshold voxels is left off the bar. When the data
+exceed the cap, the end tick reads \eqn{\ge} cap.
 
 \strong{Soft opacity.} In \code{ov_alpha_mode = "soft"} the resolved
 curve is recorded in \code{attr(result, "soft_alpha")} for either return

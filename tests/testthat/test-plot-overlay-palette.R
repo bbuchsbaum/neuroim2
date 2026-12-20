@@ -20,8 +20,9 @@ bar_bins <- function(sc, thresh) {
                                   diverging = sc$diverging, skip = sc$skip,
                                   tokens = neuroim2:::neuro_style_tokens("report"))
   d <- cb$data
-  shown <- d$xmin == 0  # the sub-threshold band is drawn as a narrow strip
-  data.frame(value = ((d$ymin + d$ymax) / 2)[shown], fill = toupper(d$fill[shown]))
+  mid <- (d$ymin + d$ymax) / 2
+  shown <- abs(mid) >= thresh  # bins outside the neutral sub-threshold band
+  data.frame(value = mid[shown], fill = toupper(d$fill[shown]))
 }
 
 # Colour the colorbar shows at each value.

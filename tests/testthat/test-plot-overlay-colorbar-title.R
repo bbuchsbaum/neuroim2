@@ -78,7 +78,7 @@ test_that("the report key does not assert 'activation' and states the signed thr
   expect_false(any(grepl("activation", labels, ignore.case = TRUE)))
   # The key names the displayed quantity and states the two-sided threshold
   # as a magnitude, so it covers both signs.
-  expect_true(any(grepl('group("|", "Semipartial r", "|") ~ phantom() >= "2"', labels, fixed = TRUE)))
+  expect_true(any(grepl('"Semipartial r" <= -"2" ~ "or" ~ "Semipartial r" >= "2"', labels, fixed = TRUE)))
   expect_true("Semipartial r" %in% labels)
 })
 

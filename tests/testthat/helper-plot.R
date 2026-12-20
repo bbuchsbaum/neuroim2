@@ -48,11 +48,14 @@ tile_slice_label <- function(p) tile_text_labels(p)[[1L]]
 #' Orientation letters of a tile, named by the side of the tile they sit on.
 #'
 #' Letters are single-character text annotations; their side is read from
-#' their position relative to the centre of the tile's coordinate window.
+#' their position in the tile's coordinate window: a letter in the outer
+#' horizontal fifth of the tile marks left or right (L/R sit in the lower
+#' corners), any other marks top or bottom.
 tile_orientation_letters <- function(p) {
   lim <- p$coordinates$limits
   cx <- mean(lim$x)
   cy <- mean(lim$y)
+  hw <- diff(lim$x) / 2
   out <- character()
   for (d in tile_text_data(p)) {
     for (i in seq_len(nrow(d))) {
@@ -60,7 +63,7 @@ tile_orientation_letters <- function(p) {
       if (nchar(lab) != 1L) next
       dx <- d$x[[i]] - cx
       dy <- d$y[[i]] - cy
-      side <- if (abs(dx) > abs(dy)) {
+      side <- if (abs(dx) > 0.6 * hw) {
         if (dx < 0) "left" else "right"
       } else {
         if (dy > 0) "top" else "bottom"

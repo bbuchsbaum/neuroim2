@@ -229,6 +229,84 @@ orient_volume_slice_for_raster <- function(vol, z, along = 3L, mat = NULL,
   )
 }
 
+#' Catmull-Rom resampling matrix (n_out x n_in), edge-replicating
+#' @keywords internal
+#' @noRd
+cubic_resample_matrix <- function(n_in, k) {
+  n_out <- n_in * k
+  u <- (seq_len(n_out) - 0.5) / k + 0.5        # output centres in input index units
+  base <- floor(u)
+  W <- matrix(0, n_out, n_in)
+  kern <- function(t) {
+    t <- abs(t)
+    ifelse(t < 1, 1.5 * t^3 - 2.5 * t^2 + 1,
+           ifelse(t < 2, -0.5 * t^3 + 2.5 * t^2 - 4 * t + 2, 0))
+  }
+  for (o in -1:2) {
+    i <- base + o
+    w <- kern(u - i)
+    i <- pmin(pmax(i, 1L), n_in)
+    W[cbind(seq_len(n_out), i)] <- W[cbind(seq_len(n_out), i)] + w
+  }
+  W
+}
+
+#' Cubic upsampling of a colour raster
+#'
+#' Coarse images (e.g. 4 mm templates) drawn with the device's bilinear
+#' interpolation look out of focus. This resamples the colour raster
+#' \code{k}-fold per side with a Catmull-Rom kernel in RGBA space -- the
+#' same kind of operation as the device's bilinear smoothing, but sharper --
+#' within the same extent, clamped to [0, 255] so there is no overshoot.
+#' @param r A raster (matrix of colours).
+#' @param target Approximate output size along the longer side.
+#' @keywords internal
+#' @noRd
+upsample_colour_raster <- function(r, target = 320L) {
+  ny <- nrow(r); nx <- ncol(r)
+  if (is.null(ny) || ny < 2L || nx < 2L) return(r)
+  k <- min(8L, as.integer(floor(target / max(nx, ny))))
+  if (k < 2L) return(r)
+  cols <- as.vector(as.matrix(r))
+  na <- is.na(cols)
+  cols[na] <- "#00000000"
+  rgba <- grDevices::col2rgb(cols, alpha = TRUE)
+  Wy <- cubic_resample_matrix(ny, k)
+  Wx <- t(cubic_resample_matrix(nx, k))
+  ch <- lapply(1:4, function(i) {
+    m <- Wy %*% matrix(rgba[i, ], ny, nx) %*% Wx
+    pmin(pmax(round(m), 0), 255)
+  })
+  out <- grDevices::rgb(ch[[1]], ch[[2]], ch[[3]], ch[[4]], maxColorValue = 255)
+  grDevices::as.raster(matrix(out, ny * k, nx * k))
+}
+
+#' Raster geom whose image is cubic-upsampled at draw time
+#'
+#' The layer data stay the native voxel grid (one row per voxel); only the
+#' drawn image is resampled, see \code{upsample_colour_raster()}.
+#' @keywords internal
+#' @noRd
+GeomRasterNeuro <- ggplot2::ggproto("GeomRasterNeuro", ggplot2::GeomRaster,
+  draw_panel = function(self, data, panel_params, coord, interpolate = FALSE,
+                        hjust = 0.5, vjust = 0.5, upsample = FALSE) {
+    g <- ggplot2::ggproto_parent(ggplot2::GeomRaster, self)$draw_panel(
+      data, panel_params, coord, interpolate = interpolate, hjust = hjust, vjust = vjust)
+    if (isTRUE(upsample) && inherits(g, "rastergrob")) g$raster <- upsample_colour_raster(g$raster)
+    g
+  }
+)
+
+#' Background raster layer for slice tiles
+#' @keywords internal
+#' @noRd
+geom_neuro_raster <- function(mapping = NULL, data = NULL, interpolate = FALSE,
+                              upsample = interpolate, ...) {
+  ggplot2::layer(geom = GeomRasterNeuro, stat = "identity", position = "identity",
+                 mapping = mapping, data = data, inherit.aes = TRUE, show.legend = NA,
+                 params = list(interpolate = interpolate, upsample = upsample, ...))
+}
+
 #' Convert an oriented raster description to ggplot data
 #' @keywords internal
 #' @noRd
@@ -834,7 +912,37 @@ default_slice_levels <- function(vol, along = 3L, n = 9L, trim = 0.06,
   } else {
     lo <- 1 + trim * (d[[along]] - 1); hi <- d[[along]] - trim * (d[[along]] - 1)
   }
-  unique(as.integer(round(seq(lo, hi, length.out = n))))
+  even_slice_levels(lo, hi, n, d[[along]])
+}
+
+#' Evenly spaced integer slice positions covering [lo, hi]
+#'
+#' Rounding \code{seq(lo, hi, length.out = n)} gives uneven steps on a coarse
+#' grid (e.g. 8, 8, 8, 4 mm on a 4 mm template). This uses one integer step,
+#' centred on the range, with the end slices within half a step of
+#' \code{[lo, hi]} and inside the image.
+#' @keywords internal
+#' @noRd
+even_slice_levels <- function(lo, hi, n, dmax) {
+  n <- as.integer(n)
+  lo_i <- max(1L, as.integer(ceiling(lo - 1e-9)))
+  hi_i <- min(as.integer(dmax), as.integer(floor(hi + 1e-9)))
+  if (hi_i < lo_i) return(as.integer(min(max(round((lo + hi) / 2), 1), dmax)))
+  avail <- hi_i - lo_i
+  if (n <= 1L || avail == 0L) return(as.integer(round((lo_i + hi_i) / 2)))
+  n <- min(n, avail + 1L)
+  # One integer step, centred on the range; the ends stay within half a step
+  # of [lo, hi] and inside the image.
+  step <- max(1L, as.integer(round(avail / (n - 1L))))
+  while (step > 1L && step * (n - 1L) > dmax - 1L) step <- step - 1L
+  # If the rounded step overshoots the range by more than half a step at
+  # each end, keep the step (so the ends of the range stay covered) and draw
+  # fewer slices, rather than shrinking the step onto the middle.
+  if (step * (n - 1L) - avail > step - 1L) n <- as.integer(floor(avail / step)) + 1L
+  span <- step * (n - 1L)
+  start <- as.integer(round((lo_i + hi_i) / 2 - span / 2))
+  start <- min(max(start, 1L), as.integer(dmax) - span)
+  start + step * (seq_len(n) - 1L)
 }
 
 #' Slice range covering substantial brain tissue along an axis
