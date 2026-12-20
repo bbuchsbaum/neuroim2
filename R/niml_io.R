@@ -5,16 +5,18 @@ parse_niml_element <- function(el) {
   if (length(items) > 1) {
     items <- items[items != "" & items != ">"]
     label <- items[1]
+    # Each item is a named c(key=, val=) vector; purrr's pluck-by-name on an
+    # atomic vector returned NULL, which dropped every attribute.
     els <- lapply(items[2:length(items)], function(it) {
       keyval <- strsplit(it, "=")[[1]]
-      c(key=keyval[1], val=keyval[2])
+      c(key = keyval[1], val = if (length(keyval) >= 2L) keyval[2] else NA_character_)
     })
-    keys <- unlist(map(els, "[[", "key"))
-    vals <- map(els, "[[", "val")
+    keys <- vapply(els, function(e) unname(e[["key"]]), character(1))
+    vals <- lapply(els, function(e) unname(e[["val"]]))
     names(vals) <- keys
-    list(label=label, attr=vals)
+    list(label = label, attr = vals)
   } else if (length(items) == 1) {
-    list(label=items[[1]], attr=NULL)
+    list(label = sub(">$", "", items[[1]]), attr = NULL)
   }
 }
 
@@ -90,12 +92,10 @@ parse_niml_header <- function(fconn) {
 }
 
 #' @keywords internal
-#' @importFrom utils str
 #' @noRd
 parse_niml_next <- function(fconn) {
   header <- parse_niml_header(fconn)
   if (!is.null(header$attr) && (header$label == "SPARSE_DATA" || header$label == "INDEX_LIST")) {
-    print(str(header$attr))
     header$data <- read_niml_data(fconn, header$attr)
     #while (readChar(fconn,1) != ">") { next }
   }
