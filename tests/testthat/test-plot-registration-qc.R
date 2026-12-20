@@ -14,6 +14,7 @@ make_registration_qc_volumes <- function(dims = c(8L, 9L, 5L), space = neuroim2:
 }
 
 test_that("plot_checkerboard returns ggplot panels and an assembled figure", {
+  skip_if_not_installed("patchwork")
   vols <- make_registration_qc_volumes()
 
   result <- neuroim2::plot_checkerboard(
@@ -49,6 +50,7 @@ test_that("plot_checkerboard returns ggplot panels and an assembled figure", {
 })
 
 test_that("plot_edge_overlay returns ggplot panels and an assembled figure", {
+  skip_if_not_installed("patchwork")
   vols <- make_registration_qc_volumes()
 
   result <- neuroim2::plot_edge_overlay(
@@ -104,12 +106,15 @@ test_that("registration QC plots validate panel layout arguments", {
     "`zlevels`"
   )
   expect_error(
-    neuroim2::plot_checkerboard(vols$bg, vols$ov, zlevels = 2L, ncol = 0L),
-    "`ncol`"
-  )
-  expect_error(
     neuroim2::plot_edge_overlay(vols$bg, vols$e1, vols$e2, zlevels = 99L, draw = FALSE),
     "`zlevels`"
+  )
+  # ncol is checked where the assembled figure is laid out, which needs
+  # the suggested patchwork package.
+  skip_if_not_installed("patchwork")
+  expect_error(
+    neuroim2::plot_checkerboard(vols$bg, vols$ov, zlevels = 2L, ncol = 0L),
+    "`ncol`"
   )
   expect_error(
     neuroim2::plot_edge_overlay(vols$bg, vols$e1, vols$e2, zlevels = 2L, ncol = 0L),
@@ -118,6 +123,7 @@ test_that("registration QC plots validate panel layout arguments", {
 })
 
 test_that("registration QC plots draw panel grids with layout labels", {
+  skip_if_not_installed("patchwork")
   vols <- make_registration_qc_volumes(c(5L, 6L, 4L))
   tf <- tempfile(fileext = ".png")
   grDevices::png(tf)

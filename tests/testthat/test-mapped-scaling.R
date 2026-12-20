@@ -23,6 +23,7 @@ mapped_short_fixture <- function(slope = 2.5, intercept = -4) {
 }
 
 test_that("issue 40 public writer gives dense and mapped reads the same units", {
+  skip_if_not_installed("mmap")
   for (dtype in c("FLOAT", "SHORT")) {
     expected <- array(seq_len(72) / 8 - 1.3, c(3L, 2L, 2L, 6L))
     path <- tempfile(fileext = ".nii")
@@ -43,6 +44,7 @@ test_that("issue 40 public writer gives dense and mapped reads the same units", 
 })
 
 test_that("zero NIfTI slope leaves stored values unscaled in both readers", {
+  skip_if_not_installed("mmap")
   f <- mapped_short_fixture(slope = 0, intercept = 99)
   on.exit(unlink(f$path))
   dense <- read_vec(f$path)
@@ -55,6 +57,7 @@ test_that("zero NIfTI slope leaves stored values unscaled in both readers", {
 })
 
 test_that("mapped public accessors decode scaled SHORT values exactly once", {
+  skip_if_not_installed("mmap")
   for (pars in list(c(2.5, -4), c(-2, 9))) {
     fixture <- mapped_short_fixture(pars[1], pars[2])
     mapped <- MappedNeuroVec(fixture$path)
@@ -79,6 +82,7 @@ test_that("mapped public accessors decode scaled SHORT values exactly once", {
 })
 
 test_that("mapped reads share scale normalization and per-volume selection", {
+  skip_if_not_installed("mmap")
   fixture <- mapped_short_fixture(1, 0)
   on.exit(unlink(fixture$path))
   meta <- read_header(fixture$path)

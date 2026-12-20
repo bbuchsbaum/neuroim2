@@ -10,6 +10,7 @@ library(neuroim2)
 # about 0.2 ms, so the cache was removed; the test now asserts what replaced
 # it: the helpers return the file's values and keep no mapping open.
 test_that("memory-mapped reads return the file's values and hold no handle", {
+  skip_if_not_installed("mmap")
   ns <- asNamespace("neuroim2")
   read_data <- get("read_mapped_data", envir = ns)
   read_series <- get("read_mapped_series", envir = ns)

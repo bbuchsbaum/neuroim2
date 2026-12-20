@@ -3,6 +3,9 @@ library(testthat)
 
 context("mapped neurovec")
 
+# Every test here uses the memory-mapped vector read below.
+skip_if_not_installed("mmap")
+
 gmask <- system.file("extdata", "global_mask_v4.nii", package="neuroim2")
 gmask5 <- system.file("extdata", "global_mask_v4.nii", package="neuroim2")
 

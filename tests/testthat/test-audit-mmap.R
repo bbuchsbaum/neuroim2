@@ -26,6 +26,7 @@ expect_mapped_or_refused <- function(expr, truth, reason) {
 }
 
 test_that("IO-2/VEC-2: non-native byte order is refused or decoded, never garbage", {
+  skip_if_not_installed("mmap")
   x <- aw_values()
   for (type in c("SHORT", "FLOAT")) {
     f <- tempfile(fileext = ".nii")
@@ -39,6 +40,7 @@ test_that("IO-2/VEC-2: non-native byte order is refused or decoded, never garbag
 })
 
 test_that("IO-2/VEC-2: MappedNeuroVec() on a .nii.gz is refused, read_vec(mode = 'mmap') decodes it", {
+  skip_if_not_installed("mmap")
   x <- aw_values()
   f <- tempfile(fileext = ".nii.gz")
   aw_write_nifti(f, x, "FLOAT", gz = TRUE)
@@ -49,6 +51,7 @@ test_that("IO-2/VEC-2: MappedNeuroVec() on a .nii.gz is refused, read_vec(mode =
 })
 
 test_that("IO-2/VEC-2: a vox_offset that is not a multiple of the element size", {
+  skip_if_not_installed("mmap")
   x <- aw_values() + 0.25
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "DOUBLE", vox_offset = 356)
@@ -69,6 +72,7 @@ test_that("IO-2/VEC-2: a vox_offset that is not a multiple of the element size",
 })
 
 test_that("IO-2: USHORT data maps correctly or is refused clearly", {
+  skip_if_not_installed("mmap")
   x <- aw_values(lo = 0, hi = 65535)
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "USHORT")
@@ -76,6 +80,7 @@ test_that("IO-2: USHORT data maps correctly or is refused clearly", {
 })
 
 test_that("IO-2: scaled int16 maps to the decoded values", {
+  skip_if_not_installed("mmap")
   x <- aw_values()
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "SHORT", slope = 0.5, inter = 10)
@@ -98,6 +103,7 @@ test_that("IO-1: a masked read sees a file rewritten in place with more volumes"
 })
 
 test_that("IO-1: a masked read and the mmap helpers see a replaced file", {
+  skip_if_not_installed("mmap")
   sp <- NeuroSpace(c(8, 8, 4, 3))
   f <- tempfile(fileext = ".nii")
   g <- tempfile(fileext = ".nii")
@@ -115,6 +121,7 @@ test_that("IO-1: a masked read and the mmap helpers see a replaced file", {
 })
 
 test_that("IO-1: masked reads of many files do not hold file descriptors", {
+  skip_if_not_installed("mmap")
   skip_on_os("windows")
   skip_if(is.na(aw_open_fds()))
   sp <- NeuroSpace(c(4, 4, 2, 2))
@@ -135,6 +142,7 @@ test_that("IO-1: masked reads of many files do not hold file descriptors", {
 })
 
 test_that("IO-7: read_vec(<.nii.gz>, mode = 'mmap') works for repeated base names", {
+  skip_if_not_installed("mmap")
   sp <- NeuroSpace(c(4, 4, 2, 3))
   d1 <- tempfile("sub01")
   d2 <- tempfile("sub02")
@@ -151,6 +159,7 @@ test_that("IO-7: read_vec(<.nii.gz>, mode = 'mmap') works for repeated base name
 })
 
 test_that("VEC-16: a 3-D file memory-maps as a one-volume 4-D vector", {
+  skip_if_not_installed("mmap")
   vol <- array(as.numeric(1:24), c(3, 4, 2))
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, vol, "FLOAT")
@@ -162,6 +171,7 @@ test_that("VEC-16: a 3-D file memory-maps as a one-volume 4-D vector", {
 })
 
 test_that("VEC-16: mapped values have the storage mode of the normal read", {
+  skip_if_not_installed("mmap")
   x <- aw_values()
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "SHORT")
@@ -171,6 +181,7 @@ test_that("VEC-16: mapped values have the storage mode of the normal read", {
 })
 
 test_that("VEC-16: a MappedNeuroVec survives saveRDS()/readRDS()", {
+  skip_if_not_installed("mmap")
   x <- aw_values()
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "FLOAT")
@@ -222,6 +233,7 @@ test_that("VEC-16: a mask whose dimensions are permuted is rejected", {
 })
 
 test_that("PERF-5: as.matrix() of a MappedNeuroVec equals the dense read", {
+  skip_if_not_installed("mmap")
   x <- aw_values()
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "SHORT", slope = 2, inter = -1)
@@ -230,6 +242,7 @@ test_that("PERF-5: as.matrix() of a MappedNeuroVec equals the dense read", {
 })
 
 test_that("review: mapped INT data keeps INT_MIN (an int32 map has no NA)", {
+  skip_if_not_installed("mmap")
   x <- array(c(-2^31, 2^31 - 1, 0, -1, 5, -2^31), c(3, 2, 1, 2))
   f <- tempfile(fileext = ".nii")
   aw_write_nifti(f, x, "INT")
@@ -243,6 +256,7 @@ test_that("review: mapped INT data keeps INT_MIN (an int32 map has no NA)", {
 })
 
 test_that("review: the inflated copy behind read_vec(<.nii.gz>, mode = 'mmap') is removed with the object", {
+  skip_if_not_installed("mmap")
   sp <- NeuroSpace(c(4, 4, 2, 3))
   f <- tempfile(fileext = ".nii.gz")
   write_vec(DenseNeuroVec(array(1, dim(sp)), sp), f, data_type = "FLOAT")

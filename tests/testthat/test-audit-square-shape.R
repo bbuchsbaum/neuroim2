@@ -25,6 +25,7 @@ audit_sq_scale <- function(M, center = TRUE, scale = TRUE) {
 }
 
 test_that("scale_series() is not transposed when n_voxels == n_time", {
+  skip_if_not_installed("mmap")
   M <- audit_sq_matrix()
   sp <- NeuroSpace(audit_sq_dims)
   dense <- DenseNeuroVec(M, sp)
@@ -52,6 +53,7 @@ test_that("scale_series() is not transposed when n_voxels == n_time", {
 })
 
 test_that("scale_series() fallback gives 0, not NaN, for a constant voxel", {
+  skip_if_not_installed("mmap")
   M <- audit_sq_matrix()
   M[3, ] <- 5
   f <- withr::local_tempfile(fileext = ".nii")

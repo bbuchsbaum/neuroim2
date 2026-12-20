@@ -24,6 +24,7 @@ audit_mask_d <- c(5L, 6L, 4L)
 audit_mask_nt <- 3L
 
 test_that("mask() of every 4-D vector class keeps the image affine", {
+  skip_if_not_installed("mmap")
   skip_if_not_installed("RNifti")
   d <- audit_mask_d
   nt <- audit_mask_nt

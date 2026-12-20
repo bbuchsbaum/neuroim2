@@ -119,6 +119,7 @@ test_that("a one-sided thresholded bar starts at the threshold", {
 })
 
 test_that("the key spells out both signs of a two-sided threshold", {
+  skip_if_not_installed("patchwork")
   key <- neuroim2:::overlay_key(2, TRUE, "z", neuroim2:::neuro_style_tokens("report"))
   txt <- paste(grob_labels(key), collapse = " ")
   expect_match(txt, 'italic("z") <= -"2" ~ "or" ~ italic("z") >= "2"', fixed = TRUE)

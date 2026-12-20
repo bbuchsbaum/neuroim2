@@ -23,15 +23,19 @@ audit_sv1_vecs <- function(file) {
   labs <- paste0("t", seq_len(nt))
   dense <- DenseNeuroVec(arr, sp, volume_labels = labs)
   write_vec(dense, file)
-  list(
+  out <- list(
     dense = dense,
-    mapped = suppressWarnings(read_vec(file, mode = "mmap")),
     sparse = SparseNeuroVec(
       matrix(arr, prod(d), nt), sp,
       mask = array(TRUE, d), orientation = "voxels_x_time",
       volume_labels = labs
     )
   )
+  # The memory-mapped class needs the suggested mmap package.
+  if (requireNamespace("mmap", quietly = TRUE)) {
+    out$mapped <- suppressWarnings(read_vec(file, mode = "mmap"))
+  }
+  out
 }
 
 # Everything a caller does with a one-volume vector, compared to `want`,
