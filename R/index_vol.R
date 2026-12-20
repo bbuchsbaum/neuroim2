@@ -1,56 +1,12 @@
-#' Index Lookup Volume for 3D Neuroimaging Data
-#'
-#' @name IndexLookupVol-class
-#' @description
-#' The \code{IndexLookupVol} class provides efficient indexing and coordinate lookup
-#' functionality for 3D neuroimaging data. It maintains a mapping between linear indices
-#' and 3D coordinates, optimizing memory usage and access speed for sparse volumes.
-#'
-#' @section Implementation Details:
-#' The class uses an integer mapping array for O(1) lookups between linear indices
-#' and their corresponding positions in the sparse representation.
-#'
-#' @seealso \code{\link{IndexLookupVol}} for creating instances of this class
-#'
-NULL
-
-#' Create an IndexLookupVol Object
-#'
-#' @title Create an Index Lookup Volume
-#' @description
-#' Creates an \code{\linkS4class{IndexLookupVol}} object, which provides efficient
-#' bidirectional mapping between linear indices and 3D coordinates in a neuroimaging
-#' volume. This is particularly useful for working with masked or sparse brain volumes.
-#'
-#' @param space A \code{\linkS4class{NeuroSpace}} object defining the 3D space dimensions,
-#'   spacing, and orientation.
-#' @param indices An integer vector containing the linear indices of the voxels to include
-#'   in the lookup volume. These should be 1-based indices within the range of the space.
-#'
-#' @return An object of class \code{\linkS4class{IndexLookupVol}} containing:
-#' \itemize{
-#'   \item A mapping between linear indices and sparse positions
-#'   \item The original space information
-#'   \item The subset of included voxel indices
-#' }
-#'
+#' @param space A \code{\linkS4class{NeuroSpace}} defining the spatial grid.
+#' @param indices One-based linear indices of the voxels to include in the mask.
+#'   The constructor sorts the indices and removes duplicates.
+#' @return An \code{IndexLookupVol} object.
 #' @examples
-#'
-#' # Create a 64x64x64 space
-#' space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-#'
-#' # Create a lookup volume with random indices
-#' indices <- sample(1:262144, 10000)  # Select 10000 random voxels
-#' ilv <- IndexLookupVol(space, indices)
-#'
-#' # Look up coordinates for specific indices
-#' coords <- coords(ilv, indices[1:10])
-#'
-#'
-#' @seealso
-#' \code{\link{coords}} for coordinate lookup,
-#' \code{\link{lookup}} for index mapping,
-#' \code{\linkS4class{NeuroSpace}} for space representation
+#' x <- IndexLookupVol(NeuroSpace(c(4, 4, 1)), c(16, 7, 7))
+#' indices(x)                # 7, 16
+#' lookup(x, c(1, 7, 16))    # 0, 1, 2
+#' coords(x, c(1, 7, 16))    # (3, 2, 1) and (4, 4, 1)
 #'
 #' @importFrom methods new
 #'
@@ -106,23 +62,7 @@ setMethod(f = "initialize",
             .Object
           })
 
-#' Get Indices from an IndexLookupVol Object
-#'
-#' @description
-#' Retrieves the vector of indices that are included in the lookup volume.
-#'
-#' @param x An \code{\linkS4class{IndexLookupVol}} object
-#'
-#'
-#' @examples
-#'
-#' space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-#' ilv <- IndexLookupVol(space, c(1:100))
-#' idx <- indices(ilv)  # Get included indices
-#'
-#'
 #' @export
-#' @return the indices of the lookup volume
 #' @rdname indices-methods
 setMethod(f = "indices",
           signature = signature(x = "IndexLookupVol"),
@@ -130,26 +70,8 @@ setMethod(f = "indices",
             x@indices
           })
 
-#' Lookup Values in an IndexLookupVol Object
-#'
-#' @description
-#' Performs a lookup operation on an IndexLookupVol object.
-#'
-#' @param x An \code{\linkS4class{IndexLookupVol}} object
-#' @param i A numeric vector of indices to look up
-#'
-#' @return the values of the lookup volume
-#'
-#'
-#' @examples
-#'
-#' space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-#' ilv <- IndexLookupVol(space, c(1:100))
-#' lookup(ilv, c(1, 2, 3))  # Look up values for indices 1, 2, and 3
-#'
-#'
 #' @export
-#' @rdname lookup-methods
+#' @rdname lookup
 setMethod(f = "lookup",
           signature = signature(x = "IndexLookupVol", i = "numeric"),
           def = function(x, i) {
@@ -199,46 +121,25 @@ setMethod(f = "space",
             x@space
           })
 
-#' Extract Coordinates from an IndexLookupVol Object
-#'
-#' @description
-#' Extracts the coordinates from an IndexLookupVol object based on a given index.
-#'
-#' @param x An \code{\linkS4class{IndexLookupVol}} object to extract coordinates from
-#' @param i The index into the lookup volume
-#'
-#'
-#' @examples
-#'
-#' space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-#' ilv <- IndexLookupVol(space, c(1:100))
-#' coords(ilv, 1)  # Extract coordinates for index 1
-#'
-#'
 #' @export
-#' @rdname coords-methods
+#' @rdname coords
 setMethod(f = "coords",
           signature = signature(x = "IndexLookupVol"),
           def = function(x, i) {
-            # Input validation
-            if (!is.numeric(i) || !all(is.finite(i))) {
-              stop("'i' must be a vector of finite numeric values")
-            }
-
-            # Convert to integer and validate range
-            i <- as.integer(i)
-            nels <- prod(dim(x@space)[1:3])
-            if (any(i < 1) || any(i > nels)) {
-              stop("'i' must be within the range of the space dimensions")
-            }
-
-            idx <- lookup(x, i)
-            idx <- idx[idx != 0]
-            if (length(idx) == 0) {
-              NA
+            if (missing(i)) {
+              i <- indices(x)
             } else {
-              index_to_grid(x@space, idx)
+              if (!is.numeric(i) || !all(is.finite(i))) {
+                stop("'i' must be a vector of finite numeric values")
+              }
+              # lookup() validates the spatial range. Only use the mask
+              # positions to filter the original full-grid indices.
+              i <- as.integer(i)
+              i <- i[lookup(x, i) != 0L]
             }
+
+            # A mask is spatial even when its image has a time dimension.
+            .indexToGrid(i, dim(x@space)[1:3])
           })
 
 

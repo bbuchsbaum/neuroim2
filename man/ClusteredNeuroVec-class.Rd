@@ -15,7 +15,10 @@ Each cluster has a single time-series that is shared by all voxels within that c
 
 \item{\code{ts}}{A numeric matrix of dimensions T x K (time points x clusters)}
 
-\item{\code{cl_map}}{An integer vector mapping each voxel to its cluster ID (0 for outside mask)}
+\item{\code{cl_map}}{An integer vector giving, for each voxel, the column of \code{ts}
+that holds its cluster's series (0 for outside mask). Columns are the
+clusters in increasing id order, so this equals the cluster id only when
+the ids are exactly 1..K.}
 
 \item{\code{label}}{A character string label for the object}
 }}

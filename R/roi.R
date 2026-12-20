@@ -480,13 +480,6 @@ setMethod(f="length", signature=signature(x = "ROIVol"),
           })
 
 
-#' @export
-#' @rdname indices-methods
-setMethod(f="indices", signature=signature(x = "ROIVol"),
-          def=function(x) {
-            grid_to_index(x@space, x@coords)
-          })
-
 
 
 #' @rdname as.numeric-methods
@@ -520,9 +513,7 @@ setMethod(f="as.logical", signature=signature(x = "ROIVol"),
 
 
 
-#' @rdname coords-methods
-#' @param real Logical indicating whether to return real coordinates
-#' @return A matrix of coordinates
+#' @rdname coords
 #' @export
 setMethod(f="coords", signature=signature(x = "ROIVol"),
           def=function(x, real=FALSE) {
@@ -1105,14 +1096,21 @@ setMethod("indices", signature(x="ROIVec"),
 
 
 #' @export
-#' @param real if \code{TRUE}, return coordinates in real world units
-#' @rdname coords-methods
+#' @rdname coords
 setMethod(f="coords", signature=signature(x="ROICoords"),
           function(x, real=FALSE) {
             if (real) {
-              input <- t(cbind(x@coords-.5, rep(1, nrow(x@coords))))
-              ret <- t(trans(x@space) %*% input)
-              ret[,1:3,drop=FALSE]
+              # A bare ROICoords() carries an empty space, so there is no
+              # affine to map with.
+              if (length(dim(x@space)) < 3L) {
+                cli::cli_abort(c(
+                  "Real-world coordinates need an image space, and this ROI has none.",
+                  i = "Use {.code grid_to_coord(space, coords(x))} with the space the coordinates index."
+                ))
+              }
+              # Voxel centres, as the ROIVol method and grid_to_coord() give;
+              # the former `coords - 0.5` was half a voxel off on every axis.
+              grid_to_coord(x@space, x@coords)
             } else {
               x@coords
             }

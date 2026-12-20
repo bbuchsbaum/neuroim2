@@ -23,6 +23,46 @@ NULL
   as.character(volume_labels)
 }
 
+#' Check linear voxel indices against the spatial grid of a 4-D object
+#'
+#' A voxel index outside \code{1..prod(dim(x)[1:3])}, or \code{NA}, is an
+#' error: it does not name a voxel, and decoding it anyway returns the series
+#' of a different one.
+#' @keywords internal
+#' @noRd
+.check_voxel_index <- function(i, x) {
+  if (length(i) == 0L) {
+    return(invisible(i))
+  }
+  nvox <- prod(dim(x)[1:3])
+  if (anyNA(i)) {
+    cli::cli_abort("{.arg i} must hold voxel indices between 1 and {nvox}, not {.val {NA}}.")
+  }
+  rng <- range(i)
+  if (rng[1L] < 1 || rng[2L] > nvox) {
+    bad <- i[i < 1 | i > nvox]
+    cli::cli_abort(c(
+      "{.arg i} must hold voxel indices between 1 and {nvox}.",
+      "x" = "Out of range: {.val {utils::head(bad, 5)}}{if (length(bad) > 5) ', ...' else ''}."
+    ))
+  }
+  invisible(i)
+}
+
+#' Check volume indices for sub_vector()
+#'
+#' One or more indices in \code{1..nt}. Zero and negative indices are
+#' refused rather than given base R's meaning: the result's fourth dimension
+#' is \code{length(i)}, which an exclusion index would not match.
+#' @keywords internal
+#' @noRd
+.check_volume_index <- function(i, nt) {
+  if (length(i) == 0L || anyNA(i) || any(i < 1) || any(i >= nt + 1)) {
+    cli::cli_abort("{.arg i} must be one or more volume indices in [1, {nt}].")
+  }
+  invisible(i)
+}
+
 #' @keywords internal
 #' @noRd
 .subset_volume_labels <- function(volume_labels, i) {
@@ -727,6 +767,7 @@ setMethod("series_roi", signature(x="NeuroVec", i="LogicalNeuroVol"),
 setMethod(f="series", signature(x="NeuroVec", i="integer"),
           def=function(x,i,j,k, drop=TRUE) {
             if (missing(j) && missing(k)) {
+              .check_voxel_index(i, x)
               nels <- prod(dim(x)[1:3])
               offsets <- seq(0, dim(x)[4]-1) * nels
               idx <- as.vector(outer(offsets, i, "+"))
@@ -795,6 +836,9 @@ setMethod("series", signature(x="DenseNeuroVec", i="matrix"),
 setMethod(f="series", signature=signature(x="DenseNeuroVec", i="integer"),
           def=function(x,i,j,k,drop=TRUE) {
             if (missing(j) && missing(k)) {
+              # indexToGridCpp() decodes modulo the dimensions, so an index
+              # past the last voxel used to return another voxel's series.
+              .check_voxel_index(i, x)
               g <- indexToGridCpp(i, dim(x)[1:3])
               ret <- callGeneric(x,g)
               if (isTRUE(drop)) base::drop(ret) else ret
@@ -829,6 +873,8 @@ setMethod("series", signature(x="NeuroVec", i="numeric"),
 setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
           def=function(x, i, j, k, drop=TRUE) {
             mat <- if (missing(j) && missing(k)) {
+              # arrayInd() wraps an index past the end onto another voxel
+              .check_voxel_index(i, x)
               vdim <- dim(x)[1:3]
               vox <- arrayInd(i, vdim)
               callGeneric(x, vox)
@@ -1444,8 +1490,10 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
     for (i  in seq_along(file_name)) {
       message("loading ", file_name[i], " as bigvec ")
       v <- load_data(NeuroVecSource(file_name[i], indices, mask))
+      # v@data is time x voxels; say so, or a square matrix is transposed
       out[[i]] <- BigNeuroVec(v@data, space(v), mask,
-                              volume_labels = volume_labels(v))
+                              volume_labels = volume_labels(v),
+                              orientation = "time_x_voxels")
     }
 
     out
@@ -1611,11 +1659,11 @@ setMethod(f="vols", signature=signature(x="NeuroVec", indices="missing"),
 #' @export
 setMethod(f="sub_vector", signature=signature(x="NeuroVec", i="numeric"),
           def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
-            }
+            .check_volume_index(i, dim(x)[4])
             xs <- space(x)
-            dat <- x[,,,i]
+            # drop = FALSE: with one volume, x[,,,i] is a 3-D array, and the
+            # result was a DenseNeuroVec whose payload had no fourth dimension
+            dat <- x[,,,i, drop = FALSE]
 
             newdim <- c(dim(x)[1:3], length(i))
             bspace <- NeuroSpace(newdim, spacing=spacing(xs), origin=origin(xs), axes(xs), trans(xs))
@@ -1633,44 +1681,6 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
           def = function(x, i) {
             idx <- vapply(i, function(lbl) .resolve_volume_label_index(x, lbl), integer(1))
             sub_vector(x, idx)
-          })
-
-
-
-#' @rdname sub_vector-methods
-#' @export
-setMethod(f="sub_vector", signature=signature(x="NeuroVecSeq", i="numeric"),
-          def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
-            }
-            lens <- sapply(x@vecs, function(v) dim(v)[4])
-            offset <- c(0, cumsum(lens)) + 1
-
-            vmap <- do.call(rbind, lapply(1:length(lens), function(j) {
-              data.frame(i=j, offset=seq(offset[j], offset[j] + lens[j]-1), lind=1:lens[j])
-            }))
-
-            probe <- vmap[i,]
-            smap <- split(probe$lind, probe$i)
-            runs <- as.integer(names(smap))
-            if (length(runs) == 0) {
-              cli::cli_abort("No valid run segments found for the requested indices.")
-            }
-
-            svecs <- lapply(runs, function(rnum) {
-              neuroim2::sub_vector(x@vecs[[rnum]], smap[[as.character(rnum)]])
-            })
-
-            out <- do.call(NeuroVecSeq, svecs)
-
-            if (dim(out)[4] == 1) {
-              ## simplify and return NeuroVec. Could further simplify by return NeuroVec if length(vecs) == 1
-              out@vecs[[1]]
-            } else {
-              out
-            }
-
           })
 
 
@@ -1801,9 +1811,8 @@ setMethod("as.array", signature(x = "DenseNeuroVec"), function(x, ...) x@.Data)
 setMethod("mask", "DenseNeuroVec",
           function(x) {
             # Extract 3D spatial dimensions for the mask
-            spatial_dims <- dim(x)[1:3]
-            LogicalNeuroVol(array(TRUE, spatial_dims), 
-                           NeuroSpace(spatial_dims, 
-                                     spacing(x)[1:3],
-                                     origin(x)[1:3]))
+            # drop_dim() keeps the affine; a space rebuilt from spacing and
+            # origin alone is RAS and axis-aligned, which mirrors or rotates
+            # the mask of any LAS or oblique image
+            LogicalNeuroVol(array(TRUE, dim(x)[1:3]), drop_dim(space(x)))
           })

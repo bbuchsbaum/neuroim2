@@ -7,6 +7,7 @@
 #if defined(__clang__)
 #  pragma clang diagnostic pop
 #endif
+#include <climits>
 #include "indexFuns.h"
 using namespace Rcpp;
 
@@ -68,8 +69,27 @@ namespace indexfuns {
         int N = idx.size();
         NumericMatrix omat(idx.size(), array_dim.size());
 
+        // Number of elements in the array; int64 for the same reason as
+        // `denom` below.
+        int64_t total = 1;
+        for (int j = 0; j < rank; j++) {
+            total *= (int64_t) array_dim(j);
+        }
+
         for(int i = 0; i < N; i++) {
-            int wh1 = idx(i)-1;
+            // Validate here so that no caller can skip it. The decode below
+            // wraps modulo the dimensions, so an index past the end would
+            // come back as the coordinates of some other, valid voxel; and
+            // NA_INTEGER is INT_MIN, on which `idx - 1` is signed overflow.
+            const int v = idx(i);
+            if (v == NA_INTEGER) {
+                stop("linear index %d is NA", i + 1);
+            }
+            if (v < 1 || (int64_t) v > total) {
+                stop("linear index out of bounds: element %d is %d, valid range is 1 to %.0f",
+                     i + 1, v, (double) total);
+            }
+            int wh1 = v-1;
             int tmp = 1 + wh1 % array_dim(0);
             IntegerVector wh = IntegerVector(rank, tmp);
             if (rank >= 2) {
@@ -88,12 +108,35 @@ namespace indexfuns {
         return omat;
     }
 
+    // Linear index of each (x, y, z) row, or NA_INTEGER for a row that does
+    // not name a voxel of the array. The caller turns NA into an error.
+    //
+    // Each coordinate is truncated toward zero on its own, as R's array
+    // indexing does, and only then range-checked. The previous version
+    // truncated the *sum*, so a fractional y or z leaked into x, and it had
+    // no range check, so x = dim + 1 came back as x = 1 of the next row.
     IntegerVector gridToIndex3DCpp_impl(IntegerVector array_dim, NumericMatrix voxmat) {
-        int slicedim = array_dim[0]*array_dim[1];
-        IntegerVector out = IntegerVector(voxmat.nrow());
+        const int64_t d0 = array_dim[0];
+        const int64_t d1 = array_dim[1];
+        const int64_t d2 = array_dim[2];
+        const int n = voxmat.nrow();
+        IntegerVector out = IntegerVector(n);
 
-        for (int i=0; i < voxmat.nrow(); i++) {
-            out[i] = (int)((slicedim * (voxmat(i,2) -1)) + ((voxmat(i,1)-1) * array_dim(0)) + voxmat(i,0));
+        for (int i=0; i < n; i++) {
+            const double x = voxmat(i,0);
+            const double y = voxmat(i,1);
+            const double z = voxmat(i,2);
+            // Written so that NA/NaN fail the test. The upper bound is
+            // `< dim + 1` because 7.9 on a 7-voxel axis truncates to 7.
+            const bool inside = x >= 1 && x < (double) (d0 + 1) &&
+                                y >= 1 && y < (double) (d1 + 1) &&
+                                z >= 1 && z < (double) (d2 + 1);
+            if (!inside) {
+                out[i] = NA_INTEGER;
+                continue;
+            }
+            const int64_t lin = ((int64_t) z - 1) * d0 * d1 + ((int64_t) y - 1) * d0 + (int64_t) x;
+            out[i] = lin > (int64_t) INT_MAX ? NA_INTEGER : (int) lin;
         }
         return out;
     }

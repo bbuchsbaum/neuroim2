@@ -322,6 +322,15 @@ setAs(from="NeuroVol", to="LogicalNeuroVol", def=function(from) {
 	LogicalNeuroVol(as.array(from), space(from))
 })
 
+# LogicalNeuroVol extends DenseNeuroVol, so for a DenseNeuroVol R's implicit
+# superclass-to-subclass coercion is an exact match and wins over the method
+# above: it relabelled the doubles as a mask without converting them. Register
+# the conversion explicitly so dense and sparse volumes follow one rule, the
+# constructor's (value > 0).
+setAs(from="DenseNeuroVol", to="LogicalNeuroVol", def=function(from) {
+	LogicalNeuroVol(from@.Data, space(from))
+})
+
 
 
 # conversion from NeuroVol to array.
@@ -582,6 +591,10 @@ setMethod(f="map_values", signature=signature(x="NeuroVol", lookup="matrix"),
 setMethod(f="split_fill", signature=signature(x="NeuroVol", fac="factor", FUN="function"),
 		def=function(x,fac,FUN) {
 			stopifnot(length(x) == length(fac))
+			# split(drop = TRUE) leaves empty levels out of the list while
+			# unsplit() below indexes it by position in levels(fac); with an
+			# unused level the two disagree and groups get each other's values.
+			fac <- droplevels(fac)
 			S <- split(1:length(x), fac, drop=TRUE)
 			res <- map(S, function(ind) {
 						X <- FUN(x[ind])
@@ -832,10 +845,14 @@ setMethod(f="patch_set", signature=signature(x="NeuroVol",
               stop("all 'dims' must be odd numbers")
             }
 
+            # Offsets -h..h about the centre voxel (dims are odd). These were
+            # wrapped in a second seq(), which is seq_along() on a vector and
+            # turned -1:1 into 1:3, shifting every patch off its centre.
+            half <- as.integer(dims) %/% 2L
             template <- as.matrix(expand.grid
-                                    (x=seq(seq(ceiling(-dims[1]/2),floor(dims[1]/2))),
-                                    y=seq(seq(ceiling(-dims[2]/2),floor(dims[2]/2))),
-                                    z=seq(seq(ceiling(-dims[3]/2),floor(dims[3]/2)))))
+                                    (x=seq(-half[1], half[1]),
+                                    y=seq(-half[2], half[2]),
+                                    z=seq(-half[3], half[3])))
 
             xdim <- dim(x)
             grid <- index_to_grid(mask, which(mask>0))
@@ -1247,6 +1264,9 @@ setMethod(f="[", signature=signature(x = "SparseNeuroVol", i = "numeric", j = "n
             if (missing(k)) {
               k <- seq(1, dim(x)[3])
             }
+            # as the dense volume and base arrays do: a subscript past a
+            # dimension is an error, not the voxel the arithmetic wraps to
+            validate_indices(dim(x), list(i, j, k), c("i", "j", "k"))
 
             nel <- length(i) * length(j) * length(k)
             mind <- cbind(rep(i, length.out=nel), rep(j, each=length(i)), rep(k, each=length(i) * length(j)))

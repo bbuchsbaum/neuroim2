@@ -245,6 +245,11 @@ setMethod(f="[", signature=signature(x = "ArrayLike3D", i = "numeric", j = "miss
             }
             d <- dim(x)
             k <- if (k_supplied(...)) ..1 else seq_len(d[3])
+            # The linear indices below are plain arithmetic, so a subscript
+            # past a dimension would wrap into the next row or slice.
+            # An explicit NULL k selects no slices, like integer(0).
+            validate_indices(d[c(1L, 3L)], list(i, if (is.null(k)) integer(0) else k),
+                             c("i", "k"))
             j_full <- seq_len(d[2])
             ni <- length(i); nj <- length(j_full); nk <- length(k)
 

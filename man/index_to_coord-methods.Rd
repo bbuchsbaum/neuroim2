@@ -4,7 +4,7 @@
 \alias{index_to_coord}
 \alias{index_to_coord,NeuroSpace,numeric-method}
 \alias{index_to_coord,NeuroObj,numeric-method}
-\title{convert 1d indices to n-dimensional real world coordinates}
+\title{Convert linear indices to voxel centres in world coordinates}
 \usage{
 index_to_coord(x, idx)
 
@@ -13,17 +13,19 @@ index_to_coord(x, idx)
 \S4method{index_to_coord}{NeuroObj,numeric}(x, idx)
 }
 \arguments{
-\item{x}{the object: a \code{NeuroSpace}, or anything that has one, such
-as a \code{NeuroVol} or \code{NeuroVec}}
+\item{x}{A \code{NeuroSpace} or an image with a space.}
 
-\item{idx}{the 1D indices, integer or double}
+\item{idx}{One-based linear indices in the full array, in R array order.}
 }
 \value{
-A numeric \code{matrix} of real-world coordinates with one row
-  per index, including when there is only one.
+A numeric matrix with one row per index and one column per spatial
+  dimension.
 }
 \description{
-convert 1d indices to n-dimensional real world coordinates
+As in \code{\link{index_to_grid}}, dense and sparse images use the same
+full array, including voxels outside any mask. Only spatial dimensions
+contribute to the result. The same voxel in two volumes of a 4D image
+has the same world coordinates.
 }
 \examples{
 bvol <- NeuroVol(array(0, c(10,10,10)), NeuroSpace(c(10,10,10), c(1,1,1)))

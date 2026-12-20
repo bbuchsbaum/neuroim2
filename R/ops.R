@@ -254,17 +254,15 @@ setMethod(f="Arith", signature=signature(e1="SparseNeuroVec", e2="SparseNeuroVec
 
             ret <- callGeneric(res1, res2)
 
-            # Keep only voxels with any non-zero value across time
-            keep <- which(colSums(ret != 0) > 0)
-            if (length(keep) == 0) {
-              stop("Resulting SparseNeuroVec has no non-zero elements.")
-            }
-
+            # The result's support is the union of the two masks. Pruning
+            # columns that are zero at every time point used to drop any voxel
+            # with an NA (colSums() of it is NA), zeroing its finite values,
+            # and made x - x an error.
             mask_dims <- space(e1)@dim[1:3]
             new_mask <- array(FALSE, mask_dims)
-            new_mask[union_idx[keep]] <- TRUE
+            new_mask[union_idx] <- TRUE
 
-            SparseNeuroVec(data = ret[, keep, drop = FALSE],
+            SparseNeuroVec(data = ret,
                            space = space(e1),
                            mask = new_mask,
                            orientation = "time_x_voxels")

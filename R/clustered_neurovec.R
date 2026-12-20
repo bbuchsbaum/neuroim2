@@ -18,7 +18,9 @@
 #' \describe{
 #'   \item{cvol}{The input ClusteredNeuroVol defining cluster structure}
 #'   \item{ts}{A TxK matrix of cluster time-series (T=timepoints, K=clusters)}
-#'   \item{cl_map}{Integer vector mapping linear voxel indices to cluster IDs}
+#'   \item{cl_map}{Integer vector giving, for each voxel, the column of \code{ts}
+#'     that holds its cluster (0 outside the mask). Columns are the clusters in
+#'     increasing id order.}
 #'   \item{label}{Character label for the object}
 #' }
 #'
@@ -76,15 +78,9 @@ ClusteredNeuroVec <- function(x, cvol, FUN = mean, weights = NULL, label = "") {
   sp3 <- space(cvol)
   
   if (inherits(x, "NeuroVec")) {
-    # Build factor for split_reduce
-    nsp <- prod(dim(sp3))
-    cl_map <- integer(nsp)
-    nz <- which(values(cvol@mask) != 0L)
-    cl_map[nz] <- as.integer(cvol@clusters)
-    
-    # Create factor, excluding zeros
-    fac <- factor(ifelse(cl_map == 0L, NA_integer_, cl_map))
-    
+    # Map every voxel to the column of `ts` that holds its cluster
+    cl_map <- .cluster_column_map(cvol)
+
     # Special handling for single-voxel clusters
     # Get unique cluster IDs
     unique_clusters <- sort(unique(cvol@clusters))
@@ -96,8 +92,7 @@ ClusteredNeuroVec <- function(x, cvol, FUN = mean, weights = NULL, label = "") {
     
     # Process each cluster
     for (k in seq_along(unique_clusters)) {
-      cluster_id <- unique_clusters[k]
-      voxel_indices <- which(cl_map == cluster_id)
+      voxel_indices <- which(cl_map == k)
       
       if (length(voxel_indices) == 1) {
         # Single voxel - extract directly
@@ -113,13 +108,18 @@ ClusteredNeuroVec <- function(x, cvol, FUN = mean, weights = NULL, label = "") {
     # Pre-computed matrix provided
     stopifnot(is.numeric(x))
     ts <- x
-    
-    # Build cluster map
-    nsp <- prod(dim(sp3))
-    cl_map <- integer(nsp)
-    nz <- which(values(cvol@mask) != 0L)
-    cl_map[nz] <- as.integer(cvol@clusters)
-    
+
+    K <- length(unique(cvol@clusters))
+    if (ncol(ts) != K) {
+      cli::cli_abort(c(
+        "{.arg x} must have one column per cluster.",
+        i = "{.arg cvol} has {K} cluster{?s}; {.arg x} has {ncol(ts)} column{?s}."
+      ))
+    }
+
+    # Map every voxel to the column of `ts` that holds its cluster
+    cl_map <- .cluster_column_map(cvol)
+
   } else {
     stop("x must be a NeuroVec or numeric matrix")
   }
@@ -144,6 +144,21 @@ ClusteredNeuroVec <- function(x, cvol, FUN = mean, weights = NULL, label = "") {
       space = space_4d)
 }
 
+# Voxel -> column of the cluster time-series matrix (0 outside the mask).
+#
+# The matrix has one column per cluster in increasing id order, so the map
+# holds each voxel's position in that order, not its cluster id. The two
+# coincide only when the ids are exactly 1..K; atlas labels, a parcellation
+# cut down by a mask, and the output of sub_clusters() are not.
+#' @keywords internal
+#' @noRd
+.cluster_column_map <- function(cvol) {
+  cl_map <- integer(prod(dim(space(cvol))))
+  nz <- which(values(cvol@mask) != 0L)
+  cl_map[nz] <- match(cvol@clusters, sort(unique(cvol@clusters)))
+  cl_map
+}
+
 #' @rdname series-methods
 #' @export
 setMethod("series", 
@@ -151,11 +166,24 @@ setMethod("series",
           function(x, i, j, k, ...) {
             sp3 <- space(x@cvol)
             dims <- dim(sp3)
-            
+
+            # Same rule as the `[` method below: truncate toward zero, then
+            # require a voxel of the grid. Without the check the arithmetic
+            # wraps, and i = dim + 1 reads the first voxel of the next row.
+            i <- as.integer(i); j <- as.integer(j); k <- as.integer(k)
+            if (anyNA(i) || anyNA(j) || anyNA(k) ||
+                any(i < 1L | i > dims[1]) || any(j < 1L | j > dims[2]) ||
+                any(k < 1L | k > dims[3])) {
+              cli::cli_abort(c(
+                "Voxel coordinates fall outside the volume.",
+                i = "The volume is {.val {dims}}."
+              ))
+            }
+
             # Convert grid coordinates to linear index
             idx <- ((k-1) * dims[1] * dims[2]) + ((j-1) * dims[1]) + i
             
-            # Get cluster ID(s)
+            # Column(s) of the cluster matrix; 0 for a voxel in no cluster
             cid <- x@cl_map[idx]
             
             if (any(cid == 0L)) {
@@ -173,9 +201,9 @@ setMethod("series",
 #' @rdname space-methods
 #' @export
 setMethod("space", "ClusteredNeuroVec", function(x) {
-  # Add time dimension to 3D space
-  sp3 <- space(x@cvol)
-  NeuroSpace(c(dim(sp3), nrow(x@ts)), spacing = spacing(sp3))
+  # The constructor stores the 4-D space with the parcellation's origin and
+  # affine; rebuilding one from dims and spacing here discarded both.
+  x@space
 })
 
 #' @rdname dim-methods
@@ -216,8 +244,13 @@ setMethod("as.matrix", signature(x = "ClusteredNeuroVec"),
             if (by == "cluster") {
               # Return T x K matrix with cluster labels as column names
               m <- x@ts
-              if (!is.null(x@cvol@label_map) && length(x@cvol@label_map) == ncol(m)) {
-                colnames(m) <- names(x@cvol@label_map)
+              lm <- x@cvol@label_map
+              # Columns are the clusters in increasing id order; name each
+              # after its own id, not after the position in label_map.
+              ids <- sort(unique(x@cvol@clusters))
+              pos <- if (length(lm)) match(ids, unlist(lm, use.names = FALSE)) else NA
+              if (length(lm) == ncol(m) && !anyNA(pos) && !is.null(names(lm))) {
+                colnames(m) <- names(lm)[pos]
               } else {
                 colnames(m) <- paste0("Cluster_", seq_len(ncol(m)))
               }
@@ -345,15 +378,14 @@ setMethod("sub_clusters", signature(x = "ClusteredNeuroVec", ids = "integer"),
 
             # Map selected IDs to their old column positions in x@ts
             old_ids <- sort(unique(x@cvol@clusters))
-            col_indices <- match(sort(ids), old_ids)
+            col_indices <- match(sort(unique(ids)), old_ids)
             new_ts <- x@ts[, col_indices, drop = FALSE]
 
-            # Build cl_map with contiguous column indices (1:K_new)
-            new_ids_sorted <- sort(ids)
-            new_cl_map <- integer(length(x@cl_map))
-            for (ci in seq_along(new_ids_sorted)) {
-              new_cl_map[x@cl_map == old_ids[col_indices[ci]]] <- ci
-            }
+            # Renumber the kept columns 1:K_new. `cl_map` holds column
+            # positions, not cluster ids, so it is matched against the old
+            # positions; comparing it with the ids unmapped every voxel as
+            # soon as the two differed (any second call).
+            new_cl_map <- match(x@cl_map, col_indices, nomatch = 0L)
 
             new("ClusteredNeuroVec",
                 cvol = new_cvol,

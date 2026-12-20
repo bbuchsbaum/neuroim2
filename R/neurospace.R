@@ -353,7 +353,16 @@ setMethod(f="coord_to_index", signature=signature(x="NeuroSpace", coords="matrix
             # not land on a centre at all.
             .check_coord_cols(coords, x)
             grid = t(inverse_trans(x) %*% t(cbind(coords, rep(1, nrow(coords)))))
-            grid_to_index(x, round(grid[,1:3, drop=FALSE] + 1))
+            vox <- round(grid[,1:3, drop=FALSE] + 1)
+            if (ndim(x) >= 3) {
+              # A world point outside the field of view (or with a missing
+              # coordinate) is NA for that row, so one stray peak in a table
+              # does not stop the whole lookup. Explicit voxel indices
+              # (grid_to_index) still error.
+              .gridToIndex3D(dim(x)[1:3], vox, outside = "na")
+            } else {
+              grid_to_index(x, vox)
+            }
           })
 
 #' @export

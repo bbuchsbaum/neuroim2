@@ -149,8 +149,10 @@ setMethod(f = "as.list",
 setMethod(f = "as.matrix",
           signature = signature(x = "FileBackedNeuroVec"),
           def = function(x, ...) {
-            len <- prod(x@meta@dims[1:3])
-            t(series(x, seq_len(len)))
+            # One decode of every volume, already voxels x time and scaled.
+            # t(series(...)) came back 1 x n for a one-volume file, because
+            # series() drops a single row to a vector.
+            read_mapped_vols(x@meta, seq_len(dim(x)[4]))
           })
 
 setAs(from = "FileBackedNeuroVec", to = "matrix",
@@ -216,11 +218,10 @@ setMethod("mask", "FileBackedNeuroVec",
           function(x) {
             # FileBackedNeuroVec represents complete 4D data
             # Return a filled mask for the 3D spatial dimensions
-            spatial_dims <- dim(x)[1:3]
-            LogicalNeuroVol(array(TRUE, spatial_dims),
-                           NeuroSpace(spatial_dims,
-                                     spacing(x)[1:3],
-                                     origin(x)[1:3]))
+            # drop_dim() keeps the affine; a space rebuilt from spacing and
+            # origin alone is RAS and axis-aligned, which mirrors or rotates
+            # the mask of any LAS or oblique image
+            LogicalNeuroVol(array(TRUE, dim(x)[1:3]), drop_dim(space(x)))
           })
 
 #' @rdname apply_mask-methods

@@ -31,7 +31,10 @@ SparseNeuroVecSource <- function(meta_info, indices=NULL, mask) {
 
   if (!inherits(mask, "LogicalNeuroVol")) {
     mask_arr <- normalize_mask(mask, D)
-    mspace <- NeuroSpace(dim(mask_arr), meta_info@spacing, meta_info@origin, meta_info@spatial_axes)
+    # pass the header affine: without it the mask space is RAS and
+    # axis-aligned, whatever the orientation of the image
+    mspace <- NeuroSpace(dim(mask_arr), meta_info@spacing, meta_info@origin,
+                         meta_info@spatial_axes, trans(meta_info))
     mask <- LogicalNeuroVol(mask_arr, mspace)
   }
 
@@ -238,11 +241,11 @@ setMethod(f="indices", signature=signature(x="AbstractSparseNeuroVec"),
 
 
 #' @export
-#' @rdname coords-methods
+#' @rdname coords
 setMethod(f="coords", signature=signature(x="AbstractSparseNeuroVec"),
           def=function(x,i) {
             if (missing(i)) {
-              return(coords(x@map, indices(x@map)))
+              return(coords(x@map))
             }
             coords(x@map, i)
           })
@@ -474,7 +477,7 @@ setMethod(f="concat", signature=signature(x="SparseNeuroVec", y="SparseNeuroVec"
 
 
 
-#' @rdname lookup-methods
+#' @rdname lookup
 #' @export
 setMethod(f="lookup", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
          def=function(x,i) {
@@ -773,9 +776,7 @@ setMethod(f="[", signature=signature(x = "AbstractSparseNeuroVec", i = "numeric"
 #' @export
 setMethod(f="sub_vector", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
           def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
-            }
+            .check_volume_index(i, dim(x)[4])
 
             # Get the subset of data for the requested timepoints
             res <- temporal_access(x, i)

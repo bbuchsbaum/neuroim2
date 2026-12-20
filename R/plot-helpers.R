@@ -3,7 +3,7 @@
 #' @keywords internal
 #' @noRd
 utils::globalVariables(c("x", "y", "value", "z", "fill", "xmin", "xmax", "ymin",
-                         "ymax", "label", "hjust"))
+                         "ymax", "label", "hjust", "yend"))
 
 #' Coerce a NeuroSlice (or matrix-like) to a numeric matrix
 #' @keywords internal
