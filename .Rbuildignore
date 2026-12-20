@@ -51,3 +51,4 @@ test_series_bug.R
 ^\.mote$
 (^|/)Rplots\.pdf$
 ^man/figures/README-.*[.]png$
+^\.ruff_cache$
