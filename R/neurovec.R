@@ -873,6 +873,8 @@ setMethod("series", signature(x="NeuroVec", i="numeric"),
 setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
           def=function(x, i, j, k, drop=TRUE) {
             mat <- if (missing(j) && missing(k)) {
+              # arrayInd() wraps an index past the end onto another voxel
+              .check_voxel_index(i, x)
               vdim <- dim(x)[1:3]
               vox <- arrayInd(i, vdim)
               callGeneric(x, vox)

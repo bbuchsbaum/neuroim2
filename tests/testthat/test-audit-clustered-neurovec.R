@@ -146,3 +146,21 @@ test_that("space(<ClusteredNeuroVec>) keeps the origin and affine of its data", 
   # and after sub_clusters()
   expect_equal(unname(trans(space(sub_clusters(cv, 20L)))), unname(fx$aff))
 })
+
+# Review of PR #72: column names of as.matrix() followed label_map order
+# while the columns are in ascending id order.
+test_that("as.matrix(<ClusteredNeuroVec>) names each column after its own id", {
+  d <- c(2L, 2L, 3L)
+  cv <- ClusteredNeuroVol(LogicalNeuroVol(array(TRUE, d), NeuroSpace(d)),
+                          rep(c(10L, 20L), 6), label_map = list(B = 20L, A = 10L))
+  x <- ClusteredNeuroVec(cbind(101:104, 201:204), cv)
+  m <- as.matrix(x)
+  expect_setequal(colnames(m), c("A", "B"))
+  expect_equal(unname(m[, "A"]), 101:104) # id 10, the lower id: first column
+  expect_equal(unname(m[, "B"]), 201:204)
+  expect_equal(unname(m[, "A"]), unname(as.matrix(sub_clusters(x, "A"))[, 1]))
+  # label_map already in id order is unchanged
+  cv2 <- ClusteredNeuroVol(LogicalNeuroVol(array(TRUE, d), NeuroSpace(d)),
+                           rep(c(10L, 20L), 6), label_map = list(A = 10L, B = 20L))
+  expect_identical(colnames(as.matrix(ClusteredNeuroVec(cbind(101:104, 201:204), cv2))), c("A", "B"))
+})

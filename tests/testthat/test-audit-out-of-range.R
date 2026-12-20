@@ -278,3 +278,16 @@ test_that("coord_to_index() errors for world points outside the image", {
   expect_error(coord_to_index(vol, peaks), "outside")
   expect_error(coord_to_index(vol, as.data.frame(peaks)), "outside")
 })
+
+# Review of PR #72: series_roi() by linear index decoded past the end with
+# arrayInd(), which wraps.
+test_that("series_roi() by linear index errors past the last voxel", {
+  d <- c(2L, 2L, 3L)
+  arr <- array(as.numeric(seq_len(prod(d) * 2L)), c(d, 2L))
+  x <- DenseNeuroVec(arr, NeuroSpace(c(d, 2L)))
+  roi <- series_roi(x, 12L)
+  expect_equal(as.numeric(values(roi)), arr[2, 2, 3, ])
+  expect_error(series_roi(x, 13L), "voxel ind")
+  expect_error(series_roi(x, 0L), "voxel ind")
+  expect_error(series_roi(x, c(1L, NA)), "voxel ind")
+})

@@ -101,6 +101,16 @@
   all(stored >= lim[1]) && all(stored <= lim[2]) && all(stored == round(stored))
 }
 
+#' Are all these values exactly representable as float32?
+#' @keywords internal
+#' @noRd
+.float32_exact <- function(vals) {
+  if (length(vals) == 0L) return(TRUE)
+  f32 <- readBin(writeBin(as.double(vals), raw(), size = 4L), "double",
+                 n = length(vals), size = 4L)
+  all(f32 == vals)
+}
+
 #' @keywords internal
 #' @noRd
 .source_scaling <- function(source_header) {
@@ -133,6 +143,16 @@
       # Computed values no longer fit the file's integer type; promoting keeps
       # them exact rather than quietly quantising them to fit.
       data_type <- "FLOAT"
+      if (!all(is.finite(vals))) {
+        # Only NA/NaN/Inf stand in the way: the finite values are still the
+        # file's integers. float32 holds integers exactly only up to 2^24, so
+        # labels such as 16777217 need DOUBLE to come back unchanged.
+        finite <- vals[is.finite(vals)]
+        if (.source_scaling_is_exact(finite, source_header, src) &&
+            !.float32_exact(finite)) {
+          data_type <- "DOUBLE"
+        }
+      }
     }
   } else {
     data_type <- toupper(data_type)

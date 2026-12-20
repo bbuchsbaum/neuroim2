@@ -244,8 +244,13 @@ setMethod("as.matrix", signature(x = "ClusteredNeuroVec"),
             if (by == "cluster") {
               # Return T x K matrix with cluster labels as column names
               m <- x@ts
-              if (!is.null(x@cvol@label_map) && length(x@cvol@label_map) == ncol(m)) {
-                colnames(m) <- names(x@cvol@label_map)
+              lm <- x@cvol@label_map
+              # Columns are the clusters in increasing id order; name each
+              # after its own id, not after the position in label_map.
+              ids <- sort(unique(x@cvol@clusters))
+              pos <- if (length(lm)) match(ids, unlist(lm, use.names = FALSE)) else NA
+              if (length(lm) == ncol(m) && !anyNA(pos) && !is.null(names(lm))) {
+                colnames(m) <- names(lm)[pos]
               } else {
                 colnames(m) <- paste0("Cluster_", seq_len(ncol(m)))
               }

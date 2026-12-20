@@ -82,3 +82,50 @@ test_that("an explicit integer data_type warns about non-finite values", {
   # a float type keeps the values: no warning
   expect_no_warning(write_vol(vol, g, data_type = "FLOAT"))
 })
+
+# Review of PR #72: promoting to FLOAT must not round integer labels that
+# float32 cannot hold (its mantissa has 24 bits).
+test_that("labels beyond 2^24 survive the promotion forced by NA (write_vol and write_vec)", {
+  d <- c(2L, 2L, 3L)
+  labels <- c(16777216, 16777217, 100000001)
+  for (kind in c("vol", "vec")) {
+    data <- array(as.numeric(seq_len(prod(d) * 2L)), c(d, 2L))
+    if (kind == "vol") data <- data[, , , 1]
+    data[2:4] <- labels
+    obj <- if (kind == "vol") NeuroVol(data, NeuroSpace(d)) else DenseNeuroVec(data, NeuroSpace(c(d, 2L)))
+    rd <- if (kind == "vol") read_vol else read_vec
+    wr <- if (kind == "vol") write_vol else write_vec
+    src <- withr::local_tempfile(fileext = ".nii")
+    wr(obj, src, data_type = "INT")
+    x <- rd(src)
+    expect_identical(as.numeric(x@.Data), as.numeric(data), info = kind)
+    x@.Data[1] <- NA_real_
+    g <- withr::local_tempfile(fileext = ".nii")
+    wr(x, g)
+    back <- as.numeric(rd(g)@.Data)
+    expect_true(is.na(back[1]), info = kind)
+    expect_identical(back[-1], as.numeric(data)[-1], info = kind)
+    expect_identical(back[2:4], labels, info = kind)
+  }
+})
+
+test_that("promotion still chooses FLOAT when float32 holds every finite value", {
+  skip_if_not_installed("RNifti")
+  d <- c(3L, 2L, 2L)
+  src <- withr::local_tempfile(fileext = ".nii")
+  write_vol(NeuroVol(array(as.numeric(seq_len(prod(d))), d), NeuroSpace(d)), src, data_type = "SHORT")
+  x <- read_vol(src)
+  x@.Data[1] <- NA_real_
+  g <- withr::local_tempfile(fileext = ".nii")
+  write_vol(x, g)
+  expect_identical(RNifti::niftiHeader(g)$datatype, 16L)
+  # and DOUBLE when it does not
+  src2 <- withr::local_tempfile(fileext = ".nii")
+  big <- array(as.numeric(seq_len(prod(d))), d)
+  big[2] <- 16777217
+  write_vol(NeuroVol(big, NeuroSpace(d)), src2, data_type = "INT")
+  y <- read_vol(src2)
+  y@.Data[1] <- NA_real_
+  write_vol(y, g)
+  expect_identical(RNifti::niftiHeader(g)$datatype, 64L)
+})
