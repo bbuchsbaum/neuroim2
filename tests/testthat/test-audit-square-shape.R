@@ -128,3 +128,19 @@ test_that("as.matrix(<FileBackedNeuroVec>) is voxels x time for one volume", {
   one <- read_vec(g, mode = "filebacked")
   expect_equal(dim(concat(one, one)), c(d, 2L))
 })
+
+# Review of PR #72: with one volume there is no variance; the dense method
+# divided by n - 1 = 0 and gave NaN where the sparse method gives 0.
+test_that("scale_series() on a single volume gives 0, the same for dense and sparse", {
+  d <- c(2L, 2L, 3L)
+  one <- array(as.numeric(seq_len(prod(d))) * 1.5, c(d, 1L))
+  dense <- DenseNeuroVec(one, NeuroSpace(c(d, 1L)))
+  sparse <- SparseNeuroVec(one, NeuroSpace(c(d, 1L)), array(TRUE, d))
+  want_centered <- matrix(0, prod(d), 1)
+  expect_equal(unname(as.matrix(scale_series(dense, TRUE, TRUE))), want_centered)
+  expect_equal(unname(as.matrix(scale_series(sparse, TRUE, TRUE))), want_centered)
+  # scaling without centring leaves the values (sd of one value taken as 1)
+  expect_equal(unname(as.matrix(scale_series(dense, FALSE, TRUE))), matrix(as.numeric(one), ncol = 1))
+  expect_equal(unname(as.matrix(scale_series(dense, FALSE, TRUE))),
+               unname(as.matrix(scale_series(sparse, FALSE, TRUE))))
+})
