@@ -582,6 +582,10 @@ setMethod(f="map_values", signature=signature(x="NeuroVol", lookup="matrix"),
 setMethod(f="split_fill", signature=signature(x="NeuroVol", fac="factor", FUN="function"),
 		def=function(x,fac,FUN) {
 			stopifnot(length(x) == length(fac))
+			# split(drop = TRUE) leaves empty levels out of the list while
+			# unsplit() below indexes it by position in levels(fac); with an
+			# unused level the two disagree and groups get each other's values.
+			fac <- droplevels(fac)
 			S <- split(1:length(x), fac, drop=TRUE)
 			res <- map(S, function(ind) {
 						X <- FUN(x[ind])

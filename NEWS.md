@@ -148,6 +148,11 @@
   voxel at all, and `dims = c(1, 1, 1)` returned eight values instead of one.
   Every patch returned by earlier versions was displaced; results computed
   from them should be redone.
+* `split_fill()` no longer mixes up groups when the factor has an unused
+  level. With a level declared but absent from the volume (a parcel missing
+  after masking, for instance), every group after it received another
+  group's result, silently when the groups were the same size. Calls with a
+  factor in which every level occurs are unaffected.
 
 ## Documentation
 
