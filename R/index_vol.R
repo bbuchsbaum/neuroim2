@@ -232,12 +232,16 @@ setMethod(f = "coords",
               stop("'i' must be within the range of the space dimensions")
             }
 
-            idx <- lookup(x, i)
-            idx <- idx[idx != 0]
-            if (length(idx) == 0) {
+            # `i` holds voxel indices. lookup() gives each one's row in the
+            # compressed map (0 when the voxel is not in it). The coordinates
+            # wanted are those of the voxels themselves; decoding the row
+            # numbers instead reported every map as a run along the first
+            # rows of the volume.
+            keep <- lookup(x, i) != 0L
+            if (!any(keep)) {
               NA
             } else {
-              index_to_grid(x@space, idx)
+              index_to_grid(x@space, i[keep])
             }
           })
 

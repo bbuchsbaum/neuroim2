@@ -1110,9 +1110,17 @@ setMethod("indices", signature(x="ROIVec"),
 setMethod(f="coords", signature=signature(x="ROICoords"),
           function(x, real=FALSE) {
             if (real) {
-              input <- t(cbind(x@coords-.5, rep(1, nrow(x@coords))))
-              ret <- t(trans(x@space) %*% input)
-              ret[,1:3,drop=FALSE]
+              # A bare ROICoords() carries an empty space, so there is no
+              # affine to map with.
+              if (length(dim(x@space)) < 3L) {
+                cli::cli_abort(c(
+                  "Real-world coordinates need an image space, and this ROI has none.",
+                  i = "Use {.code grid_to_coord(space, coords(x))} with the space the coordinates index."
+                ))
+              }
+              # Voxel centres, as the ROIVol method and grid_to_coord() give;
+              # the former `coords - 0.5` was half a voxel off on every axis.
+              grid_to_coord(x@space, x@coords)
             } else {
               x@coords
             }
