@@ -153,6 +153,17 @@ earlier versions returned.
   full-mask sparse image gave different values from the same data held
   densely. Affected: sparse results where some `old_dim / new_dim` is not a
   whole number; whole-number blocks give the same values as before.
+* `resample()` and `resample_to()` now honour an affine with shear
+  (non-orthogonal axes, as in gantry-tilted CT or any 12-parameter affine
+  stored in the sform). Only the voxel sizes, a quaternion and the offset
+  were passed to NiftyReg, and those cannot describe shear, so the source or
+  target grid was silently replaced by the nearest rotation: with a 1 degree
+  shear on a 256 x 256 x 180 grid at 1 mm the sampled positions were off by
+  1.4 mm at the image centre and 2.7 mm at a corner. The whole affine is now
+  passed. Affected: any `resample()`, `resample_to()` or `deoblique()` result
+  where the source or the target affine has shear. Results for axis-aligned
+  grids are bit-identical to before; for rotated orthogonal grids they change
+  at the level of single-precision rounding (about 1e-5 of the data range).
 
 # neuroim2 0.19.1
 
