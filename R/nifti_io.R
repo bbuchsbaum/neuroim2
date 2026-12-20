@@ -193,12 +193,32 @@
   as.array(x)
 }
 
+#' Check an output file name; return TRUE when it asks for gzip.
+#'
+#' Only single-file NIfTI is written. A `.hdr`/`.img` name used to receive a
+#' single-file stream that nothing could read back, and `.NII.GZ` was written
+#' uncompressed because the gzip test was case-sensitive.
+#' @keywords internal
+#' @noRd
+.check_nifti_output_name <- function(file_name) {
+  lower <- tolower(file_name)
+  if (grepl("\\.(hdr|img)(\\.gz)?$", lower)) {
+    cli::cli_abort(c(
+      "Cannot write {.path {file_name}}: neuroim2 writes single-file NIfTI only,
+       not ANALYZE/NIfTI {.file .hdr}/{.file .img} pairs.",
+      "i" = "Use a name ending in {.file .nii} or {.file .nii.gz}."
+    ))
+  }
+  endsWith(lower, ".gz")
+}
+
 #' Header bytes plus payload, in one compiled pass.
 #' @keywords internal
 #' @noRd
 .write_nifti_file <- function(hdr, file_name, vals, data_type) {
+  gzipped <- .check_nifti_output_name(file_name)
   raw_header <- .nifti_header_raw(hdr)
-  gzipped <- endsWith(file_name, ".gz")
+  if (!is.double(vals)) vals <- as.numeric(vals)
   n <- nifti_write_data_cpp(file_name, raw_header, vals,
                             .getDataCode(data_type),
                             hdr$scl_slope, hdr$scl_intercept,

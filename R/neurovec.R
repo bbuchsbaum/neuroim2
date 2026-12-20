@@ -1448,6 +1448,13 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
       NeuroVecSource(x, indices, mask)
     } else if (endsWith(x, ".nii.gz")) {
       NeuroVecSource(x, indices, mask)
+    } else {
+      cli::cli_abort(c(
+        "{.fn read_vec} reads NIfTI files ending in {.file .nii} or
+         {.file .nii.gz}: {.path {x}}.",
+        "i" = "Use {.fn read_vol} for a single volume of another format, or
+               {.fn FileBackedNeuroVec} for an ANALYZE or AFNI time series."
+      ))
     } #else if (endsWith(x, ".lv.h5")) {
       #if (!is.null(indices)) {
       #  warning("do not support indices argument for .lv.h5 files.")

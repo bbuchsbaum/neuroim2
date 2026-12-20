@@ -11,6 +11,7 @@
 // becomes NA if it is routed through an R integer vector.
 
 #include <Rcpp.h>
+#include <Rinternals.h>
 #include <zlib.h>
 
 #include <algorithm>
@@ -181,6 +182,12 @@ static void encode_block(const double* src, unsigned char* dst, size_t n, int co
   }
 }
 
+// fopen()/gzopen() take a path literally; R and RNifti expand a leading "~".
+// R_ExpandFileName() is what base R's file functions use.
+static std::string expand_path(const std::string& path) {
+  return std::string(R_ExpandFileName(path.c_str()));
+}
+
 // A file handle that reads either a plain or a gzipped stream.
 namespace {
 struct InStream {
@@ -188,11 +195,12 @@ struct InStream {
   gzFile gz = nullptr;
 
   bool open(const std::string& path, bool gzipped) {
+    const std::string p = expand_path(path);
     if (gzipped) {
-      gz = gzopen(path.c_str(), "rb");
+      gz = gzopen(p.c_str(), "rb");
       return gz != nullptr;
     }
-    raw = fopen(path.c_str(), "rb");
+    raw = fopen(p.c_str(), "rb");
     return raw != nullptr;
   }
   // Advance to a byte offset. gzseek decompresses up to that point, which is
@@ -301,11 +309,12 @@ double nifti_write_data_cpp(std::string path, RawVector header, NumericVector da
 
   FILE* raw = nullptr;
   gzFile gz = nullptr;
+  const std::string target = expand_path(path);
   if (gzipped) {
-    gz = gzopen(path.c_str(), "wb");
+    gz = gzopen(target.c_str(), "wb");
     if (!gz) stop("cannot open '%s' for writing", path.c_str());
   } else {
-    raw = fopen(path.c_str(), "wb");
+    raw = fopen(target.c_str(), "wb");
     if (!raw) stop("cannot open '%s' for writing", path.c_str());
   }
 
