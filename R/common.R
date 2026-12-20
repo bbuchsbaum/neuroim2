@@ -492,7 +492,9 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
               row.names(out) <- levels(fac)
               out
             } else {
-              m <- as.matrix(x)
+              # as.matrix() is voxels x time; the matrix method splits rows,
+              # so hand it time x voxels.
+              m <- t(as.matrix(x))
               callGeneric(m, fac, FUN)
             }
           })
@@ -519,7 +521,7 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
               row.names(out) <- levels(fac)
               out
             } else {
-              m <- as.matrix(x)
+              m <- t(as.matrix(x))
               callGeneric(m, fac)
             }
           })

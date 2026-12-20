@@ -37,8 +37,10 @@ This function summarizes subsets of a numeric matrix or matrix-like object by fi
 \details{
 If 'FUN' is supplied, it must take a vector and return a single scalar value. If it returns more than one value, an error will occur.
 
-If 'x' is a NeuroVec instance, voxels (dimensions 1:3) are treated as columns and time-series (dimension 4) as rows.
-The summary function is then applied to groups of voxels. However, if the goal is to apply a function to groups of time-points.
+If 'x' is a NeuroVec instance, the length of 'fac' selects the grouping. When it equals the number of voxels
+(\code{prod(dim(x)[1:3])}), each group of voxels is summarized at every time point and the result has one row per
+level and one column per time point. When it equals the number of volumes (\code{dim(x)[4]}), each group of time
+points is summarized for every voxel and the result has one row per level and one column per voxel.
 }
 \examples{
 mat = matrix(rnorm(100*100), 100, 100)

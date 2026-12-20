@@ -288,11 +288,25 @@ test_that("split_reduce(NeuroVec, factor) split-by-time: fac length == n_time di
   dat <- array(rnorm(3 * 3 * 3 * 6), c(3, 3, 3, 6))
   vec <- DenseNeuroVec(dat, sp)
 
-  # factor over time dimension (length == dim[4] == 6)
-  # as.matrix(vec) is voxels x time (27 x 6); the matrix split_reduce
-  # method requires fac length == nrow(m) == 27, so fac length 6 is invalid
-  fac <- factor(c("a", "a", "b", "b", "c", "c"))
-  expect_error(split_reduce(vec, fac, mean))
+  # factor over time dimension (length == dim[4] == 6). This test used to pin
+  # an error: the method handed the voxels x time matrix (27 x 6) to the
+  # matrix method, which needs one row per factor element. Splitting by time
+  # is documented behaviour, so the result is now checked against plain R:
+  # one row per level, one column per voxel.
+  fac <- factor(c("a", "b", "a", "c", "b", "c"))
+  tmaj <- t(matrix(dat, nrow = 27L, ncol = 6L))   # time x voxels
+
+  ref_mean <- rowsum(tmaj, fac) / as.vector(table(fac))
+  out_mean <- split_reduce(vec, fac, mean)
+  expect_equal(dim(out_mean), c(3L, 27L))
+  expect_equal(rownames(out_mean), levels(fac))
+  expect_equal(unname(out_mean), unname(ref_mean))
+
+  # FUN missing defaults to the mean
+  expect_equal(unname(split_reduce(vec, fac)), unname(ref_mean))
+
+  ref_max <- t(apply(tmaj, 2, function(v) tapply(v, fac, max)))
+  expect_equal(unname(split_reduce(vec, fac, max)), unname(t(ref_max)))
 })
 
 test_that("split_reduce(NeuroVec) errors when fac length is wrong", {
