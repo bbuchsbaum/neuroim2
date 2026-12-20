@@ -83,6 +83,24 @@ MappedNeuroVecSource <- function(file_name) {
   if (length(dim(meta)) < 3) {
     cli::cli_abort("Input data must be at least 3-dimensional, not {length(dim(meta))}D.")
   }
+  # A mapping serves the stored bytes as they are, so refuse anything whose
+  # bytes are not the values: compressed, other-endian, or a type the mmap
+  # package cannot represent.
+  .assert_mmap_ok(meta)
+
+  # x y z 1 t is a time series with a placeholder axis; a 3-D image is a
+  # one-volume series. Either way the vector is 4-D, as from NeuroVecSource().
+  meta <- .collapse_degenerate_4th_axis(meta)
+  if (length(meta@dims) == 3L) {
+    meta@dims <- c(meta@dims, 1L)
+  }
+  if (length(meta@dims) > 4L) {
+    cli::cli_abort(c(
+      "{.path {file_name}} is {length(meta@dims)}-dimensional
+       ({paste(meta@dims, collapse = ' x ')}) and cannot be mapped as a 4-D vector.",
+      "i" = "Read 5-D images with {.fn read_hyper_vec}."
+    ))
+  }
 
   new("MappedNeuroVecSource", meta_info = meta)
 }
@@ -174,41 +192,69 @@ setMethod(f = "load_data",
             # Preserve normalized decoding parameters before discarding the
             # source metadata. Usually these are scalar; AFNI/source objects
             # can supply different parameters for individual volumes.
+            nvol <- meta@dims[4]
             scale_indices <- if (length(meta@slope) <= 1L &&
-                                 length(meta@intercept) <= 1L) 1L else seq_len(dim(meta)[4])
+                                 length(meta@intercept) <= 1L) 1L else seq_len(nvol)
             scales <- lapply(scale_indices, function(i) .data_scale_params(meta, i))
             slopes <- vapply(scales, `[[`, numeric(1), "slope")
             intercepts <- vapply(scales, `[[`, numeric(1), "intercept")
 
-            # Create memory mapping
-            tryCatch({
-              fmap <- mmap::mmap(meta@data_file,
-                                mode = .getMMapMode(meta@data_type),
-                                prot = mmap::mmapFlags("PROT_READ"))
-            }, error = function(e) {
-              stop("Failed to create memory mapping: ", e$message)
-            })
-
-            # Calculate data offset
-            offset <- meta@data_offset / .getDataSize(meta@data_type)
+            # Element i of the image is element i + offset of the map; the
+            # map refuses data it cannot serve as stored (see .mmap_open).
+            m <- .mmap_open(meta)
 
             # Create space object
-            bspace <- NeuroSpace(dim(meta),
+            bspace <- NeuroSpace(meta@dims,
                                meta@spacing,
                                meta@origin,
                                meta@spatial_axes,
                                trans = trans(meta))
 
             # Create mapped vector with basename as label
-            new("MappedNeuroVec",
+            out <- new("MappedNeuroVec",
                 space = bspace,
-                filemap = fmap,
-                offset = as.integer(offset),
+                filemap = m$map,
+                offset = as.integer(m$offset),
                 slope = slopes,
                 intercept = intercepts,
                 label = basename(meta@data_file),
-                volume_labels = nifti_volume_labels(meta@header, expected_length = meta@dims[4]))
+                volume_labels = nifti_volume_labels(meta@header, expected_length = nvol))
+            .attach_header(out, meta)
           })
+
+#' The live mmap handle of a MappedNeuroVec.
+#'
+#' A mapping is a process resource: saveRDS()/readRDS(), or sending the object
+#' to a parallel worker, keeps the fields but not the mapping.
+#' @keywords internal
+#' @noRd
+.mapped_filemap <- function(x) {
+  fm <- x@filemap
+  if (!.mmap_is_live(fm)) {
+    path <- tryCatch(names(get("filedesc", envir = fm, inherits = FALSE)),
+                     error = function(e) NULL)
+    path <- if (length(path) && nzchar(path[1])) path[1] else x@label
+    cli::cli_abort(c(
+      "This {.cls MappedNeuroVec} is no longer mapped to {.path {path}}.",
+      "i" = "A memory mapping does not survive {.fn saveRDS}/{.fn readRDS} or
+             transfer to another R process.",
+      "i" = "Recreate it with {.code MappedNeuroVec(\"{path}\")}."
+    ))
+  }
+  fm
+}
+
+#' Decode mapped values: double storage, source scaling applied once.
+#' @keywords internal
+#' @noRd
+.mapped_decode <- function(x, vals, volumes) {
+  vals <- as.numeric(vals)
+  if (all(x@slope == 1) && all(x@intercept == 0)) return(vals)
+  if (length(x@slope) == 1L && length(x@intercept) == 1L) {
+    return(vals * x@slope + x@intercept)
+  }
+  vals * x@slope[volumes] + x@intercept[volumes]
+}
 
 #' Linear Access to Memory-Mapped Data
 #'
@@ -224,29 +270,28 @@ setMethod(f = "load_data",
 setMethod(f = "linear_access",
           signature = signature(x = "MappedNeuroVec", i = "numeric"),
           def = function(x, i) {
-            if (!is.numeric(i) || any(!is.finite(i)) || any(i != floor(i))) {
+            fm <- .mapped_filemap(x)
+            n <- prod(dim(x))
+            # Checked with a range and one pass, not a stack of full-length
+            # temporaries: for a whole-image request those cost more memory
+            # than the gather itself.
+            if (!is.numeric(i) || anyNA(i)) {
               cli::cli_abort("{.arg i} must contain finite whole-number indices.")
             }
-
-            if (any(i < 1) || any(i > prod(dim(x)))) {
-              cli::cli_abort("Index out of bounds: indices must be in [1, {prod(dim(x))}].")
+            if (length(i) == 0L) return(numeric(0))
+            r <- range(i)
+            if (!all(is.finite(r)) || (is.double(i) && any(i != trunc(i)))) {
+              cli::cli_abort("{.arg i} must contain finite whole-number indices.")
+            }
+            if (r[1] < 1 || r[2] > n) {
+              cli::cli_abort("Index out of bounds: indices must be in [1, {n}].")
             }
 
-            # Calculate adjusted indices
-            idx <- i + x@offset
-
-            # Bounds checking
-            if (!all(idx >= 1) || !all(idx <= length(x@filemap))) {
-              cli::cli_abort("Index out of bounds: indices must be in [1, {length(x@filemap)}].")
+            vals <- if (x@offset == 0L) fm[i] else fm[i + x@offset]
+            volumes <- if (length(x@slope) > 1L || length(x@intercept) > 1L) {
+              (i - 1) %/% prod(dim(x)[1:3]) + 1
             }
-
-            vals <- x@filemap[idx]
-            if (all(x@slope == 1) && all(x@intercept == 0)) return(vals)
-            if (length(x@slope) == 1L && length(x@intercept) == 1L) {
-              return(as.numeric(vals) * x@slope + x@intercept)
-            }
-            volumes <- (i - 1) %/% prod(dim(x)[1:3]) + 1
-            as.numeric(vals) * x@slope[volumes] + x@intercept[volumes]
+            .mapped_decode(x, vals, volumes)
           })
 
 
@@ -272,12 +317,18 @@ setMethod("show", "MappedNeuroVec", function(object) {
 #' @rdname as.matrix-methods
 setMethod("as.matrix", "MappedNeuroVec",
   function(x) {
+    # One volume at a time: the temporaries are one volume long, not the
+    # length of the image.
+    fm <- .mapped_filemap(x)
     dm <- dim(x)
-    d123 <- prod(dm[1:3])
-    d4 <- dm[4]
-    tot <- d123 * d4
-    vals <- linear_access(x, seq_len(tot))
-    matrix(vals, d123, d4)
+    nels <- prod(dm[1:3])
+    nt <- dm[4]
+    out <- matrix(0, nels, nt)
+    for (t in seq_len(nt)) {
+      idx <- (t - 1) * nels + x@offset + seq_len(nels)
+      out[, t] <- .mapped_decode(x, fm[idx], t)
+    }
+    out
   }
 )
 

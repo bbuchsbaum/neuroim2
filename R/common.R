@@ -894,7 +894,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 
 
 #' @keywords internal
-#' @importFrom mmap int8 uint8 int16 int32 real32 real64
+#' @importFrom mmap int8 uint8 int16 uint16 int32 real32 real64
 #' @importFrom mmap mmap char mmapFlags munmap
 #' @noRd
 .getMMapMode <- function(code) {
@@ -903,6 +903,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
     BYTE   = mmap::int8(),
     UBYTE  = mmap::uint8(),
     SHORT  = mmap::int16(),
+    USHORT = mmap::uint16(),
     INT    = mmap::int32(),
     FLOAT  = mmap::real32(),
     DOUBLE = mmap::real64(),
@@ -920,10 +921,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 #' @keywords internal
 #' @noRd
 .can_mmap <- function(meta) {
-  identical(.Platform$endian, meta@endian) &&
-    !endsWith(meta@data_file, ".gz") &&
-    !identical(meta@descriptor@data_encoding, "gzip") &&
-    toupper(meta@data_type) %in% c("BYTE", "UBYTE", "SHORT", "INT", "FLOAT", "DOUBLE")
+  is.null(.mmap_unavailable_reason(meta))
 }
 
 

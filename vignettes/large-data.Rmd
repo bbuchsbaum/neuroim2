@@ -88,10 +88,11 @@ round(file.size(path) / 1e6, 1)
 ```
 
 The file is uncompressed. Dense and sparse reads support `.nii.gz` directly.
-Memory mapping requires the optional `R.utils` package to decompress `.nii.gz`
-to a temporary uncompressed copy and emits a warning. File-backed access does
-not support compressed reads, even though construction may succeed. Use an
-uncompressed `.nii` for mapped or file-backed access.
+Memory mapping decompresses a `.nii.gz` to a new temporary uncompressed copy
+and emits a warning; it refuses, with an error, a file stored in the other byte
+order or as a 64-bit or unsigned 32-bit integer type. File-backed access reads
+`.nii.gz` correctly, but every access decompresses the stream from its start.
+Use an uncompressed `.nii` for mapped or file-backed access.
 
 ## What each backend costs
 

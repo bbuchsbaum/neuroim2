@@ -481,6 +481,18 @@ NeuroVecSource <- function(file_name, indices=NULL, mask=NULL) {
 	if (is.null(mask)) {
 		new("NeuroVecSource", meta_info=meta_info, indices=as.integer(indices))
 	} else {
+	  # A shaped mask must have the image's shape. Flattening first and
+	  # checking only the length accepted, for example, a 6 x 5 x 4 mask on a
+	  # 5 x 6 x 4 image, which selects the wrong voxels.
+	  mdim <- dim(mask)
+	  if (!is.null(mdim) &&
+	      !identical(as.integer(mdim), as.integer(meta_info@dims[1:3]))) {
+	    cli::cli_abort(c(
+	      "{.arg mask} dimensions ({paste(mdim, collapse = ' x ')}) do not match
+	       the image's spatial dimensions ({paste(meta_info@dims[1:3], collapse = ' x ')}).",
+	      "i" = "File: {.path {file_name}}."
+	    ))
+	  }
 	  mask <- as.logical(mask)
 	  if (any(is.na(mask))) {
 	    cli::cli_abort("{.arg mask} must not contain NA values.")
@@ -1417,7 +1429,15 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="factor"),
 #'
 #' @export
 #' @note
-#' * Memory-mapping (.mmap mode) is not supported for gzipped files
+#' * Memory-mapping (\code{mode = "mmap"}) a gzipped file first inflates it to
+#'   a new temporary file. A file whose byte order differs from the machine's,
+#'   or whose data type is 64-bit integer or unsigned 32-bit, cannot be mapped
+#'   and is refused with an error; read it with \code{"normal"} or
+#'   \code{"filebacked"}.
+#' * \code{"mmap"} and \code{"filebacked"} serve the whole file: they refuse
+#'   \code{mask} (and \code{"filebacked"} refuses \code{indices}) rather than
+#'   ignore it.
+#' * A \code{mask} with dimensions must have the image's spatial dimensions.
 #' * The bigvec mode requires a mask to be specified
 #' * When loading multiple files, they must have compatible dimensions
 read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap", "bigvec", "filebacked")) {
@@ -1455,21 +1475,31 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
     if (!is.null(indices)) {
       stop("read_vec: memory mapped mode does not currently support volume 'indices'")
     }
+    if (!is.null(mask)) {
+      cli::cli_abort(c(
+        "{.code mode = \"mmap\"} maps the whole image and cannot apply {.arg mask}.",
+        "i" = "Drop {.arg mask}, or read with {.code mode = \"normal\"} (the
+               default), which reads only the masked voxels."
+      ))
+    }
 
     out <- vector(length(file_name), mode="list")
 
     for (i in seq_along(file_name)) {
       fname <- file_name[i]
       if (endsWith(fname, ".gz")) {
-        # Reject CIFTI before inflating a potentially large payload.
-        .read_volume_header(fname)
-        if (!requireNamespace("R.utils")) {
-          stop("must install 'R.utils' to enable temporary gzip decompression")
-        }
-        oname <- stringr::str_replace(fname, ".gz$", "")
-        tdir <- tempdir()
-        oname <- paste0(tdir, "/", basename(oname))
-        R.utils::gunzip(fname, destname=oname, remove=FALSE)
+        # Reject CIFTI, and anything else that cannot be mapped once inflated,
+        # before inflating a potentially large payload.
+        meta <- .read_volume_header(fname)
+        meta@descriptor@data_encoding <- "raw"
+        meta@data_file <- sub("\\.gz$", "", meta@data_file)
+        .assert_mmap_ok(meta)
+        # A fresh temporary name every time: a name derived from the input's
+        # basename collided on the second call for the same file and on any
+        # other file with the same basename (bold.nii.gz in two subject
+        # directories, say).
+        oname <- tempfile(pattern = "neuroim2-mmap-", fileext = ".nii")
+        .gunzip_to(fname, oname)
         warning(paste("uncompressing gzipped file", fname, "to temporary file", oname, "for mem-mapping"))
         out[[i]] <- load_data(MappedNeuroVecSource(oname))
       } else {
@@ -1496,6 +1526,14 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
 
     out
   } else if (mode == "filebacked") {
+    if (!is.null(mask) || !is.null(indices)) {
+      cli::cli_abort(c(
+        "{.code mode = \"filebacked\"} serves every voxel and volume of the
+         file and cannot apply {.arg {if (is.null(mask)) 'indices' else 'mask'}}.",
+        "i" = "Drop the argument, or read with {.code mode = \"normal\"},
+               which honours {.arg mask} and {.arg indices}."
+      ))
+    }
     lapply(file_name, function(fn) FileBackedNeuroVec(fn))
   } else {
     stop()
