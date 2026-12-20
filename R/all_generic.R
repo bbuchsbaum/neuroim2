@@ -955,7 +955,11 @@ setGeneric(name="index_to_coord",   def=function(x, idx) standardGeneric("index_
 #'   as a \code{NeuroVol} or \code{NeuroVec}
 #' @param coords real world coordinates: a matrix or data frame with one
 #'   point per row, or a vector giving a single point
-#' @return An integer \code{vector} of 1D indices corresponding to \code{coords}.
+#' @return An integer \code{vector} of 1D indices corresponding to \code{coords}:
+#'   each point maps to the voxel whose centre is nearest. A point outside
+#'   the field of view, or with a missing coordinate, gives \code{NA} for that
+#'   row (\code{grid_to_index()} errors instead, since a voxel index outside the
+#'   grid is a mistake rather than data).
 #' @export
 #' @examples
 #' bvol <- NeuroVol(array(0, c(10,10,10)), NeuroSpace(c(10,10,10), c(1,1,1)))

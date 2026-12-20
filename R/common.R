@@ -750,7 +750,8 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 #' .gridToIndex3D
 #' @keywords internal
 #' @noRd
-.gridToIndex3D <- function(dimensions, voxmat, world = NULL) {
+.gridToIndex3D <- function(dimensions, voxmat, world = NULL, outside = c("error", "na")) {
+  outside <- match.arg(outside)
   if (length(dimensions) != 3) {
     cli::cli_abort("{.arg dimensions} must have length 3, not {length(dimensions)}.")
   }
@@ -789,7 +790,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   # became x = 1 of the next row, and points further out gave 0, a negative
   # number or an index past the end.
   out <- gridToIndex3DCpp(as.integer(dimensions), voxmat)
-  if (anyNA(out)) {
+  if (anyNA(out) && outside == "error") {
     .abort_grid_outside(voxmat, dimensions, world = world)
   }
   out

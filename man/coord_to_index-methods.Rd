@@ -29,7 +29,11 @@ as a \code{NeuroVol} or \code{NeuroVec}}
 point per row, or a vector giving a single point}
 }
 \value{
-An integer \code{vector} of 1D indices corresponding to \code{coords}.
+An integer \code{vector} of 1D indices corresponding to \code{coords}:
+  each point maps to the voxel whose centre is nearest. A point outside
+  the field of view, or with a missing coordinate, gives \code{NA} for that
+  row (\code{grid_to_index()} errors instead, since a voxel index outside the
+  grid is a mistake rather than data).
 }
 \description{
 convert n-dimensional real world coordinates to 1D indices
