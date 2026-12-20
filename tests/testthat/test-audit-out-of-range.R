@@ -242,7 +242,7 @@ test_that("grid_to_index() checks 2-D and 4-D coordinates as well", {
   expect_error(grid_to_index(sp4, rbind(c(1, 1, 1, 6))), "outside")
 })
 
-test_that("coord_to_index() errors for world points outside the image", {
+test_that("coord_to_index() gives NA for world points outside the image", {
   # 2 mm grid whose first voxel centre is at (-90, -126, -72)
   d <- c(91L, 109L, 91L)
   aff <- diag(c(2, 2, 2, 1))
@@ -267,16 +267,24 @@ test_that("coord_to_index() errors for world points outside the image", {
     c(500, 500, 500),
     c(-500, -500, -500) # used to give a negative index
   )
+  # A world coordinate outside the field of view is NA for that row (it used
+  # to wrap to another voxel, give 0 or a negative index); the other rows are
+  # unaffected. Explicit voxel indices (grid_to_index) still error.
   for (r in seq_len(nrow(outside))) {
     lbl <- paste(outside[r, ], collapse = ",")
-    expect_error(coord_to_index(sp, outside[r, , drop = FALSE]), "outside", info = lbl)
-    expect_error(coord_to_index(sp, outside[r, ]), "outside", info = lbl)
-    expect_error(coord_to_index(vol, outside[r, , drop = FALSE]), "outside", info = lbl)
+    expect_identical(coord_to_index(sp, outside[r, , drop = FALSE]), NA_integer_, info = lbl)
+    expect_identical(coord_to_index(sp, outside[r, ]), NA_integer_, info = lbl)
+    expect_identical(coord_to_index(vol, outside[r, , drop = FALSE]), NA_integer_, info = lbl)
   }
+  expect_identical(coord_to_index(sp, outside), rep(NA_integer_, nrow(outside)))
   # a table of peaks with one point outside the field of view
-  peaks <- rbind(world, outside[1, ])
-  expect_error(coord_to_index(vol, peaks), "outside")
-  expect_error(coord_to_index(vol, as.data.frame(peaks)), "outside")
+  peaks <- rbind(world, outside[1, ], c(NA, 0, 0))
+  want <- c(audit_lin(g, d), NA, NA)
+  expect_equal(as.numeric(coord_to_index(vol, peaks)), want)
+  expect_equal(as.numeric(coord_to_index(vol, as.data.frame(peaks))), want)
+  expect_type(coord_to_index(vol, peaks), "integer")
+  # explicit grid positions are still an error
+  expect_error(grid_to_index(sp, rbind(c(92, 1, 1))), "outside")
 })
 
 # Review of PR #72: series_roi() by linear index decoded past the end with

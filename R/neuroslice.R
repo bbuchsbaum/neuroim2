@@ -142,16 +142,6 @@ setMethod(f="grid_to_index",
             callGeneric(x@space, coords)
           })
 
-#' Convert Linear Indices to Grid Coordinates
-#'
-#' @title Linear Index to Grid Coordinate Conversion
-#' @description
-#' Converts linear indices to 2D grid coordinates for a \code{NeuroSlice} object.
-#'
-#' @param x A \code{NeuroSlice} object
-#' @param idx Integer vector of linear indices to convert
-#'
-#'
 #' @examples
 #' slice_space <- NeuroSpace(c(10, 10))
 #' slice_data <- matrix(1:100, 10, 10)

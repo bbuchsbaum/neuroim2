@@ -520,9 +520,7 @@ setMethod(f="as.logical", signature=signature(x = "ROIVol"),
 
 
 
-#' @rdname coords-methods
-#' @param real Logical indicating whether to return real coordinates
-#' @return A matrix of coordinates
+#' @rdname coords
 #' @export
 setMethod(f="coords", signature=signature(x = "ROIVol"),
           def=function(x, real=FALSE) {
@@ -1092,8 +1090,7 @@ setMethod("indices", signature(x="ROIVec"),
 
 
 #' @export
-#' @param real if \code{TRUE}, return coordinates in real world units
-#' @rdname coords-methods
+#' @rdname coords
 setMethod(f="coords", signature=signature(x="ROICoords"),
           function(x, real=FALSE) {
             if (real) {
