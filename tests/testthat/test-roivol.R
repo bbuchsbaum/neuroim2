@@ -7,6 +7,12 @@ test_that("can create a spherical roi", {
   sp1 <- NeuroSpace(c(10,10,10), c(1,1,1))
   sphere <- spherical_roi(sp1, c(5,5,5), 3)
   expect_that(sphere, is_a("ROIVol"))
+  # HEALTH-15: this used to check only the class. Every voxel within 3 mm of
+  # the centre, and no other.
+  g <- as.matrix(expand.grid(1:10, 1:10, 1:10))
+  inside <- g[rowSums(sweep(g, 2, c(5, 5, 5))^2) <= 9, , drop = FALSE]
+  expect_equal(nrow(coords(sphere)), nrow(inside))
+  expect_setequal(grid_to_index(sp1, coords(sphere)), grid_to_index(sp1, inside))
 })
 
 test_that("spherical roi with too small radius causes error", {
@@ -19,6 +25,9 @@ test_that("can create a cuboid roi", {
   sp1 <- NeuroSpace(c(10,10,10), c(1,1,1))
   cube <- cuboid_roi(sp1, c(5,5,5), 3)
   expect_that(cube, is_a("ROIVol"))
+  # HEALTH-15: this used to check only the class. A 7x7x7 cube around (5,5,5).
+  expect_equal(nrow(coords(cube)), 7L^3)
+  expect_equal(apply(coords(cube), 2, range), matrix(c(2, 8), 2, 3))
 })
 
 test_that("cuboid roi must have three elements", {

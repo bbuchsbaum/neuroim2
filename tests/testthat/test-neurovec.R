@@ -125,7 +125,12 @@ test_that("can split a NeuroVec into a set of clustered ROIs", {
   grid <- index_to_coord(space(bv1), as.numeric(1:prod(dim(bv1)[1:3])))
   kres <- kmeans(grid, centers=50)
   res <- bv1 %>% split_clusters(kres$cluster) %>% map_dbl(~ mean(.))
-  expect_true(TRUE)
+  # HEALTH-15: this used to end in expect_true(TRUE). Each cluster's mean is
+  # the mean of its voxels' series.
+  expect_equal(length(res), 50L)
+  expect_equal(names(res), as.character(1:50))
+  ref <- vapply(1:50, function(k) mean(series(bv1, which(kres$cluster == k))), numeric(1))
+  expect_equal(unname(res), ref)
 })
 
 
@@ -215,7 +220,18 @@ test_that("can perform arithmetic on NeuroVec", {
   bv3 <- bv1+bv2
   bv4 <- bv1*bv2
   bv5 <- bv2-bv1
-  expect_true(TRUE)
+  # HEALTH-15: this used to end in expect_true(TRUE), and gen_dat() without
+  # rand = TRUE is all zeros. Check the values on random data.
+  r1 <- gen_dat(5,5,5,5, rand = TRUE)
+  r2 <- gen_dat(5,5,5,5, rand = TRUE)
+  for (res in list(bv3, bv4, bv5)) {
+    expect_s4_class(res, "DenseNeuroVec")
+    expect_equal(dim(res), c(5, 5, 5, 5))
+  }
+  expect_equal(as.array(r1 + r2), as.array(r1) + as.array(r2))
+  expect_equal(as.array(r1 * r2), as.array(r1) * as.array(r2))
+  expect_equal(as.array(r2 - r1), as.array(r2) - as.array(r1))
+  expect_equal(space(r1 + r2), space(r1))
 })
 
 
@@ -297,7 +313,15 @@ test_that("can perform arithmetic on a SparseNeuroVec", {
   bv2 <- bv1 + bv1
   bv3 <- bv1 * bv2
   bv4 <- bv3 - bv1
-  expect_true(TRUE)
+  # HEALTH-15: this used to end in expect_true(TRUE). Outside the mask the
+  # vector is zero, so compare with the masked dense array.
+  m <- as.vector(mask@.Data)
+  masked <- dat
+  masked[!array(m, dim(dat))] <- 0
+  expect_s4_class(bv2, "SparseNeuroVec")
+  expect_equal(as.array(bv2), masked + masked)
+  expect_equal(as.array(bv3), masked * (masked + masked))
+  expect_equal(as.array(bv4), masked * (masked + masked) - masked)
 })
 
 test_that("can add/subtract NeuroVol from NeuroVec", {
