@@ -234,38 +234,9 @@ setMethod(f="centroids", signature=signature(x="ClusteredNeuroVol"),
 #'   print(all.equal(sort(means_clust), sort(means_int)))
 #' }
 #'
-#' @export
 #' @rdname split_clusters-methods
-setMethod(f="split_clusters", signature=signature(x="NeuroVec", clusters="ClusteredNeuroVol"),
-          def = function(x, clusters) {
-            # reuse integer path to ensure ordering matches integer split
-            if (prod(dim(x)[1:3]) != length(clusters@mask)) {
-              cli::cli_abort("Number of spatial voxels in {.arg x} ({prod(dim(x)[1:3])}) must equal length of {.arg clusters} mask ({length(clusters@mask)}).")
-            }
-            clus_vec <- integer(length(clusters@mask))
-            active_idx <- which(clusters@mask > 0)
-            clus_vec[active_idx] <- clusters@clusters
-            split_clusters(x, clus_vec)
-          })
-
-#' @export
-#' @rdname split_clusters-methods
-setMethod(f="split_clusters", signature=signature(x="NeuroVec", clusters="integer"),
-          def = function(x, clusters) {
-            if (length(clusters) != prod(dim(x)[1:3])) {
-              cli::cli_abort("{.arg clusters} length ({length(clusters)}) must equal number of spatial voxels ({prod(dim(x)[1:3])}).")
-            }
-
-            unique_clusters <- sort(unique(clusters[clusters != 0]))
-
-            f <- function(i) {
-              id <- unique_clusters[i]
-              idx <- which(clusters == id)
-              ROIVec(space(x), index_to_grid(x, idx), x[idx])
-            }
-
-            deflist::deflist(f, length(unique_clusters))
-          })
+#' @name split_clusters
+NULL
 
 
 

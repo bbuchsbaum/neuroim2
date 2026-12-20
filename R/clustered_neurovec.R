@@ -268,21 +268,44 @@ setMethod("values", "ClusteredNeuroVec", function(x) {
   x@ts
 })
 
+#' @description For a \code{ClusteredNeuroVec}, \code{x[,,,t]} with one time
+#'   point returns the volume (a \code{NeuroVol}) in which every voxel holds
+#'   its cluster's value at \code{t} and voxels outside the clusters are
+#'   \code{NA}; with several time points (or \code{drop = FALSE}) it returns
+#'   a 4D array, and \code{x[]} returns the whole 4D array.
 #' @rdname extractor4d
 #' @export
 setMethod("[", signature(x = "ClusteredNeuroVec", i = "missing", j = "missing"),
           function(x, i, j, k, m, ..., drop = TRUE) {
-            # Extract 3D volume at time m by broadcasting cluster values
-            stopifnot(length(m) == 1, m >= 1, m <= nrow(x@ts))
-            
+            # One definition (HEALTH-11): an older copy in array_like.R, shadowed
+            # by this one through the Collate order, took several time points
+            # and a missing m; this one returned a NeuroVol for one time point.
+            if (!missing(k)) {
+              cli::cli_abort("{.code x[, , k, t]} is not supported for a {.cls ClusteredNeuroVec}; use {.code x[, , , t]}.")
+            }
+            nt <- nrow(x@ts)
+            if (missing(m)) m <- seq_len(nt)
+            if (!is.numeric(m) || anyNA(m) || any(m < 1 | m >= nt + 1)) {
+              cli::cli_abort("{.arg m} must index time points 1 to {nt}.")
+            }
+            m <- as.integer(m)
+
             sp3 <- space(x@cvol)
-            vol_data <- array(NA_real_, dim = dim(sp3))
-            
-            # Fill in cluster values
+            d3 <- dim(sp3)
             nz <- which(x@cl_map > 0)
-            vol_data[nz] <- x@ts[m, x@cl_map[nz]]
-            
-            NeuroVol(vol_data, sp3)
+            cid <- x@cl_map[nz]
+
+            if (length(m) == 1L && drop) {
+              vol_data <- array(NA_real_, dim = d3)
+              vol_data[nz] <- x@ts[m, cid]
+              return(NeuroVol(vol_data, sp3))
+            }
+            nsp <- prod(d3)
+            out <- array(NA_real_, dim = c(d3, length(m)))
+            for (t in seq_along(m)) {
+              out[nz + (t - 1) * nsp] <- x@ts[m[t], cid]
+            }
+            out
           })
 
 #' @rdname extractor4d

@@ -487,13 +487,6 @@ setMethod(f="length", signature=signature(x = "ROIVol"),
           })
 
 
-#' @export
-#' @rdname indices-methods
-setMethod(f="indices", signature=signature(x = "ROIVol"),
-          def=function(x) {
-            grid_to_index(x@space, x@coords)
-          })
-
 
 
 #' @rdname as.numeric-methods
@@ -951,10 +944,6 @@ spherical_roi <- function(bvol, centroid, radius, fill=NULL, nonzero=FALSE, use_
 
 #' @keywords internal
 #' @noRd
-.resample <- function(x, ...) x[sample.int(length(x), ...)]
-
-#' @keywords internal
-#' @noRd
 roi_vector_matrix <- function(mat, refspace, indices, coords) {
   structure(mat,
             refspace=refspace,
@@ -964,16 +953,6 @@ roi_vector_matrix <- function(mat, refspace, indices, coords) {
 
 }
 
-#' @keywords internal
-#' @noRd
-roi_surface_matrix <- function(mat, refspace, indices, coords) {
-  structure(mat,
-            refspace=refspace,
-            indices=indices,
-            coords=coords,
-            class=c("roi_surface_matrix", "matrix"))
-
-}
 
 
 

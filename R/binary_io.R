@@ -59,16 +59,6 @@
   get(key, envir = .mmap_cache, inherits = FALSE)
 }
 
-#' TRUE when a file starts with the gzip magic bytes
-#' @keywords internal
-#' @noRd
-.is_gzip_file <- function(path) {
-  con <- file(path, open = "rb", raw = TRUE)
-  on.exit(close(con))
-  b <- readBin(con, what = "raw", n = 2L)
-  length(b) == 2L && b[1] == as.raw(0x1f) && b[2] == as.raw(0x8b)
-}
-
 #' Ensure that the input connection for BinaryReader is seekable
 #'
 #' @param con A connection object used for reading.
@@ -472,6 +462,16 @@ BinaryWriter <- function(output, byte_offset, data_type, bytes_per_element,
         bytes_per_element = as.integer(bytes_per_element),
         endian = endian)
   }
+}
+
+#' TRUE when a file starts with the gzip magic bytes
+#' @keywords internal
+#' @noRd
+.is_gzip_file <- function(path) {
+  con <- file(path, open = "rb", raw = TRUE)
+  on.exit(close(con))
+  b <- readBin(con, what = "raw", n = 2L)
+  length(b) == 2L && b[1] == as.raw(0x1f) && b[2] == as.raw(0x8b)
 }
 
 ## some code duplication here.

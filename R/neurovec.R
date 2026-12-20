@@ -1184,51 +1184,6 @@ setMethod(f="write_vec", signature=signature(x="NeuroHyperVec", file_name="chara
             write_nifti_hyper_vector(x, file_name, data_type, ...)
           })
 
-#' @export
-#' @rdname write_vec-methods
-setMethod(f="write_vec",signature=signature(x="ROIVec", file_name="character", format="missing", data_type="missing"),
-          def=function(x, file_name, ...) {
-            callGeneric(as(x, "SparseNeuroVec"), file_name, ...)
-          })
-
-
-#' @export
-#' @rdname write_vec-methods
-setMethod(f="write_vec",signature=signature(x="NeuroVec", file_name="character", format="missing", data_type="missing"),
-		def=function(x, file_name, ...) {
-			write_nifti_vector(x, file_name, ...)
-		})
-
-
-#' @export
-#' @rdname write_vec-methods
-setMethod(f="write_vec",signature=signature(x="NeuroVec", file_name="character", format="character", data_type="missing"),
-		def=function(x, file_name, format, nbit=FALSE, compression=5, chunk_dim=c(10,10,10,dim(x)[4]), ...) {
-			if (toupper(format) %in% c("NIFTI", "NIFTI1", "NIFTI-1")) {
-				callGeneric(x, file_name, ...)
-			} else if (toupper(format) %in% c("NIFTI2", "NIFTI-2")) {
-				callGeneric(x, file_name, version = 2, ...)
-			} else if (toupper(format) == "H5") {
-			  if (!endsWith(file_name, ".h5")) {
-			    file_name <- paste0(file_name, ".h5")
-			  }
-
-				h5obj <- to_nih5_vec(x, file_name, nbit=nbit, compression=compression, chunk_dim=chunk_dim)
-				h5obj
-			} else {
-			  stop(paste("format ", format, "not supported."))
-			}
-		})
-
-
-#' @export write_vec
-#' @rdname write_vec-methods
-#' @aliases write_vec,NeuroVec,character,missing,character,ANY-method
-setMethod(f="write_vec",signature=signature(x="NeuroVec", file_name="character", format="missing", data_type="character"),
-		def=function(x, file_name, data_type, ...) {
-			write_nifti_vector(x, file_name, data_type, ...)
-
-		})
 
 
 #' @export
@@ -1680,17 +1635,6 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
 
 
 
-#' [[
-#'
-#' @description
-#' This function extracts a single volume from a NeuroVec object.
-#'
-#' @param x The NeuroVec object.
-#' @param i The volume index to extract.
-#'
-#' @return a DenseNeuroVol object
-#' @rdname extract-methods
-#' @export
 #' One volume number for `[[`: a single index in 1..n, truncated to a whole
 #' number as base R does. Dense and sparse vectors used to return an all-NA
 #' volume for 0 or NA and the second volume for -1, while the other classes
@@ -1705,6 +1649,17 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
   as.integer(i)
 }
 
+#' [[
+#'
+#' @description
+#' This function extracts a single volume from a NeuroVec object.
+#'
+#' @param x The NeuroVec object.
+#' @param i The volume index to extract.
+#'
+#' @return a DenseNeuroVol object
+#' @rdname extract-methods
+#' @export
 setMethod(f="[[", signature=signature(x="NeuroVec", i="numeric"),
           def = function(x, i) {
             i <- .check_one_volume_index(i, dim(x)[4])
