@@ -218,6 +218,14 @@
   instead of n x 1, which broke `concat()`, `mean()` and arithmetic on it;
   it is now also a single read of the file. `BigNeuroVec()` gains an
   `orientation` argument, as `SparseNeuroVec()` has.
+* `as(<DenseNeuroVol>, "LogicalNeuroVol")` now converts the values to a
+  mask (voxel > 0, the rule of `LogicalNeuroVol()`, `as.mask()` and the
+  sparse coercion). It returned the original doubles under the logical
+  class, so `which()` on it failed, indexing an image with it selected
+  voxels by their values, and `ClusteredNeuroVol()` built from a mask read
+  from a file stored a numeric mask: `sub_clusters()` then failed, and a
+  mask whose foreground was not exactly 1 (0/255, a probability map) failed
+  the cluster-count check.
 
 ## Documentation
 

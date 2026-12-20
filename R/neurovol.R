@@ -322,6 +322,15 @@ setAs(from="NeuroVol", to="LogicalNeuroVol", def=function(from) {
 	LogicalNeuroVol(as.array(from), space(from))
 })
 
+# LogicalNeuroVol extends DenseNeuroVol, so for a DenseNeuroVol R's implicit
+# superclass-to-subclass coercion is an exact match and wins over the method
+# above: it relabelled the doubles as a mask without converting them. Register
+# the conversion explicitly so dense and sparse volumes follow one rule, the
+# constructor's (value > 0).
+setAs(from="DenseNeuroVol", to="LogicalNeuroVol", def=function(from) {
+	LogicalNeuroVol(from@.Data, space(from))
+})
+
 
 
 # conversion from NeuroVol to array.
