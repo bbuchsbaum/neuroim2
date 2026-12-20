@@ -63,7 +63,10 @@ newtrans <- cbind(newtrans4X3, c(space(img)@origin,1))
 
 rspace <- NeuroSpace(rspace@dim*2, rspace@spacing/2, origin=rspace@origin, trans=trans(img))
 \donttest{
-rvol <- resample(img, rspace)
+# Resampling needs the suggested RNiftyReg package
+if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+  rvol <- resample(img, rspace)
+}
 }
 
 
