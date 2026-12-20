@@ -261,3 +261,48 @@ test_that("sparse[,,,t] equals the dense extraction", {
   expect_identical(sv[, , 1, ], dense[, , 1, ])
   expect_identical(sv[1, 1, 1, ], dense[1, 1, 1, ])
 })
+
+# ---------------------------------------------------------------------------
+# FILTER-12: laplace_enhance() built the M x M weight matrices of every level
+# (about 37 KB per in-mask voxel). The reference outputs in
+# fixtures/laplace_enhance_ref.rds were written by the matrix implementation
+# (commit db1f2054) from the cases below, masked and unmasked:
+#   out <- lapply(cs$args, function(a) list(
+#     masked = as.array(do.call(laplace_enhance, c(list(cs$vol, cs$mask), a))),
+#     full   = as.array(do.call(laplace_enhance, c(list(cs$vol), a)))))
+# ---------------------------------------------------------------------------
+
+laplace_cases <- function() {
+  set.seed(42)
+  d <- c(10L, 9L, 6L)
+  g <- as.matrix(expand.grid(seq_len(d[1]), seq_len(d[2]), seq_len(d[3])))
+  base <- 50 + 30 * (g[, 1] > 5) + 10 * sin(g[, 2] / 2) + 5 * g[, 3]
+  arr <- array(base + stats::rnorm(prod(d), 0, 4), d)
+  sp <- NeuroSpace(d, c(2, 2, 2.5))
+  m <- array(FALSE, d); m[2:9, 2:8, 1:5] <- TRUE; m[5, 5, 3] <- FALSE
+  list(vol = NeuroVol(arr, sp), mask = LogicalNeuroVol(m, sp),
+       args = list(
+         list(k = 1, use_normalization_free = TRUE),
+         list(k = 2, use_normalization_free = TRUE),
+         list(k = 3, use_normalization_free = TRUE),
+         list(k = 1, use_normalization_free = FALSE),
+         list(k = 2, use_normalization_free = FALSE),
+         list(k = 3, use_normalization_free = FALSE),
+         list(k = 2, h = 0.2, search_radius = 1, patch_size = 5),
+         list(k = 2, h = 2, mapping_params = list(base = list(a = 5, width = 2),
+                                                 detail1 = list(a = 3, width = 0.5)))))
+}
+
+test_that("laplace_enhance() reproduces the matrix implementation", {
+  ref <- readRDS(test_path("fixtures", "laplace_enhance_ref.rds"))
+  cs <- laplace_cases()
+  for (i in seq_along(cs$args)) {
+    a <- cs$args[[i]]
+    got_m <- as.array(do.call(laplace_enhance, c(list(cs$vol, cs$mask), a)))
+    got_f <- as.array(do.call(laplace_enhance, c(list(cs$vol), a)))
+    expect_equal(got_m, ref[[i]]$masked, tolerance = 1e-12)
+    expect_equal(got_f, ref[[i]]$full, tolerance = 1e-12)
+    # Voxels outside the mask are returned unchanged.
+    expect_identical(got_m[!as.logical(cs$mask)], as.array(cs$vol)[!as.logical(cs$mask)])
+  }
+})
