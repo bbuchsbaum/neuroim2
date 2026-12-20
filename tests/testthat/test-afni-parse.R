@@ -72,3 +72,34 @@ test_that("read_afni_header parses a minimal header", {
   expect_identical(h$BRICK_FLOAT_FACS$type, "float-attribute")
   expect_identical(h$BRICK_FLOAT_FACS$content, c(0.5, 2))
 })
+
+test_that("header text that is not valid UTF-8 parses byte for byte", {
+  # AFNI writes HISTORY_NOTE etc. in whatever encoding the tool used; a
+  # Latin-1 0xE9 is not valid UTF-8. Reference: the bytes of the input,
+  # split at the tildes.
+  latin <- function(...) rawToChar(do.call(c, lapply(list(...), function(p) {
+    if (is.character(p)) charToRaw(p) else as.raw(p)
+  })))
+  hdr <- tempfile(fileext = ".HEAD")
+  on.exit(unlink(hdr))
+  con <- file(hdr, "wb")
+  writeBin(c(charToRaw("\ntype = string-attribute\nname = HISTORY_NOTE\ncount = 12\n'caf"),
+             as.raw(0xe9),
+             charToRaw(" x~y~\n\ntype = integer-attribute\nname = DATASET_RANK\ncount = 2\n 3 1\n")),
+           con)
+  close(con)
+  h <- expect_no_error(neuroim2:::read_afni_header(hdr))
+  got <- h$HISTORY_NOTE$content
+  expect_length(got, 2L)
+  expect_identical(lapply(got, charToRaw),
+                   list(charToRaw(latin("caf", 0xe9, " x")), charToRaw("y")))
+  expect_identical(h$DATASET_RANK$content, c(3L, 1L))
+
+  bad <- latin("a", 0xe9, "~b~")
+  expect_identical(lapply(str_split1(bad, "~"), charToRaw),
+                   list(charToRaw(latin("a", 0xe9)), charToRaw("b"), raw(0)))
+  expect_identical(charToRaw(str_trim(latin(" \t", 0xe9, "z \n"))),
+                   charToRaw(latin(0xe9, "z")))
+  expect_identical(lapply(parse_string(latin("'", 0xe9, "~", 0xe8, "~")), charToRaw),
+                   list(as.raw(0xe9), as.raw(0xe8)))
+})
