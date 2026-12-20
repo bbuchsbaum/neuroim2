@@ -196,24 +196,38 @@ setMethod(
       cli::cli_abort("{.arg i} is out of bounds: must be in [1, {prod(dim(x))}].")
     }
     
-    dims <- dim(x)
-    spatial_nels <- prod(dims[1:3])
-    
-    # Calculate timepoints and spatial offsets
-    timepoints <- ((i - 1) %/% spatial_nels) + 1
-    spatial_offsets <- ((i - 1) %% spatial_nels) + 1
-    
-    # Get unique timepoints to minimize file reads
-    unique_timepoints <- sort(unique(timepoints))
-
-    # Read the required volumes: [voxels x volumes], already scaled
-    mat <- read_mapped_vols(x@meta, unique_timepoints)
-
-    # One vectorised gather rather than a scalar loop over the request
-    time_lookup <- match(timepoints, unique_timepoints)
-    mat[cbind(spatial_offsets, time_lookup)]
+    meta <- x@meta
+    # Linear index i is element i of the payload, so read just those elements
+    # (in file order, neighbours in one run). Reading every volume the
+    # request touched meant a single voxel's series read the whole file.
+    vals <- nifti_read_elements_cpp(meta@data_file, as.numeric(meta@data_offset),
+                                    trunc(as.numeric(i)) - 1,
+                                    .getDataCode(meta@data_type),
+                                    .meta_needs_swap(meta),
+                                    .meta_is_gzipped(meta))
+    .scale_linear_values(vals, meta, i, prod(dim(x)[1:3]))
   }
 )
+
+#' Apply per-volume source scaling to values at linear indices `i`.
+#' @keywords internal
+#' @noRd
+.scale_linear_values <- function(vals, meta, i, nels) {
+  if (length(vals) == 0L) return(vals)
+  single <- length(meta@slope) <= 1L && length(meta@intercept) <= 1L
+  if (single) {
+    p <- .data_scale_params(meta, 1L)
+    if (p$slope == 1 && p$intercept == 0) return(vals)
+    return(vals * p$slope + p$intercept)
+  }
+  volumes <- (i - 1) %/% nels + 1
+  uv <- unique(volumes)
+  pars <- lapply(uv, function(v) .data_scale_params(meta, index = v))
+  pos <- match(volumes, uv)
+  slopes <- vapply(pars, `[[`, numeric(1), "slope")[pos]
+  inters <- vapply(pars, `[[`, numeric(1), "intercept")[pos]
+  vals * slopes + inters
+}
 
 #' @rdname mask-methods
 #' @export

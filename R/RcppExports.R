@@ -174,6 +174,41 @@ nifti_read_volumes_masked_cpp <- function(path, offset, nels, vols, rows, dtype_
     .Call(`_neuroim2_nifti_read_volumes_masked_cpp`, path, offset, nels, vols, rows, dtype_code, swap, gzipped)
 }
 
+#' Read individual elements of an image payload
+#'
+#' Reads the elements at the 0-based positions \code{elems} (any order,
+#' repeats allowed) and returns them in request order. Positions are visited
+#' in file order; neighbouring positions are read in one run, so the cost is
+#' proportional to the request rather than to the file.
+#'
+#' @param path file to read from
+#' @param offset byte offset of element 0
+#' @param elems 0-based element positions
+#' @param dtype_code NIfTI datatype code of the stored elements
+#' @param swap TRUE when the file's byte order differs from the platform's
+#' @param gzipped TRUE when the file is a gzip stream
+#' @keywords internal
+#' @noRd
+nifti_read_elements_cpp <- function(path, offset, elems, dtype_code, swap, gzipped) {
+    .Call(`_neuroim2_nifti_read_elements_cpp`, path, offset, elems, dtype_code, swap, gzipped)
+}
+
+#' One read-only pass over the values to be written
+#'
+#' Everything the datatype and scaling decisions in R/nifti_io.R need, with no
+#' payload-sized temporaries: the count of finite values, their range, whether
+#' they are all whole numbers, and whether every value is finite and stored
+#' exactly as an integer in [lo, hi] under \code{(x - inter) / slope}.
+#'
+#' @param data double vector
+#' @param slope,inter source scaling
+#' @param lo,hi range of the stored integer type
+#' @keywords internal
+#' @noRd
+nifti_scan_values_cpp <- function(data, slope, inter, lo, hi) {
+    .Call(`_neuroim2_nifti_scan_values_cpp`, data, slope, inter, lo, hi)
+}
+
 representative_volume_cpp <- function(mat, representative) {
     .Call(`_neuroim2_representative_volume_cpp`, mat, representative)
 }

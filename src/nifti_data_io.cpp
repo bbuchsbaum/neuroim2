@@ -299,9 +299,13 @@ NumericVector nifti_read_data_cpp(std::string path, double offset, double n,
 //' @keywords internal
 //' @noRd
 // [[Rcpp::export]]
-double nifti_write_data_cpp(std::string path, RawVector header, NumericVector data,
+double nifti_write_data_cpp(std::string path, RawVector header, SEXP data,
                             int dtype_code, double slope, double inter,
                             bool swap, bool gzipped) {
+  // `data` is taken as a plain SEXP and read through REAL_RO: an Rcpp
+  // NumericVector parameter asks for a writable pointer, which duplicates the
+  // whole payload when it arrives as an ALTREP wrapper such as `x@.Data`.
+  if (TYPEOF(data) != REALSXP) stop("nifti_write_data_cpp: 'data' must be a double vector");
   int width = dtype_width(dtype_code);
   if (width == 0) stop("nifti_write_data_cpp: unhandled datatype code %d", dtype_code);
   if (!R_FINITE(slope) || slope == 0.0) slope = 1.0;
@@ -334,8 +338,8 @@ double nifti_write_data_cpp(std::string path, RawVector header, NumericVector da
       stop("failed writing the header block of '%s'", path.c_str());
   }
 
-  R_xlen_t N = data.size();
-  const double* d = REAL(data);
+  R_xlen_t N = Rf_xlength(data);
+  const double* d = REAL_RO(data);
   const bool rescale = (slope != 1.0 || inter != 0.0);
   const size_t CHUNK = 1u << 20;
   std::vector<unsigned char> buf(CHUNK * (size_t) width);
@@ -528,4 +532,128 @@ NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, dou
   }
   in.close();
   return out;
+}
+
+//' Read individual elements of an image payload
+//'
+//' Reads the elements at the 0-based positions \code{elems} (any order,
+//' repeats allowed) and returns them in request order. Positions are visited
+//' in file order; neighbouring positions are read in one run, so the cost is
+//' proportional to the request rather than to the file.
+//'
+//' @param path file to read from
+//' @param offset byte offset of element 0
+//' @param elems 0-based element positions
+//' @param dtype_code NIfTI datatype code of the stored elements
+//' @param swap TRUE when the file's byte order differs from the platform's
+//' @param gzipped TRUE when the file is a gzip stream
+//' @keywords internal
+//' @noRd
+// [[Rcpp::export]]
+NumericVector nifti_read_elements_cpp(std::string path, double offset, NumericVector elems,
+                                      int dtype_code, bool swap, bool gzipped) {
+  int width = dtype_width(dtype_code);
+  if (width == 0) stop("nifti_read_elements_cpp: unhandled datatype code %d", dtype_code);
+  const R_xlen_t N = elems.size();
+  NumericVector out(N);
+  if (N == 0) return out;
+  std::vector<R_xlen_t> order((size_t) N);
+  for (R_xlen_t k = 0; k < N; ++k) {
+    if (!R_FINITE(elems[k]) || elems[k] < 0) stop("element positions must be finite and >= 0");
+    order[(size_t) k] = k;
+  }
+  // Requests from x[...] and series() usually arrive sorted already.
+  auto by_position = [&](R_xlen_t a, R_xlen_t b) { return elems[a] < elems[b]; };
+  if (!std::is_sorted(order.begin(), order.end(), by_position))
+    std::sort(order.begin(), order.end(), by_position);
+
+  // Positions closer than GAP elements share one read; a run never exceeds
+  // MAXRUN elements, which bounds the buffer.
+  const double GAP = std::max(1, 4096 / width);
+  const double MAXRUN = (double) (1u << 20);
+  std::vector<unsigned char> buf;
+  std::vector<double> dec;
+
+  InStream in;
+  if (!in.open(path, gzipped)) stop("cannot open '%s' for reading", path.c_str());
+  double* o = REAL(out);
+  double expect_pos = -1.0;
+
+  R_xlen_t k = 0;
+  while (k < N) {
+    const double start = elems[order[(size_t) k]];
+    double last = start;
+    R_xlen_t j = k;
+    while (j + 1 < N) {
+      const double nxt = elems[order[(size_t) j + 1]];
+      if (nxt - last > GAP || nxt - start + 1 > MAXRUN) break;
+      last = nxt;
+      ++j;
+    }
+    const size_t run = (size_t) (last - start + 1);
+    const size_t want_bytes = run * (size_t) width;
+    if (buf.size() < want_bytes) buf.resize(want_bytes);
+    if (dec.size() < run) dec.resize(run);
+    const double pos = offset + start * width;
+    if (pos != expect_pos && !in.seek(pos)) {
+      in.close();
+      stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims",
+           pos, path.c_str());
+    }
+    if (read_fully(in, buf.data(), want_bytes) < want_bytes) {
+      in.close();
+      stop("'%s' is truncated: element %.0f lies beyond the end of the file",
+           path.c_str(), last + 1);
+    }
+    if (swap) swap_in_place(buf.data(), run, width);
+    decode_block(buf.data(), dec.data(), run, dtype_code);
+    for (R_xlen_t p = k; p <= j; ++p) {
+      const R_xlen_t idx = order[(size_t) p];
+      o[idx] = dec[(size_t) (elems[idx] - start)];
+    }
+    expect_pos = pos + (double) want_bytes;
+    k = j + 1;
+  }
+  in.close();
+  return out;
+}
+
+//' One read-only pass over the values to be written
+//'
+//' Everything the datatype and scaling decisions in R/nifti_io.R need, with no
+//' payload-sized temporaries: the count of finite values, their range, whether
+//' they are all whole numbers, and whether every value is finite and stored
+//' exactly as an integer in [lo, hi] under \code{(x - inter) / slope}.
+//'
+//' @param data double vector
+//' @param slope,inter source scaling
+//' @param lo,hi range of the stored integer type
+//' @keywords internal
+//' @noRd
+// [[Rcpp::export]]
+List nifti_scan_values_cpp(SEXP data, double slope, double inter, double lo, double hi) {
+  if (TYPEOF(data) != REALSXP) stop("nifti_scan_values_cpp: 'data' must be a double vector");
+  const double* d = REAL_RO(data);
+  const R_xlen_t N = Rf_xlength(data);
+  double n_finite = 0;
+  double mn = R_PosInf, mx = R_NegInf;
+  bool all_integer = true, stored_exact = true;
+  for (R_xlen_t i = 0; i < N; ++i) {
+    const double v = d[i];
+    if (!R_FINITE(v)) {
+      stored_exact = false;
+      continue;
+    }
+    n_finite += 1;
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+    if (all_integer && v != std::trunc(v)) all_integer = false;
+    if (stored_exact) {
+      const double s = (v - inter) / slope;
+      if (!(s >= lo) || !(s <= hi) || s != std::nearbyint(s)) stored_exact = false;
+    }
+  }
+  return List::create(_["n"] = (double) N, _["n_finite"] = n_finite,
+                      _["min"] = mn, _["max"] = mx,
+                      _["all_integer"] = all_integer, _["stored_exact"] = stored_exact);
 }
