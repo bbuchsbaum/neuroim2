@@ -230,6 +230,9 @@ IntegerVector prune_local_maxima_cpp(NumericMatrix coords, NumericVector vals,
                                      double mindist) {
   const int n = coords.nrow();
   const int ndim = coords.ncol();
+  // The shift table below has 3^ndim entries and is sized by dividing by ndim,
+  // so a zero-column matrix would divide by zero. Callers pass 3 columns.
+  if (ndim < 1 || ndim > 3) stop("prune_local_maxima_cpp: 'coords' must have 1 to 3 columns");
   if (vals.size() != n) stop("prune_local_maxima_cpp: 'vals' must have nrow(coords) entries");
   if (ISNA(mindist)) stop("prune_local_maxima_cpp: 'mindist' must not be NA");
 
@@ -286,6 +289,15 @@ IntegerVector prune_local_maxima_cpp(NumericMatrix coords, NumericVector vals,
     for (int i = 0; i < n; i++) order[(size_t) fill[(size_t) bucket[i]]++] = i;
   }
 
+  // Largest value held in each bucket (NaN never beats anything, so it is
+  // ignored). A bucket whose maximum does not exceed vals[i] cannot hold a
+  // point that beats i, so it is skipped without visiting its points. Without
+  // this, a plateau (a binary mask, a label image) compared every point with
+  // every point of the 27 surrounding cells: 151 s on a 1 mm mask.
+  std::vector<double> bmax(nbuck, R_NegInf);
+  for (int i = 0; i < n; i++)
+    if (vals[i] > bmax[(size_t) bucket[i]]) bmax[(size_t) bucket[i]] = vals[i];
+
   // Offsets over the 3^ndim cells around a point.
   std::vector<int> shifts;
   {
@@ -319,6 +331,7 @@ IntegerVector prune_local_maxima_cpp(NumericMatrix coords, NumericVector vals,
       if (!inside) continue;
 
       const size_t b = hash_cell(probe.data());
+      if (!(bmax[b] > vi)) continue;
       for (int k = start[b]; k < start[b + 1] && !beaten; k++) {
         const int j = order[(size_t) k];
         if (j == i || !(vals[j] > vi)) continue;
