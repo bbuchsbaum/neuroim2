@@ -15,7 +15,8 @@
   argument, the input grid dimensions, which it requires when the transform
   flips an axis; the offset now comes from the input axis that feeds each
   flipped output axis, so permuted flips are correct. It also now refuses a
-  matrix that is not a signed permutation of the axes. The `NeuroSpace`
+  matrix that is not a signed permutation of the axes (entries within 1e-6
+  of -1, 0 or 1 are rounded). The `NeuroSpace`
   method is unchanged.
 * `read_vol_list()` given volumes of different dimensions now gives its
   intended "list of volumes must all have same dimensions" error instead of

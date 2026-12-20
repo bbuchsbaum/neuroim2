@@ -32,6 +32,15 @@ A numeric \code{matrix} of native voxel coordinates.
 \description{
 Generic function to convert voxel coordinates in the reference space (LPI) to native array space.
 }
+\details{
+The two methods use different conventions. The \code{NeuroSpace} method
+applies the signed axis permutation of \code{inverse_trans(x)} in column
+convention, \code{tx \%*\% t(vox)}, and offsets each flipped native axis by
+its size in \code{x}. The matrix method uses row convention,
+\code{vox \%*\% x[1:n, 1:n]}, ignores the translation column, and takes the
+flip offsets from \code{dims}. Entries of the matrix within 1e-6 of -1, 0
+or 1 are rounded to those values.
+}
 \examples{
 # Create a simple 3D volume in LPI orientation
 space <- NeuroSpace(c(10,10,10), c(2,2,2))

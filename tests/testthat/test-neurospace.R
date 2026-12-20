@@ -319,3 +319,17 @@ test_that("grid_to_grid(<matrix>) requires dims for a flip and a signed permutat
   scaled <- diag(c(2, 1, 1, 1))
   expect_error(grid_to_grid(scaled, vox), "signed permutation")
 })
+
+test_that("grid_to_grid(<matrix>) rounds entries within 1e-6 of -1, 0 or 1", {
+  tx <- diag(4)
+  tx[1:3, 1:3] <- 0
+  tx[2, 1] <- -1 + 4e-7
+  tx[1, 2] <- 1 - 9e-7
+  tx[3, 3] <- 1 + 1e-12
+  tx[1, 3] <- 3e-7
+  expect_equal(grid_to_grid(tx, matrix(c(3, 7, 5), nrow = 1), dims = c(10, 20, 30)),
+               matrix(c(14, 3, 5), nrow = 1))
+  tx[3, 3] <- 1 + 1e-4
+  expect_error(grid_to_grid(tx, matrix(c(3, 7, 5), nrow = 1), dims = c(10, 20, 30)),
+               "signed permutation")
+})

@@ -462,6 +462,15 @@ setMethod(f="grid_to_grid", signature=signature(x="NeuroSpace", vox="matrix"),
           })
 
 
+#' @details
+#' The two methods use different conventions. The \code{NeuroSpace} method
+#' applies the signed axis permutation of \code{inverse_trans(x)} in column
+#' convention, \code{tx \%*\% t(vox)}, and offsets each flipped native axis by
+#' its size in \code{x}. The matrix method uses row convention,
+#' \code{vox \%*\% x[1:n, 1:n]}, ignores the translation column, and takes the
+#' flip offsets from \code{dims}. Entries of the matrix within 1e-6 of -1, 0
+#' or 1 are rounded to those values.
+#'
 #' @param dims For the matrix method, the dimensions of the input grid (the
 #'   grid \code{vox} indexes). Required when the transform flips an axis, since
 #'   a flipped output axis is offset by the size of the input axis that feeds it.
@@ -475,11 +484,17 @@ setMethod(f="grid_to_grid", signature=signature(x="matrix", vox="matrix"),
             }
             # Row-vector convention: out[, j] = sum_i vox[, i] * tx[i, j].
             tx <- x[seq_len(nd), seq_len(nd), drop = FALSE]
-            if (!all(tx %in% c(-1, 0, 1)) ||
+            # Tolerate floating-point noise from an upstream affine product
+            rounded <- round(tx)
+            if (any(abs(tx - rounded) > 1e-6)) {
+              rounded[] <- NA
+            }
+            tx <- rounded
+            if (anyNA(tx) || !all(tx %in% c(-1, 0, 1)) ||
                 any(rowSums(tx != 0) != 1) || any(colSums(tx != 0) != 1)) {
               cli::cli_abort(c(
                 "{.arg x} must be a signed permutation of the grid axes.",
-                "i" = "Each row and column of {.code x[1:{nd}, 1:{nd}]} needs exactly one entry of 1 or -1."
+                "i" = "Each row and column of {.code x[1:{nd}, 1:{nd}]} needs exactly one entry within 1e-6 of 1 or -1, the others within 1e-6 of 0."
               ))
             }
 
