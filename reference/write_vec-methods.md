@@ -35,26 +35,6 @@ write_vec(
 
 # S4 method for class 'NeuroVec,character,missing,character'
 write_vec(x, file_name, format, data_type, ...)
-
-# S4 method for class 'ROIVec,character,missing,missing'
-write_vec(x, file_name, format, data_type, ...)
-
-# S4 method for class 'NeuroVec,character,missing,missing'
-write_vec(x, file_name, format, data_type, ...)
-
-# S4 method for class 'NeuroVec,character,character,missing'
-write_vec(
-  x,
-  file_name,
-  format,
-  nbit = FALSE,
-  compression = 5,
-  chunk_dim = c(10, 10, 10, dim(x)[4]),
-  ...
-)
-
-# S4 method for class 'NeuroVec,character,missing,character'
-write_vec(x, file_name, format, data_type, ...)
 ```
 
 ## Arguments

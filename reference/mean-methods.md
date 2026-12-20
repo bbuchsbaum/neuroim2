@@ -9,6 +9,9 @@ or
 ## Usage
 
 ``` r
+# S4 method for class 'ClusteredNeuroVec'
+mean(x, ..., na.rm = FALSE)
+
 # S4 method for class 'DenseNeuroVec'
 mean(x, ..., na.rm = FALSE)
 
@@ -16,6 +19,9 @@ mean(x, ..., na.rm = FALSE)
 mean(x, ..., na.rm = FALSE)
 
 # S4 method for class 'NeuroVec'
+mean(x, ..., na.rm = FALSE)
+
+# S4 method for class 'SparseNeuroVol'
 mean(x, ..., na.rm = FALSE)
 ```
 
@@ -41,6 +47,17 @@ mean(x, ..., na.rm = FALSE)
 A
 [`NeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroVol-class.md)
 containing the temporal mean at each voxel.
+
+## Details
+
+For a `ClusteredNeuroVec`, the mean volume holds each cluster's mean
+over time in every voxel of that cluster and `NA` outside the clusters,
+as `x[,,,t]` does. It used to return `NA` with a warning, while the
+other 4-D classes returned the mean volume.
+
+[`mean()`](https://rdrr.io/r/base/mean.html) on a `SparseNeuroVol` is
+the mean over all voxels of the grid, zero outside the stored voxels, as
+for the dense volume.
 
 ## Examples
 

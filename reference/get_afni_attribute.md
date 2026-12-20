@@ -30,8 +30,13 @@ attribute's ni_type in the XML.
 ## Examples
 
 ``` r
-if (FALSE) { # \dontrun{
-# Get the history note from an AFNI extension
-history <- get_afni_attribute(afni_ext, "HISTORY_NOTE")
-} # }
+afni_xml <- paste0('<?xml version="1.0"?><AFNI_attributes>',
+  '<AFNI_atr atr_name="HISTORY_NOTE" ni_type="String">made in R</AFNI_atr>',
+  '<AFNI_atr atr_name="TR" ni_type="float">2</AFNI_atr></AFNI_attributes>')
+afni_ext <- NiftiExtension(ecode = 4L, data = afni_xml)
+if (requireNamespace("xml2", quietly = TRUE)) {
+  get_afni_attribute(afni_ext, "HISTORY_NOTE")
+  get_afni_attribute(afni_ext, "TR")
+}
+#> [1] 2
 ```

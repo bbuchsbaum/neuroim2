@@ -55,6 +55,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/MappedNeuroVec-class.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/MappedNeuroVecSource-class.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/Math-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/MetaInfo-class.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/MetaInfo.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/NIFTIMetaInfo.html</loc></url>
@@ -192,6 +193,7 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/inverse_trans-methods.html</loc></url>
+<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/is.na-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/labels-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/laplace_enhance.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/length-methods.html</loc></url>

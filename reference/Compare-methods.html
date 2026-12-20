@@ -63,6 +63,21 @@
 <span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'NeuroVec,NeuroVec'</span></span>
+<span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'DenseNeuroVec,numeric'</span></span>
+<span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'numeric,DenseNeuroVec'</span></span>
+<span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVec,numeric'</span></span>
+<span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'numeric,NeuroVec'</span></span>
+<span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVol,NeuroVol'</span></span>
 <span><span class="fu">Compare</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -77,6 +92,16 @@
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code><a href="LogicalNeuroVol-class.html">LogicalNeuroVol</a></code> for volume comparisons.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><strong>NeuroVec comparisons</strong> (with a number or with another
+<code>NeuroVec</code>) return a plain logical 4-D array, as they always have for
+a <code>DenseNeuroVec</code>; every other <code>NeuroVec</code> class gives the same
+array.</p>
+<p><strong>Volumes of different classes</strong> (sparse with dense, sparse with
+sparse, clustered) are compared through their dense form and return a
+<code>LogicalNeuroVol</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

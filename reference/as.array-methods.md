@@ -22,6 +22,9 @@ as.array(x, ...)
 # S4 method for class 'DenseNeuroVec'
 as.array(x, ...)
 
+# S4 method for class 'NeuroVec'
+as.array(x, ...)
+
 # S4 method for class 'SparseNeuroVol'
 as.array(x, ...)
 
@@ -56,3 +59,11 @@ A base array with only a `dim` attribute.
 
 A dense 4D array with sparse values inserted at mask indices and zeros
 elsewhere.
+
+## Details
+
+For a `NeuroVec` that does not hold its data in memory
+(`MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`, `NeuroVecSeq`,
+`ClusteredNeuroVec`),
+[`as.array()`](https://bbuchsbaum.github.io/neuroim2/reference/as.array.md)
+reads the whole image into a plain 4D array, zero outside any mask.

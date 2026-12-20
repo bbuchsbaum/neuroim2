@@ -71,6 +71,9 @@ exactly that.</p>
 <span><span class="co"># S4 method for class 'DenseNeuroVec'</span></span>
 <span><span class="fu"><a href="as.array.html">as.array</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
+<span><span class="co"># S4 method for class 'NeuroVec'</span></span>
+<span><span class="fu"><a href="as.array.html">as.array</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
 <span><span class="co"># S4 method for class 'SparseNeuroVol'</span></span>
 <span><span class="fu"><a href="as.array.html">as.array</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
@@ -104,6 +107,13 @@ exactly that.</p>
 <p>A base array with only a <code>dim</code> attribute.</p>
 <p>A dense 4D array with sparse values inserted at mask indices and
   zeros elsewhere.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>For a <code>NeuroVec</code> that does not hold its data in memory
+  (<code>MappedNeuroVec</code>, <code>FileBackedNeuroVec</code>, <code>BigNeuroVec</code>,
+  <code>NeuroVecSeq</code>, <code>ClusteredNeuroVec</code>), <code><a href="as.array.html">as.array()</a></code> reads
+  the whole image into a plain 4D array, zero outside any mask.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

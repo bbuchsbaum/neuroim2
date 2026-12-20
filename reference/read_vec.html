@@ -148,7 +148,17 @@ dimensions must match.</p>
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>
-    <p>* Memory-mapping (.mmap mode) is not supported for gzipped files
+    <p>* Memory-mapping (<code>mode = "mmap"</code>) a gzipped file first inflates it to
+  a new temporary file in <code><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempdir()</a></code>, which needs as much free space
+  as the uncompressed image; the file is deleted when the returned object is
+  garbage collected, or when R exits. A file whose byte order differs from the machine's,
+  or whose data type is 64-bit integer or unsigned 32-bit, cannot be mapped
+  and is refused with an error; read it with <code>"normal"</code> or
+  <code>"filebacked"</code>.
+* <code>"mmap"</code> and <code>"filebacked"</code> serve the whole file: they refuse
+  <code>mask</code> (and <code>"filebacked"</code> refuses <code>indices</code>) rather than
+  ignore it.
+* A <code>mask</code> with dimensions must have the image's spatial dimensions.
 * The bigvec mode requires a mask to be specified
 * When loading multiple files, they must have compatible dimensions</p>
     </div>

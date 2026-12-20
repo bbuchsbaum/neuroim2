@@ -114,7 +114,7 @@ Constructors for creating and initializing various neuroimaging objects
   : NeuroBucket
 
 - [`` `[`( ``*`<NeuroHyperVec>`*`,`*`<ANY>`*`,`*`<ANY>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroHyperVec-class.md)
-  : NeuroHyperVec Class
+  : NeuroHyperVec Class for Multi-Feature Neuroimaging Data
 
 - [`NeuroHyperVec()`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroHyperVec.md)
   : Constructor for NeuroHyperVec class
@@ -584,6 +584,7 @@ Methods for accessing and indexing neuroimaging data
 - [`length(`*`<ClusteredNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<NeuroVecSeq>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
+  [`length(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<ROIVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<ROICoords>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   : Get length of NeuroVec object
@@ -726,7 +727,7 @@ Classes and functions for working with NIfTI header extensions
 Miscellaneous methods and functions
 
 - [`` `[`( ``*`<NeuroHyperVec>`*`,`*`<ANY>`*`,`*`<ANY>`*`,`*`<ANY>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroHyperVec-class.md)
-  : NeuroHyperVec Class
+  : NeuroHyperVec Class for Multi-Feature Neuroimaging Data
 
 - [`` `[[`( ``*`<NeuroVecSeq>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroVecSeq-methods.md)
   : Extract Element from NeuroVecSeq
@@ -804,6 +805,7 @@ Miscellaneous methods and functions
 - [`length(`*`<ClusteredNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<NeuroVecSeq>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
+  [`length(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<ROIVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<ROICoords>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   : Get length of NeuroVec object
@@ -846,6 +848,7 @@ Miscellaneous methods and functions
 
 - [`as.array(`*`<ClusteredNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.array-methods.md)
   [`as.array(`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.array-methods.md)
+  [`as.array(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.array-methods.md)
   [`as.array(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.array-methods.md)
   [`as.array(`*`<DenseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.array-methods.md)
   [`as.array(`*`<NeuroSlice>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.array-methods.md)
@@ -856,6 +859,8 @@ Miscellaneous methods and functions
   : Generic as.array Method
 
 - [`as.dense(`*`<ClusteredNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense-methods.md)
+  [`as.dense(`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense-methods.md)
+  [`as.dense(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense-methods.md)
   [`as.dense(`*`<NeuroVecSeq>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense-methods.md)
   [`as.dense(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense-methods.md)
   [`as.dense(`*`<DenseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense-methods.md)
@@ -918,8 +923,9 @@ Miscellaneous methods and functions
 - [`as.sparse()`](https://bbuchsbaum.github.io/neuroim2/reference/as.sparse.md)
   : Convert to from dense to sparse representation
 
-- [`as.vector(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.vector-methods.md)
-  : Convert SparseNeuroVol to a base vector
+- [`as.vector(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.vector-methods.md)
+  [`as.vector(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/as.vector-methods.md)
+  : Convert a NeuroVec to a plain vector
 
 - [`as_canonical()`](https://bbuchsbaum.github.io/neuroim2/reference/as_canonical.md)
   : Reorient Image to Canonical (RAS+) Orientation
@@ -981,6 +987,14 @@ Miscellaneous methods and functions
   [`Arith(`*`<numeric>`*`,`*`<ClusteredNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
   [`Arith(`*`<ClusteredNeuroVol>`*`,`*`<NeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
   [`Arith(`*`<NeuroVol>`*`,`*`<ClusteredNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<DenseNeuroVec>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<numeric>`*`,`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<NeuroVec>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<numeric>`*`,`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<NeuroVec>`*`,`*`<missing>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<SparseNeuroVol>`*`,`*`<missing>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<SparseNeuroVol>`*`,`*`<ClusteredNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
+  [`Arith(`*`<ClusteredNeuroVol>`*`,`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Arith-methods.md)
   : Arithmetic Operations
 
 - [`Compare(`*`<DenseNeuroVol>`*`,`*`<DenseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
@@ -989,6 +1003,11 @@ Miscellaneous methods and functions
   [`Compare(`*`<SparseNeuroVol>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
   [`Compare(`*`<numeric>`*`,`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
   [`Compare(`*`<NeuroVec>`*`,`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
+  [`Compare(`*`<DenseNeuroVec>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
+  [`Compare(`*`<numeric>`*`,`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
+  [`Compare(`*`<NeuroVec>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
+  [`Compare(`*`<numeric>`*`,`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
+  [`Compare(`*`<NeuroVol>`*`,`*`<NeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Compare-methods.md)
   : Comparison Operations
 
 - [`Logic(`*`<DenseNeuroVol>`*`,`*`<DenseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Logic-methods.md)
@@ -999,9 +1018,17 @@ Miscellaneous methods and functions
   [`Logic(`*`<logical>`*`,`*`<NeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Logic-methods.md)
   : Logic Operations for Neuroimaging Volumes
 
+- [`Math(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Math-methods.md)
+  [`Math(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Math-methods.md)
+  [`Math2(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Math-methods.md)
+  [`Math2(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Math-methods.md)
+  : Mathematical functions on neuroimaging objects
+
 - [`Summary(`*`<SparseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Summary-methods.md)
   [`Summary(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Summary-methods.md)
   [`Summary(`*`<DenseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Summary-methods.md)
+  [`Summary(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Summary-methods.md)
+  [`Summary(`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/Summary-methods.md)
   : Summary Methods for Neuroimaging Objects
 
 - [`add_dim()`](https://bbuchsbaum.github.io/neuroim2/reference/add_dim-methods.md)
@@ -1071,6 +1098,9 @@ Miscellaneous methods and functions
 - [`extension()`](https://bbuchsbaum.github.io/neuroim2/reference/extension.md)
   : Get Extension by Code
 
+- [`extensions()`](https://bbuchsbaum.github.io/neuroim2/reference/extensions.md)
+  : Get Extensions from an Object
+
 - [`file_matches()`](https://bbuchsbaum.github.io/neuroim2/reference/file_matches-methods.md)
   :
 
@@ -1120,6 +1150,10 @@ Miscellaneous methods and functions
 - [`inverse_trans()`](https://bbuchsbaum.github.io/neuroim2/reference/inverse_trans-methods.md)
   : Extract inverse image coordinate transformation
 
+- [`is.na(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/is.na-methods.md)
+  [`is.na(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/is.na-methods.md)
+  : Missing values in neuroimaging objects
+
 - [`labels(`*`<ClusteredNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/labels-methods.md)
   : Get Labels from ClusteredNeuroVec
 
@@ -1158,9 +1192,11 @@ Miscellaneous methods and functions
   : Extract values from a 4D tensor using a matrix of time-space
   indices.
 
-- [`mean(`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/mean-methods.md)
+- [`mean(`*`<ClusteredNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/mean-methods.md)
+  [`mean(`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/mean-methods.md)
   [`mean(`*`<SparseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/mean-methods.md)
   [`mean(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/mean-methods.md)
+  [`mean(`*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/mean-methods.md)
   : Temporal Mean of a NeuroVec
 
 - [`meta_info()`](https://bbuchsbaum.github.io/neuroim2/reference/meta_info.md)
@@ -1171,6 +1207,7 @@ Miscellaneous methods and functions
 
 - [`` `!`( ``*`<DenseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/not-methods.md)
   [`` `!`( ``*`<SparseNeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/not-methods.md)
+  [`` `!`( ``*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/not-methods.md)
   : Logical Negation for Neuroimaging Volumes
 
 - [`num_clusters()`](https://bbuchsbaum.github.io/neuroim2/reference/num_clusters-methods.md)
@@ -1256,6 +1293,7 @@ Miscellaneous methods and functions
 - [`summary(`*`<NeuroVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/summary-neuro-methods.md)
   [`summary(`*`<DenseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/summary-neuro-methods.md)
   [`summary(`*`<SparseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/summary-neuro-methods.md)
+  [`summary(`*`<ROIVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/summary-neuro-methods.md)
   : Summary of Neuroimaging Objects
 
 - [`temporal_access()`](https://bbuchsbaum.github.io/neuroim2/reference/temporal_access-methods.md)

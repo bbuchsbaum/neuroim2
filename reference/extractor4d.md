@@ -4,9 +4,11 @@ This generic function provides array-like access for 4-dimensional data
 structures. It allows for flexible indexing and subsetting of 4D arrays
 or array-like objects.
 
-Provides array-like access to ClusteredNeuroVec objects, supporting
-extraction patterns like x\[,,,t\] to get 3D volumes at specific time
-points.
+For a `ClusteredNeuroVec`, `x[,,,t]` with one time point returns the
+volume (a `NeuroVol`) in which every voxel holds its cluster's value at
+`t` and voxels outside the clusters are `NA`; with several time points
+(or `drop = FALSE`) it returns a 4D array, and `x[]` returns the whole
+4D array.
 
 ## Usage
 
@@ -27,9 +29,6 @@ x[i, j, k, m, ..., drop = TRUE]
 x[i, j, k, m, ..., drop = TRUE]
 
 # S4 method for class 'ArrayLike4D,missing,numeric,ANY'
-x[i, j, k, m, ..., drop = TRUE]
-
-# S4 method for class 'ClusteredNeuroVec,missing,missing,ANY'
 x[i, j, k, m, ..., drop = TRUE]
 
 # S4 method for class 'ClusteredNeuroVec,missing,missing,ANY'

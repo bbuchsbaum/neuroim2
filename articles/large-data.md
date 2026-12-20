@@ -50,11 +50,12 @@ round(file.size(path) / 1e6, 1)
 ```
 
 The file is uncompressed. Dense and sparse reads support `.nii.gz`
-directly. Memory mapping requires the optional `R.utils` package to
-decompress `.nii.gz` to a temporary uncompressed copy and emits a
-warning. File-backed access does not support compressed reads, even
-though construction may succeed. Use an uncompressed `.nii` for mapped
-or file-backed access.
+directly. Memory mapping decompresses a `.nii.gz` to a new temporary
+uncompressed copy and emits a warning; it refuses, with an error, a file
+stored in the other byte order or as a 64-bit or unsigned 32-bit integer
+type. File-backed access reads `.nii.gz` correctly, but every access
+decompresses the stream from its start. Use an uncompressed `.nii` for
+mapped or file-backed access.
 
 ## What each backend costs
 
@@ -118,18 +119,18 @@ timings <- rbind(
 )
 
 signif(timings, 2)
-#>            volumes  series
-#> dense       0.0012 0.00005
-#> sparse      0.0013 0.00010
-#> mapped      0.0052 0.00010
-#> filebacked  0.0340 0.02300
+#>            volumes series
+#> dense       0.0022  1e-04
+#> sparse      0.0016  5e-05
+#> mapped      0.0040  1e-04
+#> filebacked  0.0048  2e-04
 ```
 
 ``` r
 
 round(timings["filebacked", "series"] / timings[c("dense", "sparse", "mapped"), "series"])
 #>  dense sparse mapped 
-#>    456    228    228
+#>      2      4      2
 ```
 
 Seconds per call, and the ratio is computed rather than quoted, so it

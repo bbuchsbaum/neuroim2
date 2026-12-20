@@ -37,7 +37,7 @@ all voxels contain valid data."><link href="../albers.css" rel="stylesheet"><scr
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Extract Mask from Neuroimaging Object</h1>
-      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/all_generic.R" class="external-link"><code>R/all_generic.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustervol.R" class="external-link"><code>R/clustervol.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/filebacked_neurovec.R" class="external-link"><code>R/filebacked_neurovec.R</code></a>, and 6 more</small>
+      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/all_generic.R" class="external-link"><code>R/all_generic.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustervol.R" class="external-link"><code>R/clustervol.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/filebacked_neurovec.R" class="external-link"><code>R/filebacked_neurovec.R</code></a>, and 7 more</small>
       <div class="d-none name"><code>mask-methods.Rd</code></div>
     </div>
 
@@ -68,6 +68,9 @@ all voxels contain valid data.</p>
 <span><span class="fu">mask</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'DenseNeuroVec'</span></span>
+<span><span class="fu">mask</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVecSeq'</span></span>
 <span><span class="fu">mask</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'DenseNeuroVol'</span></span>
@@ -102,7 +105,9 @@ all voxels contain valid data.</p>
 <li><p>For dense objects (DenseNeuroVol, DenseNeuroVec, etc.):
         Returns a LogicalNeuroVol with all TRUE values</p></li>
 <li><p>For ROI objects: Not implemented (use <code><a href="coords.html">coords()</a></code> instead)</p></li>
-</ul></div>
+</ul><p>For a <code>NeuroVecSeq</code>, <code>mask()</code> is the union of the masks
+  of its components (all <code>TRUE</code> when a component is dense).</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>

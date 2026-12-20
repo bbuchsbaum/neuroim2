@@ -12,6 +12,9 @@ where non-zero voxels become `FALSE` and zero voxels become `TRUE`.
 
 # S4 method for class 'SparseNeuroVol'
 !x
+
+# S4 method for class 'NeuroVec'
+!x
 ```
 
 ## Arguments
@@ -24,6 +27,11 @@ where non-zero voxels become `FALSE` and zero voxels become `TRUE`.
 
 A
 [`LogicalNeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md).
+
+## Details
+
+`!` on a `NeuroVec` returns a plain logical 4-D array, as it always has
+for a `DenseNeuroVec`.
 
 ## Examples
 

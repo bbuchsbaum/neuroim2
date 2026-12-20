@@ -54,6 +54,12 @@ neuroimaging data objects.</p>
 <span><span class="fu">Summary</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, na.rm <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'DenseNeuroVol'</span></span>
+<span><span class="fu">Summary</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, na.rm <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVec'</span></span>
+<span><span class="fu">Summary</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, na.rm <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'DenseNeuroVec'</span></span>
 <span><span class="fu">Summary</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span>, na.rm <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -76,6 +82,12 @@ neuroimaging data objects.</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>The result of the summary operation</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><code>Summary</code> on any other <code>NeuroVec</code> (memory-mapped,
+  file-backed, big, sequence) works on all voxel values, zero outside any
+  mask, as on the dense array.</p>
     </div>
 
     <div class="section level2">

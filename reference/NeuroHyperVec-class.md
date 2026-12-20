@@ -1,8 +1,4 @@
-# NeuroHyperVec Class
-
-A class representing a five-dimensional brain image, where the first
-three dimensions are spatial, the fourth dimension is typically time or
-trials, and the fifth dimension represents features within a trial.
+# NeuroHyperVec Class for Multi-Feature Neuroimaging Data
 
 The `NeuroHyperVec` class provides an efficient container for
 five-dimensional neuroimaging data where spatial dimensions are sparse.
@@ -66,28 +62,6 @@ Key features:
 - Maintains spatial relationships and metadata
 
 ## Slots
-
-- `mask`:
-
-  An object of class
-  [`LogicalNeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md)
-  defining the sparse spatial domain of the brain image.
-
-- `data`:
-
-  A 3D array with dimensions \[features x trials x voxels\] containing
-  the neuroimaging data.
-
-- `space`:
-
-  A
-  [`NeuroSpace`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroSpace-class.md)
-  object representing the dimensions and voxel spacing of the
-  neuroimaging data.
-
-- `lookup_map`:
-
-  An integer vector for O(1) spatial index lookups.
 
 - `mask`:
 

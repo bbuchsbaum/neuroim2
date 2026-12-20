@@ -33,7 +33,7 @@ Get number of dimensions in axis set"><link href="../albers.css" rel="stylesheet
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Extract the number of dimensions of an object</h1>
-      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/all_generic.R" class="external-link"><code>R/all_generic.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/axis.R" class="external-link"><code>R/axis.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustered_neurovec.R" class="external-link"><code>R/clustered_neurovec.R</code></a>, and 3 more</small>
+      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/all_generic.R" class="external-link"><code>R/all_generic.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/axis.R" class="external-link"><code>R/axis.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustered_neurovec.R" class="external-link"><code>R/clustered_neurovec.R</code></a>, and 4 more</small>
       <div class="d-none name"><code>ndim-methods.Rd</code></div>
     </div>
 
@@ -51,6 +51,9 @@ Get number of dimensions in axis set"><link href="../albers.css" rel="stylesheet
 <span></span>
 <span><span class="co"># S4 method for class 'ClusteredNeuroVec'</span></span>
 <span><span class="fu">ndim</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'ANY'</span></span>
+<span><span class="fu">ndim</span><span class="op">(</span><span class="va">x</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'NeuroObj'</span></span>
 <span><span class="fu">ndim</span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
@@ -78,6 +81,11 @@ Get number of dimensions in axis set"><link href="../albers.css" rel="stylesheet
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An integer representing the number of dimensions in <code>x</code>.</p>
 <p>An integer representing the number of dimensions in <code>x</code>.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>For an RNifti image (<code>niftiImage</code> or <code>internalImage</code>),
+  <code>ndim()</code> returns <code>RNifti::ndim(x)</code>.</p>
     </div>
 
     <div class="section level2">

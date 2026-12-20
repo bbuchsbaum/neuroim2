@@ -14,6 +14,9 @@ summary(object, ...)
 
 # S4 method for class 'SparseNeuroVec'
 summary(object, ...)
+
+# S4 method for class 'ROIVol'
+summary(object, ...)
 ```
 
 ## Arguments
@@ -30,6 +33,14 @@ summary(object, ...)
 
 An object of class `"summary.NeuroVol"` or `"summary.NeuroVec"`
 (invisibly), with a print method.
+
+## Details
+
+For an `ROIVol`, [`summary()`](https://rdrr.io/r/base/summary.html) is
+the base summary of its voxel values (`summaryDefault`), so `NA` values
+are counted and an empty ROI gives an empty summary; it used to fail
+inside [`quantile()`](https://rdrr.io/r/stats/quantile.html), which
+indexed the ROI as an object.
 
 ## Examples
 

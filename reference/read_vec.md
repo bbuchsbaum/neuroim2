@@ -132,9 +132,19 @@ differ (e.g. a 3D file contributes 1 time point, a 4D file contributes
 
 ## Note
 
-\* Memory-mapping (.mmap mode) is not supported for gzipped files \* The
-bigvec mode requires a mask to be specified \* When loading multiple
-files, they must have compatible dimensions
+\* Memory-mapping (`mode = "mmap"`) a gzipped file first inflates it to
+a new temporary file in
+[`tempdir()`](https://rdrr.io/r/base/tempfile.html), which needs as much
+free space as the uncompressed image; the file is deleted when the
+returned object is garbage collected, or when R exits. A file whose byte
+order differs from the machine's, or whose data type is 64-bit integer
+or unsigned 32-bit, cannot be mapped and is refused with an error; read
+it with `"normal"` or `"filebacked"`. \* `"mmap"` and `"filebacked"`
+serve the whole file: they refuse `mask` (and `"filebacked"` refuses
+`indices`) rather than ignore it. \* A `mask` with dimensions must have
+the image's spatial dimensions. \* The bigvec mode requires a mask to be
+specified \* When loading multiple files, they must have compatible
+dimensions
 
 ## Examples
 

@@ -7,6 +7,9 @@ Extract Image Origin
 ``` r
 origin(x)
 
+# S4 method for class 'ANY'
+origin(x)
+
 # S4 method for class 'NeuroHyperVec'
 origin(x)
 
@@ -29,6 +32,11 @@ origin(x)
 ## Value
 
 A numeric vector giving the origin of `x`.
+
+## Details
+
+For an RNifti image (`niftiImage` or `internalImage`), `origin()`
+returns `RNifti::origin(x)`, the voxel origin.
 
 ## Examples
 

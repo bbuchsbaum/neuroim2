@@ -35,7 +35,7 @@ Returns the total number of time points across all vectors in the sequence"><lin
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Get length of NeuroVec object</h1>
-      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustered_neurovec.R" class="external-link"><code>R/clustered_neurovec.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovec.R" class="external-link"><code>R/neurovec.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovecseq.R" class="external-link"><code>R/neurovecseq.R</code></a>, and 1 more</small>
+      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustered_neurovec.R" class="external-link"><code>R/clustered_neurovec.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovec.R" class="external-link"><code>R/neurovec.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovecseq.R" class="external-link"><code>R/neurovecseq.R</code></a>, and 2 more</small>
       <div class="d-none name"><code>length-methods.Rd</code></div>
     </div>
 
@@ -56,6 +56,9 @@ This represents the temporal dimension of the neuroimaging data.</p>
 <span><span class="co"># S4 method for class 'NeuroVecSeq'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span></span>
+<span><span class="co"># S4 method for class 'SparseNeuroVol'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span></span>
 <span><span class="co"># S4 method for class 'ROIVol'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span></span>
@@ -68,12 +71,13 @@ This represents the temporal dimension of the neuroimaging data.</p>
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>A NeuroVecSeq object</p></dd>
+<dd><p>A <code>SparseNeuroVol</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>Integer length (total number of time points)</p>
+<p><code>prod(dim(x))</code>, as <code><a href="https://rdrr.io/r/base/length.html" class="external-link">length()</a></code> of the dense volume.</p>
 <p>An integer representing the number of coordinates in the ROICoords object.</p>
     </div>
 

@@ -2,6 +2,170 @@
 
 ## neuroim2 0.19.2.9000
 
+- Every 4-D class now supports what `DenseNeuroVec` did (audit of
+  2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
+  `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and
+  with other vectors, comparisons, unary minus, `Math` functions
+  ([`abs()`](https://rdrr.io/r/base/MathFun.html),
+  [`sqrt()`](https://rdrr.io/r/base/MathFun.html),
+  [`round()`](https://rdrr.io/r/base/Round.html), …), `Summary`
+  functions, `!`,
+  [`as.array()`](https://bbuchsbaum.github.io/neuroim2/reference/as.array.md),
+  [`as.vector()`](https://rdrr.io/r/base/vector.html),
+  [`as.dense()`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense.md),
+  [`write_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vec-methods.md),
+  [`as_nifti()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md),
+  [`downsample()`](https://bbuchsbaum.github.io/neuroim2/reference/downsample-methods.md),
+  [`gaussian_blur()`](https://bbuchsbaum.github.io/neuroim2/reference/gaussian_blur.md),
+  [`bilateral_filter_4d()`](https://bbuchsbaum.github.io/neuroim2/reference/bilateral_filter_4d.md)
+  and the `cgb_*()` functions; most of these used to error.
+  `DenseNeuroVec` results are unchanged, and every other class returns
+  the same type as a `DenseNeuroVec` does: `vec * 2`, `vec > 0`,
+  `vec == vec` and `!vec` give a plain array, while unary minus and
+  `Math` functions give a `DenseNeuroVec` on the same space. (Adding two
+  `SparseNeuroVec`s still gives a `SparseNeuroVec`, as before.)
+  [`is.na()`](https://rdrr.io/r/base/NA.html) on these classes now gives
+  a logical array; it returned a single `FALSE`, and `!` on a
+  `SparseNeuroVec` returned an empty vector.
+
+- `SparseNeuroVol` arithmetic between two sparse volumes now works for
+  every operator (`/`, `^`, `%%` and `%/%` errored), comparisons against
+  dense or sparse volumes work, unary minus and `Math` functions work
+  (returning a `DenseNeuroVol`, as for a dense volume),
+  [`mean()`](https://rdrr.io/r/base/mean.html) is the mean over all
+  voxels (it was `NA`), [`length()`](https://rdrr.io/r/base/length.html)
+  is the number of voxels (it was 1) and
+  [`as.matrix()`](https://bbuchsbaum.github.io/neuroim2/reference/as.matrix.md)
+  has one row per voxel. [`prod()`](https://rdrr.io/r/base/prod.html) of
+  a sparse object is 0 when it has a structural zero.
+  [`is.na()`](https://rdrr.io/r/base/NA.html) on a `SparseNeuroVol`
+  returns a logical array.
+
+- One-voxel selections return a time x 1 matrix for every class:
+  `series(x, i, drop = FALSE)`, `series(x, <1-row matrix>)` and
+  `NeuroVecSeq` coordinate selections used to return a bare vector or
+  mis-shaped matrix for some classes.
+  [`split_reduce()`](https://bbuchsbaum.github.io/neuroim2/reference/split_reduce-methods.md)
+  with a factor level that holds one voxel is fixed as a result.
+
+- [`concat()`](https://bbuchsbaum.github.io/neuroim2/reference/concat-methods.md)
+  and
+  [`NeuroVecSeq()`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroVecSeq.md)
+  now refuse inputs on different grids (dimensions, spacing or
+  orientation) and sparse inputs with different masks; they used to
+  combine them silently.
+  [`NeuroVecSeq()`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroVecSeq.md)
+  with no arguments is an error.
+
+- Validity checks: `DenseNeuroVol`, `DenseNeuroVec`, `LogicalNeuroVol`
+  and `SparseNeuroVol` objects whose data do not match the space’s
+  dimensions are refused at construction, with a message that gives both
+  sizes.
+  [`ROIVol()`](https://bbuchsbaum.github.io/neuroim2/reference/ROIVol.md)
+  refuses coordinates outside the space, and `x[[i]]` on a vector
+  refuses 0, negative, `NA` and out-of-range volume numbers for every
+  class (dense and sparse vectors returned an all-NA or a wrong volume).
+
+- Smaller fixes:
+  [`downsample()`](https://bbuchsbaum.github.io/neuroim2/reference/downsample-methods.md)
+  works on every 4-D class and on `SparseNeuroVol` (densified);
+  [`split_blocks()`](https://bbuchsbaum.github.io/neuroim2/reference/split_blocks-methods.md)
+  with a factor drops unused levels instead of erroring;
+  [`drop_dim()`](https://bbuchsbaum.github.io/neuroim2/reference/drop_dim-methods.md)
+  refuses to drop a spatial axis of a 4-D space; `BinaryReader` reads
+  gzip files; `NeuroSlice(indices = )` checks the indices;
+  [`mask()`](https://bbuchsbaum.github.io/neuroim2/reference/mask-methods.md)
+  works on a `NeuroVecSeq`;
+  [`vectors()`](https://bbuchsbaum.github.io/neuroim2/reference/vectors-methods.md)
+  on a matrix with a numeric subset no longer recurses forever.
+
+- `ClusteredNeuroVec` indexing has one definition: `x[,,,t]` with one
+  time point returns a volume, several time points return a 4-D array
+  (they errored), and [`mean()`](https://rdrr.io/r/base/mean.html)
+  returns the mean volume (it returned `NA`).
+  [`summary()`](https://rdrr.io/r/base/summary.html) of an `ROIVol` with
+  `NA` values or no voxels no longer fails, and `show()` prints “all NA”
+  instead of warning on an all-NA image.
+
+- [`extensions()`](https://bbuchsbaum.github.io/neuroim2/reference/extensions.md),
+  [`extension()`](https://bbuchsbaum.github.io/neuroim2/reference/extension.md)
+  and
+  [`has_extensions()`](https://bbuchsbaum.github.io/neuroim2/reference/has_extensions.md)
+  now work on images and headers read from NIfTI files;
+  [`extensions()`](https://bbuchsbaum.github.io/neuroim2/reference/extensions.md)
+  had no methods.
+
+- neuroim2 no longer imports all of RNifti.
+  [`ndim()`](https://bbuchsbaum.github.io/neuroim2/reference/ndim-methods.md),
+  [`origin()`](https://bbuchsbaum.github.io/neuroim2/reference/origin-methods.md),
+  [`extension()`](https://bbuchsbaum.github.io/neuroim2/reference/extension.md)
+  and
+  [`extensions()`](https://bbuchsbaum.github.io/neuroim2/reference/extensions.md)
+  on an RNifti image defer to RNifti. `dbscan` is no longer a
+  dependency.
+
+- Duplicate method and class definitions that were silently shadowed
+  have been removed (behaviour is that of the copy that was in effect).
+
+- Memory-mapped and masked reads, and file names (audit 2026-12-20).
+
+  - `read_vec(mode = "mmap")` and
+    [`MappedNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/MappedNeuroVec-class.md)
+    returned wrong values, with no error, for a file in the other byte
+    order, for a `.nii.gz` passed to
+    [`MappedNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/MappedNeuroVec-class.md),
+    and for a `vox_offset` that is not a multiple of the element size.
+    The last now reads correctly; the first two are refused with an
+    error that names the reason. USHORT data can now be mapped; 64-bit
+    and unsigned 32-bit data are still refused. A 3-D file maps as a
+    one-volume 4-D vector, mapped values are always double, and a mapped
+    vector restored by
+    [`readRDS()`](https://rdrr.io/r/base/readRDS.html) says which file
+    to re-map instead of failing with “invalid mmap pointer”. Anyone who
+    memory-mapped big-endian or misaligned files should re-run those
+    analyses.
+  - The session-wide cache of memory maps is gone. A masked read after
+    the file was rewritten or replaced could return the old values or
+    fail, and every file read kept a file descriptor open until R
+    exited.
+  - `read_vec(<.nii.gz>, mode = "mmap")` failed on the second call for
+    the same file, or for any file with the same base name, and needed
+    R.utils; it now inflates to a new temporary file with base R each
+    time.
+  - `read_vec(mask = )` and
+    [`read_hyper_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/read_hyper_vec.md)
+    now read through the compiled reader. They failed on uncompressed
+    USHORT, UINT, LONG and ULONG files, and returned wrong values for
+    UINT above 2^31, LONG beyond the int32 range and INT_MIN. Masked
+    reads are also 3x (`.nii`) to 6x (`.nii.gz`) faster, about the cost
+    of reading the whole image rather than 3-7x it.
+  - [`read_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/read_vec.md)
+    now errors instead of ignoring `mask` with `mode = "mmap"` or
+    `"filebacked"`, and `indices` with `"filebacked"`; a mask whose
+    dimensions are permuted relative to the image is an error (it
+    selected the wrong voxels); a name not ending in `.nii`/`.nii.gz`
+    gets a message instead of a method-dispatch error.
+  - Paths beginning with `~` can be read and written.
+    `read_vol("sub-1")` no longer reads `sub-10_T1w.nii`: only an exact
+    name, or that name plus an image extension, is opened.
+    [`write_vol()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vol-methods.md)/[`write_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vec-methods.md)
+    refuse `.hdr` and `.img` names (they wrote a file nothing could
+    read) and compress `.NII.GZ` names.
+  - TR, units, `sform_code`, `descrip` and the other carried header
+    fields now survive a masked, mapped or file-backed read,
+    [`sub_vector()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.md),
+    `[[` and
+    [`concat()`](https://bbuchsbaum.github.io/neuroim2/reference/concat-methods.md),
+    so a later write no longer resets the TR to 0 or relabels an MNI
+    image as scanner space.
+  - [`series()`](https://bbuchsbaum.github.io/neuroim2/reference/series-methods.md)
+    on a `FileBackedNeuroVec` reads only the requested elements (about
+    20x faster for one voxel, and no longer reads the whole file);
+    [`as.matrix()`](https://bbuchsbaum.github.io/neuroim2/reference/as.matrix.md)
+    of a `MappedNeuroVec` builds the matrix a volume at a time; writing
+    an image makes no payload-sized temporary copies (4x faster for an
+    int16 image). Output files are unchanged.
+
 - Experimental dense CIFTI-2 support reads scalar, label and time-series
   files. Open with
   [`neuroim2::read_cifti()`](https://bbuchsbaum.github.io/neuroim2/reference/read_cifti.md)
@@ -13,6 +177,7 @@
   [`read_image()`](https://bbuchsbaum.github.io/neuroim2/reference/read_image.md)
   recognizes CIFTI before volumetric dispatch. CIFTI metadata requires
   the suggested xml2 package.
+
 - Plot polish across
   [`plot_montage()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_montage.md),
   [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md)
@@ -30,6 +195,7 @@
   [`plot_ortho()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_ortho.md)
   edge fade no longer darkens overlay blobs. `scales` is now an imported
   package (already a ggplot2 dependency).
+
 - Slice labels in
   [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md)
   and
@@ -43,6 +209,7 @@
   raised by just enough for the label to clear the foreground at the
   size the figure is drawn; figures whose margin already fits the label
   are unchanged.
+
 - New
   [`as_neuro()`](https://bbuchsbaum.github.io/neuroim2/reference/as_neuro.md)
   and
@@ -59,6 +226,7 @@
   to both sform and qform.
   [`RNifti::asNifti()`](https://rdrr.io/pkg/RNifti/man/asNifti.html)
   dispatches on neuroim2 objects too.
+
 - The coordinate conversions –
   [`index_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_coord-methods.md),
   [`index_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.md),
@@ -74,11 +242,13 @@
   failed with “unable to find an inherited method”, and
   `index_to_coord(vol, 100L)` with “non-conformable arguments”
   ([\#58](https://github.com/bbuchsbaum/neuroim2/issues/58)).
+
 - [`index_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_coord-methods.md)
   accepts a single index and returns a one-row matrix; it failed with
   “non-conformable arguments” for one double index, as in
   `index_to_coord(space(vol), 5)`
   ([\#54](https://github.com/bbuchsbaum/neuroim2/issues/54)).
+
 - [`coord_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_index-methods.md),
   [`coord_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_grid-methods.md),
   [`grid_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_coord-methods.md)
@@ -88,9 +258,11 @@
   coordinates. A matrix with the wrong number of columns is reported as
   such, with a hint when it looks transposed, rather than as
   “non-conformable arguments”.
+
 - [`grid_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_index-methods.md)
   with a length-3 grid coordinate works on a 4-D space; it failed with
   “`dimensions` must have length 3, not 4”.
+
 - `vol[i]` with a single numeric index is now always linear indexing, as
   for base arrays
   ([\#60](https://github.com/bbuchsbaum/neuroim2/issues/60)). On
@@ -109,6 +281,7 @@
   [`split_fill()`](https://bbuchsbaum.github.io/neuroim2/reference/split_fill-methods.md)
   and an error from `as.sparse(<DenseNeuroVol>, <numeric>)` when the
   selected voxels all lay in the first x-row; both are fixed.
+
 - [`conn_comp()`](https://bbuchsbaum.github.io/neuroim2/reference/conn_comp-methods.md)
   and
   [`ClusteredNeuroVol()`](https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVol-class.md)
@@ -116,6 +289,7 @@
   is a single cluster
   ([\#59](https://github.com/bbuchsbaum/neuroim2/issues/59)). A single
   component is an ordinary result.
+
 - Signed overlays in
   [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md)
   and
@@ -126,6 +300,7 @@
   contrast figures of fmridesign and fmrireg. With the option unset the
   default stays `"cold_hot"`; an unusable value is reported and ignored
   ([\#62](https://github.com/bbuchsbaum/neuroim2/issues/62)).
+
 - A host ramp of anchors around a neutral middle (5, 7, … colours, such
   as `neuro.palette.diverging`) starts at its first anchor past the
   middle at +/-threshold, rather than at a washed-out tint 30% of the
@@ -133,6 +308,7 @@
   a graded ramp rather than drawn in a few flat bands. Named palettes
   and full palette vectors are unchanged
   ([\#62](https://github.com/bbuchsbaum/neuroim2/issues/62)).
+
 - Slice labels on the tiles of every slice figure sit on a small box of
   the tile colour, so anatomy reaching the top of a cropped tile no
   longer runs through them. In
@@ -143,6 +319,7 @@
   draws the letters whenever the key is not shown; `annotate = TRUE`
   forces them
   ([\#63](https://github.com/bbuchsbaum/neuroim2/issues/63)).
+
 - [`resample()`](https://bbuchsbaum.github.io/neuroim2/reference/resample-methods.md)
   (and so
   [`resample_to()`](https://bbuchsbaum.github.io/neuroim2/reference/resample_to.md))
@@ -151,6 +328,7 @@
   spatial grid. Previously there was no method for a `NeuroVec` target,
   and a 4-D `NeuroSpace` target failed. `ClusteredNeuroVol` sources keep
   their labels as before.
+
 - AFNI datasets (`.HEAD`/`.BRIK`) are now placed correctly in world
   space. AFNI records geometry in DICOM (RAI) coordinates, but the
   reader used the DICOM `ORIGIN` as an RAS origin and built the
@@ -163,12 +341,14 @@
   of AFNI headers now come from `IJK_TO_DICOM_REAL` (or `IJK_TO_DICOM`,
   or `ORIENT_SPECIFIC`/`DELTA`/`ORIGIN`) converted to RAS, matching
   nibabel’s AFNI reader.
+
 - `coords(<ROIVol>, real = TRUE)` now returns voxel-centre world
   coordinates, identical to
   [`grid_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_coord-methods.md).
   It previously subtracted 0.5 from the 1-based grid coordinates before
   applying the affine, placing every voxel half a voxel off its centre
   (by `spacing / 2` along each axis).
+
 - The bundled template `inst/extdata/mni_downsampled.nii.gz` now has a
   correct sform. Its sform was the identity plus a translation, which
   takes precedence over the qform and made the image read as 1 mm
@@ -179,6 +359,7 @@
   mm geometry of this file (mm radii, kernel widths, world coordinates)
   should scale accordingly; the vignettes have been updated
   ([\#50](https://github.com/bbuchsbaum/neuroim2/issues/50)).
+
 - [`plot_ortho()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_ortho.md),
   [`plot_montage()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_montage.md),
   [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md),
@@ -189,6 +370,7 @@
   label (orientation letters are drawn 10% larger). It was previously
   fixed at 3.1 and could not be changed by theme settings
   ([\#51](https://github.com/bbuchsbaum/neuroim2/issues/51)).
+
 - `coords(x, i)` on a `SparseNeuroVec`, `BigNeuroVec` or
   `IndexLookupVol` now converts full spatial voxel indices to grid
   coordinates. Previously it decoded each voxel’s position within the
@@ -196,6 +378,7 @@
   match, the result is now a 0 × 3 matrix instead of a single `NA`. Use
   `nrow(coords(x, i)) == 0L` to check for an empty result. Omitting `i`
   returns all mask voxels in `indices(x)` order on all three classes.
+
 - `coords(<ROIVec>, real = TRUE)` now returns voxel-centre world
   coordinates, identical to
   [`grid_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_coord-methods.md)
@@ -207,6 +390,7 @@
   [`ROICoords()`](https://bbuchsbaum.github.io/neuroim2/reference/ROICoords.md),
   which has no image space, it now says so instead of failing with
   “non-conformable arguments”.
+
 - `ClusteredNeuroVec` now returns the right cluster’s series for any set
   of cluster ids. Its voxel-to-column map held the raw ids, so
   [`series()`](https://bbuchsbaum.github.io/neuroim2/reference/series-methods.md),
@@ -220,15 +404,18 @@
   A matrix passed to
   [`ClusteredNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVec.md)
   must now have one column per cluster.
+
 - The column names of `as.matrix(<ClusteredNeuroVec>)` now name each
   column after its own cluster id. They followed the order of
   `label_map` while the columns follow ascending ids, so with
   `label_map = list(B = 20, A = 10)` the column called “A” held cluster
   20.
+
 - `space(<ClusteredNeuroVec>)` returns the object’s own space. It
   rebuilt one from the dimensions and spacing, dropping the origin and
   the affine, so world coordinates taken from it were wrong for any
   image with a non-zero origin or a non-RAS orientation.
+
 - [`patch_set()`](https://bbuchsbaum.github.io/neuroim2/reference/patch_set.md)
   patches are now centred on their voxel. The offsets were built with a
   doubled [`seq()`](https://rdrr.io/r/base/seq.html), so a 3x3x3 patch
@@ -236,12 +423,14 @@
   and did not contain the centre voxel at all, and `dims = c(1, 1, 1)`
   returned eight values instead of one. Every patch returned by earlier
   versions was displaced; results computed from them should be redone.
+
 - [`split_fill()`](https://bbuchsbaum.github.io/neuroim2/reference/split_fill-methods.md)
   no longer mixes up groups when the factor has an unused level. With a
   level declared but absent from the volume (a parcel missing after
   masking, for instance), every group after it received another group’s
   result, silently when the groups were the same size. Calls with a
   factor in which every level occurs are unaffected.
+
 - [`sub_vector()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.md)
   on a `NeuroVecSeq` (what
   [`read_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/read_vec.md)
@@ -253,6 +442,7 @@
   the volume labels reordered the same way. Requests that were already
   increasing are unaffected. An index that is empty, `NA` or below 1 is
   now an error.
+
 - A voxel selector that falls outside the image is now an error instead
   of returning another voxel’s data. `series(x, i)` with a linear index
   past the last voxel decoded it modulo the dimensions and returned the
@@ -276,6 +466,7 @@
   also truncates each coordinate on its own: a fractional y or z no
   longer leaks into x. Code that relied on the silent wrap must now drop
   or clip points outside the image first.
+
 - [`sub_vector()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.md)
   with a single volume index on a dense or memory-mapped vector (also
   through a one-volume block of
@@ -291,6 +482,7 @@
   negative or `NA` index, and an empty index; 0 and negative indices
   used to produce an object whose data did not match its declared number
   of volumes.
+
 - [`mask()`](https://bbuchsbaum.github.io/neuroim2/reference/mask-methods.md)
   of a `DenseNeuroVec` or `FileBackedNeuroVec`, and the mask built when
   [`read_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/read_vec.md)
@@ -306,6 +498,7 @@
   [`mask()`](https://bbuchsbaum.github.io/neuroim2/reference/mask-methods.md)
   of a `MappedNeuroVec` (`read_vec(mode = "mmap")`) failed with “no slot
   of name mask”; it now returns the full-grid mask.
+
 - [`write_vol()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vol-methods.md)
   and
   [`write_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vec-methods.md)
@@ -322,6 +515,7 @@
   own type. With an explicit integer `data_type`, non-finite values are
   still stored as 0 (no integer code exists for them), but now with a
   warning that says how many.
+
 - Arithmetic between two `SparseNeuroVec` objects keeps every voxel of
   the union of their masks. A voxel with an `NA` or `NaN` at any time
   point (a 0/0 in a ratio, say) was dropped from the result, so its
@@ -331,6 +525,7 @@
   [`concat()`](https://bbuchsbaum.github.io/neuroim2/reference/concat-methods.md)
   with an operand. Results now equal the dense computation on the union
   mask.
+
 - Several paths no longer transpose a vector’s data when the number of
   voxels equals the number of volumes.
   [`scale_series()`](https://bbuchsbaum.github.io/neuroim2/reference/scale_series-methods.md)
@@ -357,6 +552,7 @@
   gains an `orientation` argument, as
   [`SparseNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/SparseNeuroVec-class.md)
   has.
+
 - `as(<DenseNeuroVol>, "LogicalNeuroVol")` now converts the values to a
   mask (voxel \> 0, the rule of
   [`LogicalNeuroVol()`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md),
@@ -370,6 +566,56 @@
   then failed, and a mask whose foreground was not exactly 1 (0/255, a
   probability map) failed the cluster-count check. Negative voxels now
   become `FALSE`, and an `NA` voxel stays `NA` in the mask.
+
+### Faster, with the same results
+
+From the 2026-12-20 performance audit. Times are CPU on an optimised
+build. Results are identical to before, except
+[`centroid()`](https://bbuchsbaum.github.io/neuroim2/reference/centroid-methods.md)
+of a `NeuroSpace` and
+[`grid_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_coord-methods.md)
+/
+[`coord_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_grid-methods.md)
+on oblique affines, which are equal to within floating-point rounding
+(about 1e-15 relative), because the arithmetic is grouped differently.
+
+- [`conn_comp()`](https://bbuchsbaum.github.io/neuroim2/reference/conn_comp-methods.md)
+  with its default `local_maxima = TRUE` no longer compares every voxel
+  of a plateau (a binary mask, a label image) with every voxel near it:
+  4.2 s to 0.18 s for a 128 x 128 x 90 mask, and minutes to seconds at 1
+  mm.
+- [`laplace_enhance()`](https://bbuchsbaum.github.io/neuroim2/reference/laplace_enhance.md)
+  no longer builds its weight matrices: peak memory for 65,536 voxels
+  falls from 2.5 GB to the size of R itself, so a whole volume no longer
+  needs tens of gigabytes. It is also slightly faster.
+- [`split_scale()`](https://bbuchsbaum.github.io/neuroim2/reference/split_scale-methods.md)
+  on a `DenseNeuroVec`: 1.35 s to 0.12 s and 1.9 GB to 0.77 GB allocated
+  (64 x 64 x 40 x 100, four runs).
+- [`mean()`](https://rdrr.io/r/base/mean.html) of a `DenseNeuroVec`,
+  [`gaussian_blur()`](https://bbuchsbaum.github.io/neuroim2/reference/gaussian_blur.md)
+  and the first
+  [`series()`](https://bbuchsbaum.github.io/neuroim2/reference/series-methods.md)
+  call on an image no longer copy the whole image (250 MB less for a 64
+  x 64 x 40 x 200 image).
+- [`SparseNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/SparseNeuroVec-class.md)
+  from a 4-D array (5x),
+  [`vectors()`](https://bbuchsbaum.github.io/neuroim2/reference/vectors-methods.md)
+  (9x dense, 24x sparse), sparse-plus-sparse arithmetic on one mask
+  (4.5x), `sparse[,,,t]` (3x, 10x less memory), `show()` of a
+  `DenseNeuroVol` (6.6x, no volume-sized allocation),
+  [`centroids()`](https://bbuchsbaum.github.io/neuroim2/reference/centroids-methods.md)
+  of a `ClusteredNeuroVol` (20x at 1,000 clusters),
+  [`centroid()`](https://bbuchsbaum.github.io/neuroim2/reference/centroid-methods.md)
+  of a `NeuroSpace` (constant time instead of enumerating every voxel,
+  or every element of a 4-D grid), and the coordinate conversions
+  [`index_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.md)
+  (5x),
+  [`grid_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_index-methods.md)
+  (14x),
+  [`grid_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_coord-methods.md)
+  and
+  [`coord_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_grid-methods.md)
+  (2x, half the memory).
 
 ### Documentation
 

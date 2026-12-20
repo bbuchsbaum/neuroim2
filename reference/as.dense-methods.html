@@ -45,7 +45,7 @@ This function provides a method to coerce an object of class ROIVol to a DenseNe
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Convert a NeuroVecSeq to a DenseNeuroVec</h1>
-      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustervol.R" class="external-link"><code>R/clustervol.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovecseq.R" class="external-link"><code>R/neurovecseq.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovol.R" class="external-link"><code>R/neurovol.R</code></a>, and 2 more</small>
+      <small class="dont-index">Source: <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/clustervol.R" class="external-link"><code>R/clustervol.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovec.R" class="external-link"><code>R/neurovec.R</code></a>, <a href="https://github.com/bbuchsbaum/neuroim2/blob/master/R/neurovecseq.R" class="external-link"><code>R/neurovecseq.R</code></a>, and 3 more</small>
       <div class="d-none name"><code>as.dense-methods.Rd</code></div>
     </div>
 
@@ -63,6 +63,12 @@ their corresponding linear indices in the dense array; all other voxels are 0.</
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
     <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># S4 method for class 'ClusteredNeuroVol'</span></span>
+<span><span class="fu"><a href="as.dense.html">as.dense</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'DenseNeuroVec'</span></span>
+<span><span class="fu"><a href="as.dense.html">as.dense</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVec'</span></span>
 <span><span class="fu"><a href="as.dense.html">as.dense</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'NeuroVecSeq'</span></span>
@@ -96,6 +102,12 @@ their corresponding linear indices in the dense array; all other voxels are 0.</
 <p>A DenseNeuroVol with identical spatial dimensions and values expanded
   from the sparse representation.</p>
 <p>A <code>DenseNeuroVol</code> object obtained by coercing the <code>ROIVol</code> object.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><code><a href="as.dense.html">as.dense()</a></code> on any other <code>NeuroVec</code> reads the data into
+  a <code>DenseNeuroVec</code> on the same space, keeping the label and volume
+  labels.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -60,11 +60,14 @@ or an xml_document from <code><a href="parse_afni_extension.html">parse_afni_ext
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="cn">FALSE</span><span class="op">)</span> <span class="op">{</span> <span class="co"># \dontrun{</span></span></span>
-<span class="r-in"><span><span class="co"># List all attributes in an AFNI extension</span></span></span>
-<span class="r-in"><span><span class="va">attrs</span> <span class="op">&lt;-</span> <span class="fu">list_afni_attributes</span><span class="op">(</span><span class="va">afni_ext</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/print.html" class="external-link">print</a></span><span class="op">(</span><span class="va">attrs</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">afni_xml</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste0</a></span><span class="op">(</span><span class="st">'&lt;?xml version="1.0"?&gt;&lt;AFNI_attributes&gt;'</span>,</span></span>
+<span class="r-in"><span>  <span class="st">'&lt;AFNI_atr atr_name="HISTORY_NOTE" ni_type="String"&gt;made in R&lt;/AFNI_atr&gt;'</span>,</span></span>
+<span class="r-in"><span>  <span class="st">'&lt;AFNI_atr atr_name="TR" ni_type="float"&gt;2&lt;/AFNI_atr&gt;&lt;/AFNI_attributes&gt;'</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">afni_ext</span> <span class="op">&lt;-</span> <span class="fu"><a href="NiftiExtension.html">NiftiExtension</a></span><span class="op">(</span>ecode <span class="op">=</span> <span class="fl">4L</span>, data <span class="op">=</span> <span class="va">afni_xml</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"xml2"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="fu">list_afni_attributes</span><span class="op">(</span><span class="va">afni_ext</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] "HISTORY_NOTE" "TR"          </span>
 <span class="r-in"><span></span></span>
 </code></pre></div>
     </div>

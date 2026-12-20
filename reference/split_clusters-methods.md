@@ -12,12 +12,6 @@ on cluster assignments.
 ``` r
 split_clusters(x, clusters, ...)
 
-# S4 method for class 'NeuroVec,ClusteredNeuroVol'
-split_clusters(x, clusters, ...)
-
-# S4 method for class 'NeuroVec,integer'
-split_clusters(x, clusters, ...)
-
 # S4 method for class 'NeuroVol,ClusteredNeuroVol'
 split_clusters(x, clusters)
 

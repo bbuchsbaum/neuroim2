@@ -13,9 +13,6 @@ split_blocks(x, indices, ...)
 
 # S4 method for class 'NeuroVec,factor'
 split_blocks(x, indices, ...)
-
-# S4 method for class 'NeuroVec,factor'
-split_blocks(x, indices, ...)
 ```
 
 ## Arguments

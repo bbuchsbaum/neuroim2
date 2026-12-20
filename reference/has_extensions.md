@@ -10,6 +10,12 @@ has_extensions(x)
 # S4 method for class 'NiftiExtensionList'
 has_extensions(x)
 
+# S4 method for class 'NeuroObj'
+has_extensions(x)
+
+# S4 method for class 'FileMetaInfo'
+has_extensions(x)
+
 # S4 method for class 'list'
 has_extensions(x)
 ```

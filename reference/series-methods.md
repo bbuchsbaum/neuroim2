@@ -76,7 +76,7 @@ series(x, i)
 series(x, i)
 
 # S4 method for class 'AbstractSparseNeuroVec,numeric'
-series(x, i, j, k)
+series(x, i, j, k, drop = TRUE)
 
 # S4 method for class 'AbstractSparseNeuroVec,integer'
 series(x, i, j, k, drop = TRUE)

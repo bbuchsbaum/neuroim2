@@ -51,6 +51,9 @@ including spatial metadata and data statistics.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'SparseNeuroVec'</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'ROIVol'</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">object</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -70,6 +73,13 @@ including spatial metadata and data statistics.</p>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>An object of class <code>"summary.NeuroVol"</code> or
   <code>"summary.NeuroVec"</code> (invisibly), with a print method.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>For an <code>ROIVol</code>, <code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> is the base summary of
+  its voxel values (<code>summaryDefault</code>), so <code>NA</code> values are
+  counted and an empty ROI gives an empty summary; it used to fail inside
+  <code><a href="https://rdrr.io/r/stats/quantile.html" class="external-link">quantile()</a></code>, which indexed the ROI as an object.</p>
     </div>
 
     <div class="section level2">

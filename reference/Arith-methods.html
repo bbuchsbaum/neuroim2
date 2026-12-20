@@ -156,6 +156,30 @@ NeuroVec object.</p>
 <span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'NeuroVol,ClusteredNeuroVol'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'DenseNeuroVec,numeric'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'numeric,DenseNeuroVec'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVec,numeric'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'numeric,NeuroVec'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'NeuroVec,missing'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'SparseNeuroVol,missing'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'SparseNeuroVol,ClusteredNeuroVol'</span></span>
+<span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># S4 method for class 'ClusteredNeuroVol,SparseNeuroVol'</span></span>
 <span><span class="fu">Arith</span><span class="op">(</span><span class="va">e1</span>, <span class="va">e2</span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -186,6 +210,13 @@ support. Both operands must share the same <code>NeuroSpace</code> and the same 
 of voxel coordinates (order may differ). Missing voxels are not treated as
 zero, and the result does not grow to the union of the two ROIs. Values are
 aligned by linear voxel index before the operation.</p>
+<p><strong>NeuroVec with a number:</strong> <code>vec op x</code> and <code>x op vec</code>
+return a plain 4-D array, as they always have for a <code>DenseNeuroVec</code>;
+wrap the result in <code>DenseNeuroVec(result, space(vec))</code> to keep the
+space. Every other <code>NeuroVec</code> class (sparse, memory-mapped,
+file-backed, big, sequence) gives the same array. Unary <code>-</code> and
+<code>+</code> return a <code>DenseNeuroVec</code> on the same space for every class,
+as they do for a <code>DenseNeuroVec</code>.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

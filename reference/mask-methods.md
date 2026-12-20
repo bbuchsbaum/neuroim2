@@ -28,6 +28,9 @@ mask(x)
 # S4 method for class 'DenseNeuroVec'
 mask(x)
 
+# S4 method for class 'NeuroVecSeq'
+mask(x)
+
 # S4 method for class 'DenseNeuroVol'
 mask(x)
 
@@ -66,6 +69,9 @@ The behavior depends on the class of the input object:
 - For ROI objects: Not implemented (use
   [`coords()`](https://bbuchsbaum.github.io/neuroim2/reference/coords.md)
   instead)
+
+For a `NeuroVecSeq`, `mask()` is the union of the masks of its
+components (all `TRUE` when a component is dense).
 
 ## Examples
 

@@ -14,6 +14,12 @@ Summary(x, ..., na.rm = FALSE)
 
 # S4 method for class 'DenseNeuroVol'
 Summary(x, ..., na.rm = FALSE)
+
+# S4 method for class 'NeuroVec'
+Summary(x, ..., na.rm = FALSE)
+
+# S4 method for class 'DenseNeuroVec'
+Summary(x, ..., na.rm = FALSE)
 ```
 
 ## Arguments
@@ -34,6 +40,12 @@ Summary(x, ..., na.rm = FALSE)
 ## Value
 
 The result of the summary operation
+
+## Details
+
+`Summary` on any other `NeuroVec` (memory-mapped, file-backed, big,
+sequence) works on all voxel values, zero outside any mask, as on the
+dense array.
 
 ## Examples
 

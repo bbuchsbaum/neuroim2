@@ -23,6 +23,12 @@ a `DenseNeuroVol` using the `as.dense` method.
 # S4 method for class 'ClusteredNeuroVol'
 as.dense(x)
 
+# S4 method for class 'DenseNeuroVec'
+as.dense(x)
+
+# S4 method for class 'NeuroVec'
+as.dense(x)
+
 # S4 method for class 'NeuroVecSeq'
 as.dense(x)
 
@@ -57,3 +63,9 @@ A DenseNeuroVol with identical spatial dimensions and values expanded
 from the sparse representation.
 
 A `DenseNeuroVol` object obtained by coercing the `ROIVol` object.
+
+## Details
+
+[`as.dense()`](https://bbuchsbaum.github.io/neuroim2/reference/as.dense.md)
+on any other `NeuroVec` reads the data into a `DenseNeuroVec` on the
+same space, keeping the label and volume labels.

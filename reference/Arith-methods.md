@@ -89,6 +89,30 @@ Arith(e1, e2)
 
 # S4 method for class 'NeuroVol,ClusteredNeuroVol'
 Arith(e1, e2)
+
+# S4 method for class 'DenseNeuroVec,numeric'
+Arith(e1, e2)
+
+# S4 method for class 'numeric,DenseNeuroVec'
+Arith(e1, e2)
+
+# S4 method for class 'NeuroVec,numeric'
+Arith(e1, e2)
+
+# S4 method for class 'numeric,NeuroVec'
+Arith(e1, e2)
+
+# S4 method for class 'NeuroVec,missing'
+Arith(e1, e2)
+
+# S4 method for class 'SparseNeuroVol,missing'
+Arith(e1, e2)
+
+# S4 method for class 'SparseNeuroVol,ClusteredNeuroVol'
+Arith(e1, e2)
+
+# S4 method for class 'ClusteredNeuroVol,SparseNeuroVol'
+Arith(e1, e2)
 ```
 
 ## Arguments
@@ -128,3 +152,10 @@ support. Both operands must share the same `NeuroSpace` and the same set
 of voxel coordinates (order may differ). Missing voxels are not treated
 as zero, and the result does not grow to the union of the two ROIs.
 Values are aligned by linear voxel index before the operation.
+
+**NeuroVec with a number:** `vec op x` and `x op vec` return a plain 4-D
+array, as they always have for a `DenseNeuroVec`; wrap the result in
+`DenseNeuroVec(result, space(vec))` to keep the space. Every other
+`NeuroVec` class (sparse, memory-mapped, file-backed, big, sequence)
+gives the same array. Unary `-` and `+` return a `DenseNeuroVec` on the
+same space for every class, as they do for a `DenseNeuroVec`.

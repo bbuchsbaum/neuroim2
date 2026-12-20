@@ -18,6 +18,9 @@ length(x)
 # S4 method for class 'NeuroVecSeq'
 length(x)
 
+# S4 method for class 'SparseNeuroVol'
+length(x)
+
 # S4 method for class 'ROIVol'
 length(x)
 
@@ -29,11 +32,14 @@ length(x)
 
 - x:
 
-  A NeuroVecSeq object
+  A `SparseNeuroVol`.
 
 ## Value
 
 Integer length (total number of time points)
+
+`prod(dim(x))`, as [`length()`](https://rdrr.io/r/base/length.html) of
+the dense volume.
 
 An integer representing the number of coordinates in the ROICoords
 object.
