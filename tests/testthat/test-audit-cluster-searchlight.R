@@ -63,3 +63,38 @@ test_that("the 3x1x3 anisotropic case from the audit picks the 1 mm neighbours",
   expect_equal(got[1], 5)
   expect_setequal(got, c(2, 5, 8))
 })
+
+test_that("an inclusive radius survives the rounding of a rotated affine", {
+  # Review of PR #73: NeuroSpace stores a 45-degree rotation with a step of
+  # 1.00000002661 mm, so a 1 mm radius lost the face neighbours.
+  for (deg in c(0, 30, 45, 90)) {
+    th <- deg * pi / 180
+    aff <- diag(4)
+    aff[1:2, 1:2] <- matrix(c(cos(th), sin(th), -sin(th), cos(th)), 2)
+    n <- c(5L, 1L, 1L)
+    sp <- NeuroSpace(n, trans = aff)
+    cl <- ClusteredNeuroVol(LogicalNeuroVol(array(TRUE, n), sp), 1:5)
+    x <- ClusteredNeuroVec(rbind(1:5, 1:5), cl)
+    got <- unname(values(cluster_searchlight_series(x, radius = 1)[[3]])[1, ])
+    expect_equal(got[1], 3, info = paste(deg, "degrees"))
+    expect_setequal(got, 2:4)
+    # a neighbour meaningfully beyond the radius stays out
+    got2 <- unname(values(cluster_searchlight_series(x, radius = 0.999)[[3]])[1, ])
+    expect_equal(got2, 3, info = paste(deg, "degrees, radius 0.999"))
+    got3 <- unname(values(cluster_searchlight_series(x, radius = 1.999)[[3]])[1, ])
+    expect_setequal(got3, 2:4)
+  }
+})
+
+test_that("window names follow each cluster's own id, not label_map order", {
+  d <- c(3L, 2L, 2L)
+  cv <- ClusteredNeuroVol(LogicalNeuroVol(array(TRUE, d), NeuroSpace(d)),
+                          rep(c(10L, 20L), 6), label_map = list(B = 20L, A = 10L))
+  x <- ClusteredNeuroVec(cbind(101:104, 201:204), cv)
+  w <- cluster_searchlight_series(x, k = 1)
+  # columns of x@ts are in increasing id order: id 10 holds 101:104
+  expect_equal(unname(values(w[["A"]])[, 1]), as.numeric(101:104))
+  expect_equal(unname(values(w[["B"]])[, 1]), as.numeric(201:204))
+  w2 <- cluster_searchlight_series(x, k = 2)
+  expect_equal(colnames(values(w2[["A"]])), c("A", "B"))
+})

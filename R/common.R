@@ -611,8 +611,10 @@ setMethod(f="scale_series", signature=signature(x="DenseNeuroVec", center="logic
               M <- M - rowMeans(M)
             }
             if (scale) {
-              rsd <- sqrt(rowSums(M * M) / (nt - 1L))
-              rsd[rsd == 0] <- 1
+              # One volume has no variance (n - 1 = 0): use 1, as the
+              # sparse method does, rather than dividing by 0 into NaN.
+              rsd <- if (nt <= 1L) rep(1, nv) else sqrt(rowSums(M * M) / (nt - 1L))
+              rsd[!is.finite(rsd) | rsd == 0] <- 1
               M <- M / rsd
             }
             dim(M) <- d

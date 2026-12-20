@@ -179,6 +179,10 @@
   `ClusteredNeuroVec` unmapped every voxel (all `NA`). Objects built from a
   parcellation whose ids are not `1..K` should be rebuilt. A matrix passed
   to `ClusteredNeuroVec()` must now have one column per cluster.
+* The column names of `as.matrix(<ClusteredNeuroVec>)` now name each
+  column after its own cluster id. They followed the order of `label_map`
+  while the columns follow ascending ids, so with
+  `label_map = list(B = 20, A = 10)` the column called "A" held cluster 20.
 * `space(<ClusteredNeuroVec>)` returns the object's own space. It rebuilt one
   from the dimensions and spacing, dropping the origin and the affine, so
   world coordinates taken from it were wrong for any image with a non-zero
@@ -205,7 +209,8 @@
   returning another voxel's data. `series(x, i)` with a linear index past the
   last voxel decoded it modulo the dimensions and returned the series of some
   other voxel (dense and sequence vectors; the other containers already
-  raised an error, which now says what is out of range);
+  raised an error, which now says what is out of range), and so did
+  `series_roi(x, i)` on any vector;
   `series(x, i, j, k)` and `[i, j, k]` on sparse and clustered volumes wrapped
   `i = dim + 1` to the first voxel of the next row; and `grid_to_index()` /
   `coord_to_index()` turned a point outside the grid into a wrapped index, 0,
@@ -238,8 +243,10 @@
   every `NA`, `NaN` or `Inf` as 0, which reads back as 0 or, for a scaled
   source, as the scaling intercept: a masked int16 image written back had
   its masked-out voxels turned into real-looking values. Such images are now
-  written as FLOAT and keep their missing values (read back as `NaN`); unmodified integer images still
-  round-trip in their own type. With an explicit integer `data_type`,
+  written as FLOAT and keep their missing values (read back as `NaN`), or as
+  DOUBLE when a finite value is an integer that FLOAT cannot hold exactly
+  (beyond 2^24, as in some atlas label sets), so the labels come back
+  unchanged; unmodified integer images still round-trip in their own type. With an explicit integer `data_type`,
   non-finite values are still stored as 0 (no integer code exists for
   them), but now with a warning that says how many.
 * Arithmetic between two `SparseNeuroVec` objects keeps every voxel of the
@@ -256,7 +263,10 @@
   voxels and time points; in the square case each voxel received another
   voxel's (or time point's) values. `scale_series()` on those containers
   now uses the dense method, so a constant voxel is 0 instead of `NaN`
-  there too. `as.matrix()` of a one-volume `FileBackedNeuroVec` was 1 x n
+  there too. With a single volume, `scale_series()` on a dense vector
+  divided by zero and returned `NaN` everywhere; it now returns 0 when
+  centring (the values unchanged when only scaling), as the sparse method
+  already did. `as.matrix()` of a one-volume `FileBackedNeuroVec` was 1 x n
   instead of n x 1, which broke `concat()`, `mean()` and arithmetic on it;
   it is now also a single read of the file. `BigNeuroVec()` gains an
   `orientation` argument, as `SparseNeuroVec()` has.
@@ -332,9 +342,30 @@ earlier versions returned.
   the centre voxel entered as a full-weight neighbour with correlation 1, so
   it kept about 40% of its own value (up to nearly all of it), took the place
   of a real neighbour when `topk` was set, and could appear twice in its row.
-  Unit time weights now give the same graph as no weights. Affected: every
-  result that used any of the three arguments; smoothing is stronger than
-  before and no longer depends on whether those arguments are supplied.
+  Affected: every result that used any of the three arguments; smoothing is
+  stronger than before.
+* `cgb_make_graph()` and `cgb_filter()` with `time_weights`, `confounds` or
+  `robust` now handle constant series and missing values as the unweighted
+  path does, so unit time weights give the same graph as no weights, up to
+  rounding. A series with no variance left after the nuisance projection
+  (for example a constant voxel) got a correlation made of round-off, which
+  could link it to a neighbour: two voxels holding 2 and 5 were smoothed to
+  3.69 and 3.31 with unit weights and left alone without weights. It now
+  gets a correlation of 0, as without weights. Both paths now form the
+  centred (or projected) series explicitly, so only a residual below
+  round-off (1e-18 of the series' weighted sum of squares) counts as no
+  variance, and a series whose sd is as small as 1e-8 of its mean keeps its
+  correlation. A frame with weight 0 is now
+  left out of every sum, so censoring a frame gives the same graph as
+  deleting it even when the frame holds `NA` (it used to turn the whole run's
+  correlations into 0). A non-finite value in a frame with positive weight
+  drops that frame from the correlations of pairs involving that voxel, the
+  rule the unweighted path already used; before, it made those correlations
+  0. Large values on the dropped frames do not leak into the result: a voxel
+  that is constant on a pair's usable frames gets correlation 0 there, even
+  if it has spikes on the frames where its neighbour is `NA`. Run pooling still weights each run by its length, zero-weight frames
+  included. Affected: weighted, confound or robust graphs with a constant or
+  near-constant voxel, or with any non-finite value in the data.
 * `cgb_smooth()` and `cgb_smooth_loro()` now stop with an error when the
   graph was built for a grid of a different shape from the image, or when
   its index arrays do not fit the image. Such a call used to write outside
@@ -371,6 +402,18 @@ earlier versions returned.
   dimensions of `vol`, and when `vol` is not a `NeuroVol`. A larger mask
   wrote past the end of the output and could crash R; a smaller one filtered
   the wrong voxels.
+* `gaussian_blur()`, `bilateral_filter()`, `guided_filter()`,
+  `enhance_stat_map()` and `bilateral_filter_4d()` now stop with an error
+  when `mask` has the image's dimensions but a different affine (for example
+  a reversed x axis, another voxel size or another origin), and the 3-D
+  results keep the image's space. The mask's voxels were applied by index
+  regardless, and the 3-D results were given the mask's space, so the
+  smoothed image was silently relabelled with the mask's geometry.
+  Affected: calls with a mask whose affine differs from the image's by more
+  than a relative 1e-4; resample such a mask to the image first. The usual
+  way to hit the new error is a mask built as
+  `LogicalNeuroVol(x, NeuroSpace(dim(img)))` for an image whose affine is
+  not the default one; build it as `LogicalNeuroVol(x, space(img))`.
 * `Kernel()` now evaluates `FUN` at the documented distance, from the centre
   of each voxel to the centre of the kernel in the units of `vdim`. Every
   offset used to be pulled 0.5 units toward the centre on each axis whatever
@@ -392,6 +435,14 @@ earlier versions returned.
   and the other clusters follow by increasing distance. Affected: `radius`
   results on any grid that is not 1 mm isotropic, `k` results on
   anisotropic grids, and any code that relied on column order with `radius`.
+  The radius is inclusive with a relative tolerance of 1e-6, so a rotated
+  1 mm grid, whose stored steps are 1.00000003 mm, keeps its neighbours at
+  exactly `radius`.
+* `cluster_searchlight_series()` names each window after its own cluster
+  when the volume has a `label_map`. Names were taken in `label_map` order
+  while the windows are in increasing id order, so with
+  `label_map = list(B = 20, A = 10)` the window called "A" held cluster 20.
+  Affected: results looked up by name for a `label_map` not sorted by id.
 
 # neuroim2 0.19.1
 

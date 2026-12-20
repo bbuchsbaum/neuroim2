@@ -15,6 +15,7 @@ cluster_searchlight_series(x, cvol = NULL, k = 10L, radius = NULL, label = "")
 Will be capped at the total number of clusters if specified value exceeds it.}
 
 \item{radius}{Numeric distance in mm. If given, use all clusters within this radius
+(inclusive, with a relative tolerance of 1e-6 for the rounding of the affine)
 instead of k-nearest neighbors. Cannot be used together with \code{k}.}
 
 \item{label}{Optional character label for the returned windows}

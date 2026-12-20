@@ -79,6 +79,12 @@
 #' @param time_weights Optional list (or single vector) of per-run time weights
 #'   \eqn{w_t \in [0,1]} applied before correlation estimation. An intercept is
 #'   always included so correlations are computed on weighted, demeaned series.
+#'   A frame with weight 0 is left out entirely, so censoring a frame gives the
+#'   same correlations as deleting it, even if the frame holds \code{NA}.
+#'   With or without weights, a non-finite value in a frame that is used drops
+#'   that frame from the correlation of every pair involving that voxel; a pair
+#'   with fewer than 3 usable frames, or a series with no variance left after
+#'   the projection (such as a constant voxel), has correlation 0 in that run.
 #' @param confounds Optional list (or single matrix) of per-run confound
 #'   regressors to project out prior to correlation estimation.
 #' @param robust One of \code{"none"}, \code{"huber"}, or \code{"tukey"}; when

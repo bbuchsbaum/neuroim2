@@ -19,7 +19,8 @@ gaussian_blur(
 
 \item{mask}{An optional \code{\linkS4class{LogicalNeuroVol}} object representing the image mask.
 This mask defines the region where the blurring is applied. If not provided, the entire volume is processed.
-It must have the same dimensions as \code{vol}.}
+It must be in the same space as \code{vol} (same dimensions and affine);
+the result keeps the space of \code{vol}.}
 
 \item{sigma}{A single finite positive number specifying the standard deviation of the Gaussian
 kernel in the \strong{spatial units of the image} (millimetres for a typical NIfTI), not

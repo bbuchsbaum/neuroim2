@@ -16,7 +16,9 @@ bilateral_filter(
 \arguments{
 \item{vol}{A \code{\linkS4class{NeuroVol}} object representing the image volume to be smoothed.}
 
-\item{mask}{An optional \code{\linkS4class{LogicalNeuroVol}} object representing the image mask that defines the region where the filtering is applied. If not provided, the entire volume is considered.}
+\item{mask}{An optional \code{\linkS4class{LogicalNeuroVol}} object representing the image mask that defines the region where the filtering is applied. If not provided, the entire volume is considered.
+It must be in the same space as \code{vol} (same dimensions and affine); the
+result keeps the space of \code{vol}.}
 
 \item{spatial_sigma}{A numeric value specifying the standard deviation of the spatial Gaussian kernel (default is 2).}
 
@@ -50,7 +52,6 @@ Non-finite values (\code{NA}, \code{NaN}, \code{Inf}) inside the mask are
 returned unchanged and are left out of every neighbour average and of the
 estimated range scale, as in \code{\link{bilateral_filter_4d}}. Voxels outside
 \code{mask} are neither read nor filtered and are 0 in the result.
-\code{mask} must have the same dimensions as \code{vol}.
 }
 \examples{
 brain_mask <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
