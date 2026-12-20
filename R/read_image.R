@@ -186,7 +186,9 @@ read_hyper_vec <- function(file_name, mask = NULL) {
   } else if (inherits(mask, "NeuroVol")) {
     mask_arr <- as(mask, "array") != 0
   } else if (is.array(mask)) {
-    mask_arr <- as.logical(mask)
+    # keep the shape: flattening first let a permuted mask through the
+    # dimension check below
+    mask_arr <- array(as.logical(mask), dim = dim(mask))
   } else if (is.vector(mask)) {
     if (length(mask) != prod(spatial_dims)) {
       stop("mask vector length does not match spatial dimensions")
@@ -196,7 +198,7 @@ read_hyper_vec <- function(file_name, mask = NULL) {
     stop("'mask' must be NULL, an array/vector, NeuroVol, or LogicalNeuroVol")
   }
 
-  if (!all(dim(mask_arr) == spatial_dims)) {
+  if (!identical(as.integer(dim(mask_arr)), as.integer(spatial_dims))) {
     stop("mask dimensions must match spatial dimensions: ",
          paste(spatial_dims, collapse = " x "))
   }
@@ -208,20 +210,17 @@ read_hyper_vec <- function(file_name, mask = NULL) {
   mask_idx <- which(mask_vol@.Data)
   nvox <- length(mask_idx)
 
-  data <- array(0, dim = c(nfeatures, ntrials, nvox))
-  nels <- prod(spatial_dims)
-  reader <- data_reader(meta, offset = 0)
-  on.exit(close(reader), add = TRUE)
-
-  vol_index <- 1L
-  for (f in seq_len(nfeatures)) {
-    for (t in seq_len(ntrials)) {
-      vals <- read_elements(reader, nels)
-      vals <- .apply_data_scaling(vals, meta, index = vol_index)
-      data[f, t, ] <- vals[mask_idx]
-      vol_index <- vol_index + 1L
-    }
-  }
+  # Volume v of the file is trial t of feature f with v = t + (f - 1) * ntrials.
+  # The compiled masked reader decodes every datatype exactly (the readBin
+  # reader it replaces refused 64-bit and unsigned 32-bit data and wrapped
+  # UINT above 2^31) and returns volumes x voxels.
+  nvol <- ntrials * nfeatures
+  tv <- nifti_read_volumes_masked_cpp(
+    meta@data_file, as.numeric(meta@data_offset), as.numeric(prod(spatial_dims)),
+    as.numeric(seq_len(nvol)), as.integer(mask_idx),
+    .getDataCode(meta@data_type), .meta_needs_swap(meta), .meta_is_gzipped(meta))
+  tv <- .scale_volume_rows(tv, meta, seq_len(nvol))
+  data <- aperm(array(tv, dim = c(ntrials, nfeatures, nvox)), c(2L, 1L, 3L))
 
   full_space <- NeuroSpace(
     dim = dims,

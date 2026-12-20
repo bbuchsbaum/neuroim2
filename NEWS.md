@@ -56,6 +56,47 @@
 * Duplicate method and class definitions that were silently shadowed have
   been removed (behaviour is that of the copy that was in effect).
 
+* Memory-mapped and masked reads, and file names (audit 2026-12-20).
+  - `read_vec(mode = "mmap")` and `MappedNeuroVec()` returned wrong values,
+    with no error, for a file in the other byte order, for a `.nii.gz` passed
+    to `MappedNeuroVec()`, and for a `vox_offset` that is not a multiple of
+    the element size. The last now reads correctly; the first two are refused
+    with an error that names the reason. USHORT data can now be mapped; 64-bit
+    and unsigned 32-bit data are still refused. A 3-D file maps as a
+    one-volume 4-D vector, mapped values are always double, and a mapped
+    vector restored by `readRDS()` says which file to re-map instead of
+    failing with "invalid mmap pointer". Anyone who memory-mapped big-endian
+    or misaligned files should re-run those analyses.
+  - The session-wide cache of memory maps is gone. A masked read after the
+    file was rewritten or replaced could return the old values or fail, and
+    every file read kept a file descriptor open until R exited.
+  - `read_vec(<.nii.gz>, mode = "mmap")` failed on the second call for the
+    same file, or for any file with the same base name, and needed R.utils;
+    it now inflates to a new temporary file with base R each time.
+  - `read_vec(mask = )` and `read_hyper_vec()` now read through the compiled
+    reader. They failed on uncompressed USHORT, UINT, LONG and ULONG files,
+    and returned wrong values for UINT above 2^31, LONG beyond the int32
+    range and INT_MIN. Masked reads are also 3x (`.nii`) to 6x (`.nii.gz`)
+    faster, about the cost of reading the whole image rather than 3-7x it.
+  - `read_vec()` now errors instead of ignoring `mask` with `mode = "mmap"`
+    or `"filebacked"`, and `indices` with `"filebacked"`; a mask whose
+    dimensions are permuted relative to the image is an error (it selected
+    the wrong voxels); a name not ending in `.nii`/`.nii.gz` gets a message
+    instead of a method-dispatch error.
+  - Paths beginning with `~` can be read and written. `read_vol("sub-1")` no
+    longer reads `sub-10_T1w.nii`: only an exact name, or that name plus an
+    image extension, is opened. `write_vol()`/`write_vec()` refuse `.hdr` and
+    `.img` names (they wrote a file nothing could read) and compress
+    `.NII.GZ` names.
+  - TR, units, `sform_code`, `descrip` and the other carried header fields
+    now survive a masked, mapped or file-backed read, `sub_vector()`, `[[`
+    and `concat()`, so a later write no longer resets the TR to 0 or
+    relabels an MNI image as scanner space.
+  - `series()` on a `FileBackedNeuroVec` reads only the requested elements
+    (about 20x faster for one voxel, and no longer reads the whole file);
+    `as.matrix()` of a `MappedNeuroVec` builds the matrix a volume at a time;
+    writing an image makes no payload-sized temporary copies (4x faster for
+    an int16 image). Output files are unchanged.
 * Experimental dense CIFTI-2 support reads scalar, label and time-series files.
   Open with `neuroim2::read_cifti()` and index by measurement and grayordinate.
   `as_neurovec()` extracts the sampled voxels and `surface_values()` returns
