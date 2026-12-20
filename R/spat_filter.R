@@ -436,6 +436,44 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
   NeuroVol(out, space(vol))
 }
 
+#' Argument checks shared by bilateral_filter() and bilateral_filter_vec().
+#' @keywords internal
+#' @noRd
+.check_bilateral_args <- function(window, spatial_sigma, intensity_sigma, range_scale) {
+  if (!is.numeric(window) || length(window) != 1L || !is.finite(window) || window < 1) {
+    cli::cli_abort("{.arg window} must be a single finite number >= 1, not {.val {window}}.")
+  }
+  for (nm in c("spatial_sigma", "intensity_sigma")) {
+    v <- get(nm)
+    if (!is.numeric(v) || length(v) != 1L || !is.finite(v) || v <= 0) {
+      cli::cli_abort("{.arg {nm}} must be a single finite positive number, not {.val {v}}.")
+    }
+  }
+  if (!is.null(range_scale)) {
+    if (!is.numeric(range_scale) || length(range_scale) != 1 || !is.finite(range_scale) || range_scale <= 0) {
+      cli::cli_abort("{.arg range_scale} must be {.code NULL} or a single positive finite number.")
+    }
+  }
+  invisible(NULL)
+}
+
+#' A filter mask must be a NeuroVol on the image's spatial grid; its linear
+#' indices are used as indices into the image (audit FILTER-3).
+#' @keywords internal
+#' @noRd
+.check_filter_mask <- function(mask, spatial_dim) {
+  if (!inherits(mask, "NeuroVol")) {
+    cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
+  }
+  if (!identical(as.integer(dim(mask)), as.integer(spatial_dim))) {
+    cli::cli_abort(c(
+      "{.arg mask} and the image must have the same spatial dimensions.",
+      i = "The image is {.val {spatial_dim}}, {.arg mask} is {.val {dim(mask)}}."
+    ))
+  }
+  invisible(NULL)
+}
+
 #' Apply a bilateral filter to a volumetric image
 #'
 #' This function smooths a volumetric image (3D brain MRI data) using a bilateral filter.
@@ -461,6 +499,12 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
 #' with the same \code{intensity_sigma}, for every map in comparable intensity
 #' units. The effective bandwidth is \code{intensity_sigma * range_scale}.
 #'
+#' Non-finite values (\code{NA}, \code{NaN}, \code{Inf}) inside the mask are
+#' returned unchanged and are left out of every neighbour average and of the
+#' estimated range scale, as in \code{\link{bilateral_filter_4d}}. Voxels outside
+#' \code{mask} are neither read nor filtered and are 0 in the result.
+#' \code{mask} must have the same dimensions as \code{vol}.
+#'
 #' @return A smoothed image of class \code{\linkS4class{NeuroVol}}.
 #'
 #' @examples
@@ -473,35 +517,24 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
 #' @export
 bilateral_filter <- function(vol, mask, spatial_sigma=2, intensity_sigma=1, window=1,
                              range_scale = NULL) {
-  if (window < 1) {
-    cli::cli_abort("{.arg window} must be >= 1, not {.val {window}}.")
+  if (!inherits(vol, "NeuroVol")) {
+    cli::cli_abort(c("{.arg vol} must be a {.cls NeuroVol} object.",
+                     i = "For a 4-D image use {.fn bilateral_filter_4d}."))
   }
-  if (spatial_sigma <= 0) {
-    cli::cli_abort("{.arg spatial_sigma} must be positive, not {.val {spatial_sigma}}.")
-  }
-  if (intensity_sigma <= 0) {
-    cli::cli_abort("{.arg intensity_sigma} must be positive, not {.val {intensity_sigma}}.")
-  }
-  if (!is.null(range_scale)) {
-    if (!is.numeric(range_scale) || length(range_scale) != 1 || !is.finite(range_scale) || range_scale <= 0) {
-      cli::cli_abort("{.arg range_scale} must be {.code NULL} or a single positive finite number.")
-    }
-  }
-  if (!missing(mask)) {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
-    }
-  }
+  .check_bilateral_args(window, spatial_sigma, intensity_sigma, range_scale)
+  spatial_dim <- as.integer(dim(vol)[1:3])
+  if (!missing(mask)) .check_filter_mask(mask, spatial_dim)
 
   if (missing(mask)) {
-    mask.idx <- seq_len(prod(dim(vol)))
+    mask.idx <- seq_len(prod(spatial_dim))
     target_space <- space(vol)
   } else {
-    mask.idx <- which(mask!=0)
+    mask.idx <- which(as.array(mask) != 0)
     target_space <- space(mask)
   }
 
   arr <- as.array(vol)
+  window <- min(window, max(spatial_dim))
   farr <- bilateral_filter_cpp(arr, as.integer(mask.idx), as.integer(window),
                                spatial_sigma, intensity_sigma, spacing(vol),
                                if (is.null(range_scale)) NA_real_ else range_scale)
@@ -533,29 +566,16 @@ bilateral_filter_vec <- function(vec, mask, spatial_sigma=2, intensity_sigma=1, 
   if (!inherits(vec, "NeuroVec")) {
     cli::cli_abort("{.arg vec} must be a {.cls NeuroVec} object.")
   }
-  if (window < 1) {
-    cli::cli_abort("{.arg window} must be >= 1, not {.val {window}}.")
-  }
-  if (spatial_sigma <= 0) {
-    cli::cli_abort("{.arg spatial_sigma} must be positive, not {.val {spatial_sigma}}.")
-  }
-  if (intensity_sigma <= 0) {
-    cli::cli_abort("{.arg intensity_sigma} must be positive, not {.val {intensity_sigma}}.")
-  }
-  if (!is.null(range_scale)) {
-    if (!is.numeric(range_scale) || length(range_scale) != 1 || !is.finite(range_scale) || range_scale <= 0) {
-      cli::cli_abort("{.arg range_scale} must be {.code NULL} or a single positive finite number.")
-    }
-  }
+  .check_bilateral_args(window, spatial_sigma, intensity_sigma, range_scale)
+  spatial_dim <- as.integer(dim(vec)[1:3])
+  window <- min(window, max(spatial_dim))
 
   if (missing(mask)) {
-    mask.idx <- seq_len(prod(dim(vec)[1:3]))
+    mask.idx <- seq_len(prod(spatial_dim))
     target_space <- space(vec[[1]])
   } else {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
-    }
-    mask.idx <- which(mask!=0)
+    .check_filter_mask(mask, spatial_dim)
+    mask.idx <- which(as.array(mask) != 0)
     target_space <- space(mask)
   }
 

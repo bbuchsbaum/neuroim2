@@ -204,6 +204,19 @@ earlier versions returned.
   in-mask voxels of each box. Results change near the faces of the volume and
   near the edge of the mask (on a 20 x 20 x 20 test map, most voxels moved by
   more than 1%); maps produced for display should be regenerated.
+* `bilateral_filter()` no longer returns its input unfiltered when the image
+  has a `NaN`, `NA` or infinite value inside the mask. One such value made the
+  estimated range scale `NaN`, every intensity weight 0 and the filter the
+  identity, with no warning; the commonest case was a statistical map with
+  `NaN` outside the brain filtered without a `mask`. Non-finite voxels are now
+  returned unchanged and left out of the neighbour averages and of the range
+  scale, as `bilateral_filter_4d()` already did. Affected: results from images
+  with any non-finite in-mask value (they were the unfiltered input); finite
+  images give the same values as before.
+* `bilateral_filter()` stops with an error when `mask` does not have the
+  dimensions of `vol`, and when `vol` is not a `NeuroVol`. A larger mask
+  wrote past the end of the output and could crash R; a smaller one filtered
+  the wrong voxels.
 
 # neuroim2 0.19.1
 
