@@ -61,9 +61,6 @@ them as a dense (in-memory) vector.</p>
 <span><span class="co"># S4 method for class 'NeuroVecSeq,numeric'</span></span>
 <span><span class="fu">sub_vector</span><span class="op">(</span><span class="va">x</span>, <span class="va">i</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># S4 method for class 'NeuroVecSeq,numeric'</span></span>
-<span><span class="fu">sub_vector</span><span class="op">(</span><span class="va">x</span>, <span class="va">i</span><span class="op">)</span></span>
-<span></span>
 <span><span class="co"># S4 method for class 'AbstractSparseNeuroVec,numeric'</span></span>
 <span><span class="fu">sub_vector</span><span class="op">(</span><span class="va">x</span>, <span class="va">i</span><span class="op">)</span></span></code></pre></div>
     </div>
@@ -87,7 +84,10 @@ them as a dense (in-memory) vector.</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A <code>NeuroVec</code> object that is a sub-sequence of the supplied object.</p>
-<p>A NeuroVecSeq object containing the extracted subsequence</p>
+<p>A NeuroVecSeq object containing the extracted subsequence. Volume
+  <code>k</code> of the result is volume <code>i[k]</code> of <code>x</code>; the result has
+  one component for each stretch of <code>i</code> that stays within one
+  component of <code>x</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

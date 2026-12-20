@@ -22,9 +22,6 @@ sub_vector(x, i)
 # S4 method for class 'NeuroVecSeq,numeric'
 sub_vector(x, i)
 
-# S4 method for class 'NeuroVecSeq,numeric'
-sub_vector(x, i)
-
 # S4 method for class 'AbstractSparseNeuroVec,numeric'
 sub_vector(x, i)
 ```
@@ -47,7 +44,9 @@ sub_vector(x, i)
 
 A `NeuroVec` object that is a sub-sequence of the supplied object.
 
-A NeuroVecSeq object containing the extracted subsequence
+A NeuroVecSeq object containing the extracted subsequence. Volume `k` of
+the result is volume `i[k]` of `x`; the result has one component for
+each stretch of `i` that stays within one component of `x`.
 
 ## Details
 

@@ -54,7 +54,8 @@ too large to fit in memory.</p>
 <span>  label <span class="op">=</span> <span class="st">""</span>,</span>
 <span>  volume_labels <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>  type <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"double"</span>, <span class="st">"float"</span>, <span class="st">"integer"</span><span class="op">)</span>,</span>
-<span>  backingfile <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  backingfile <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/tempfile.html" class="external-link">tempfile</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  orientation <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"voxels_x_time"</span>, <span class="st">"time_x_voxels"</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -88,6 +89,14 @@ too large to fit in memory.</p>
 
 <dt id="arg-backingfile">backingfile<a class="anchor" aria-label="anchor" href="#arg-backingfile"></a></dt>
 <dd><p>Path to the file used for memory mapping (defaults to tempfile())</p></dd>
+
+
+<dt id="arg-orientation">orientation<a class="anchor" aria-label="anchor" href="#arg-orientation"></a></dt>
+<dd><p>How a matrix <code>data</code> is laid out: <code>"voxels_x_time"</code>
+or <code>"time_x_voxels"</code>. The default <code>"auto"</code> infers it from the
+dimensions, which is ambiguous when the matrix is square (as many mask
+voxels as time points); pass it explicitly in that case. Same meaning as
+in <code><a href="SparseNeuroVec-class.html">SparseNeuroVec</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

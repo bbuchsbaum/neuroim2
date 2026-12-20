@@ -79,8 +79,11 @@ write_vec(x, file_name, format, data_type, ...)
   "DOUBLE". Defaults to the datatype of the file the image was read from
   when its values are still exactly representable in it, and to "FLOAT"
   otherwise; integer targets are fitted with `scl_slope` / `scl_inter`
-  rather than truncated. Otherwise output format will be inferred from R
-  the datatype of the image.
+  rather than truncated. `NA`, `NaN` and infinite values have no integer
+  representation: by default they make the output `"FLOAT"`; with an
+  explicit integer type they are stored as 0 (read back as the
+  intercept) and a warning says how many. Otherwise output format will
+  be inferred from R the datatype of the image.
 
 - ...:
 

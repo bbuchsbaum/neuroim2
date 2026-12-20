@@ -152,7 +152,6 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/conn_comp_3D.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/coord_to_grid-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/coord_to_index-methods.html</loc></url>
-<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/coords-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/coords.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/createNIfTIHeader.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/cuboid_roi.html</loc></url>
@@ -192,7 +191,6 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/index_to_coord-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.html</loc></url>
-<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/indices.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/inverse_trans-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/labels-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/laplace_enhance.html</loc></url>
@@ -202,7 +200,6 @@
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/list_afni_attributes.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/load_data-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/load_data.html</loc></url>
-<url><loc>https://bbuchsbaum.github.io/neuroim2/reference/lookup-methods.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/lookup.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/make_time_weights.html</loc></url>
 <url><loc>https://bbuchsbaum.github.io/neuroim2/reference/map-methods.html</loc></url>

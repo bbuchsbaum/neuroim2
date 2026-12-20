@@ -86,7 +86,9 @@ Must have length equal to the number of non-zero voxels in the mask.</p></dd>
 <dd><p>A TxK matrix of cluster time-series (T=timepoints, K=clusters)</p></dd>
 
   <dt>cl_map</dt>
-<dd><p>Integer vector mapping linear voxel indices to cluster IDs</p></dd>
+<dd><p>Integer vector giving, for each voxel, the column of <code>ts</code>
+    that holds its cluster (0 outside the mask). Columns are the clusters in
+    increasing id order.</p></dd>
 
   <dt>label</dt>
 <dd><p>Character label for the object</p></dd>

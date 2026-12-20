@@ -1,6 +1,10 @@
-# convert 1d indices to n-dimensional real world coordinates
+# Convert linear indices to voxel centres in world coordinates
 
-convert 1d indices to n-dimensional real world coordinates
+As in
+[`index_to_grid`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.md),
+dense and sparse images use the same full array, including voxels
+outside any mask. Only spatial dimensions contribute to the result. The
+same voxel in two volumes of a 4D image has the same world coordinates.
 
 ## Usage
 
@@ -18,17 +22,16 @@ index_to_coord(x, idx)
 
 - x:
 
-  the object: a `NeuroSpace`, or anything that has one, such as a
-  `NeuroVol` or `NeuroVec`
+  A `NeuroSpace` or an image with a space.
 
 - idx:
 
-  the 1D indices, integer or double
+  One-based linear indices in the full array, in R array order.
 
 ## Value
 
-A numeric `matrix` of real-world coordinates with one row per index,
-including when there is only one.
+A numeric matrix with one row per index and one column per spatial
+dimension.
 
 ## Examples
 

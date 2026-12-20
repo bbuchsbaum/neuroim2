@@ -1,7 +1,8 @@
-# Convert 1d indices to n-dimensional grid coordinates
+# Convert linear indices to grid coordinates
 
-Converts linear indices to 2D grid coordinates for a `NeuroSlice`
-object.
+Dense and sparse images use the same full array, including voxels
+outside any mask. To select only mask voxels in a sparse vector, use
+[`coords`](https://bbuchsbaum.github.io/neuroim2/reference/coords.md).
 
 ## Usage
 
@@ -34,19 +35,16 @@ index_to_grid(x, idx)
 
 - x:
 
-  A `NeuroSlice` object
+  A `NeuroSpace` or an image with a space.
 
 - idx:
 
-  Integer vector of linear indices to convert
+  One-based linear indices in the full array, in R array order.
 
 ## Value
 
-A numeric `matrix` of grid coordinates.
-
-## Details
-
-Convert Linear Indices to Grid Coordinates
+A numeric matrix with one row per index and one column per dimension.
+For a 4D `NeuroVec`, the fourth column is the volume number.
 
 ## See also
 

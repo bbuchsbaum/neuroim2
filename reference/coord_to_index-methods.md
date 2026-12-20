@@ -37,7 +37,12 @@ coord_to_index(x, coords)
 
 ## Value
 
-An integer `vector` of 1D indices corresponding to `coords`.
+An integer `vector` of 1D indices corresponding to `coords`: each point
+maps to the voxel whose centre is nearest. A point outside the field of
+view, or with a missing coordinate, gives `NA` for that row
+([`grid_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_index-methods.md)
+errors instead, since a voxel index outside the grid is a mistake rather
+than data).
 
 ## Examples
 

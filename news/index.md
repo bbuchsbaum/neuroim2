@@ -189,6 +189,187 @@
   label (orientation letters are drawn 10% larger). It was previously
   fixed at 3.1 and could not be changed by theme settings
   ([\#51](https://github.com/bbuchsbaum/neuroim2/issues/51)).
+- `coords(x, i)` on a `SparseNeuroVec`, `BigNeuroVec` or
+  `IndexLookupVol` now converts full spatial voxel indices to grid
+  coordinates. Previously it decoded each voxel’s position within the
+  mask as a grid index. Voxels outside the mask are omitted. If none
+  match, the result is now a 0 × 3 matrix instead of a single `NA`. Use
+  `nrow(coords(x, i)) == 0L` to check for an empty result. Omitting `i`
+  returns all mask voxels in `indices(x)` order on all three classes.
+- `coords(<ROIVec>, real = TRUE)` now returns voxel-centre world
+  coordinates, identical to
+  [`grid_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_coord-methods.md)
+  and to the `ROIVol` method. It was half a voxel off on every axis (by
+  `spacing / 2`), which affected the world coordinates of anything
+  returned by
+  [`series_roi()`](https://bbuchsbaum.github.io/neuroim2/reference/series_roi.md)
+  and the searchlight series functions. On a bare
+  [`ROICoords()`](https://bbuchsbaum.github.io/neuroim2/reference/ROICoords.md),
+  which has no image space, it now says so instead of failing with
+  “non-conformable arguments”.
+- `ClusteredNeuroVec` now returns the right cluster’s series for any set
+  of cluster ids. Its voxel-to-column map held the raw ids, so
+  [`series()`](https://bbuchsbaum.github.io/neuroim2/reference/series-methods.md),
+  `x[i, j, k, t]` and `x[,,,t]` were correct only when the ids were
+  exactly `1..K`: with a gap or no id 1 (ids `2, 3, 4`) they silently
+  returned a neighbouring cluster’s series, and with atlas-style ids
+  (`10, 20, 30`) they failed with “subscript out of bounds”. A second
+  [`sub_clusters()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_clusters.md)
+  on a `ClusteredNeuroVec` unmapped every voxel (all `NA`). Objects
+  built from a parcellation whose ids are not `1..K` should be rebuilt.
+  A matrix passed to
+  [`ClusteredNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVec.md)
+  must now have one column per cluster.
+- The column names of `as.matrix(<ClusteredNeuroVec>)` now name each
+  column after its own cluster id. They followed the order of
+  `label_map` while the columns follow ascending ids, so with
+  `label_map = list(B = 20, A = 10)` the column called “A” held cluster
+  20.
+- `space(<ClusteredNeuroVec>)` returns the object’s own space. It
+  rebuilt one from the dimensions and spacing, dropping the origin and
+  the affine, so world coordinates taken from it were wrong for any
+  image with a non-zero origin or a non-RAS orientation.
+- [`patch_set()`](https://bbuchsbaum.github.io/neuroim2/reference/patch_set.md)
+  patches are now centred on their voxel. The offsets were built with a
+  doubled [`seq()`](https://rdrr.io/r/base/seq.html), so a 3x3x3 patch
+  covered the voxels one to three steps *after* its centre on every axis
+  and did not contain the centre voxel at all, and `dims = c(1, 1, 1)`
+  returned eight values instead of one. Every patch returned by earlier
+  versions was displaced; results computed from them should be redone.
+- [`split_fill()`](https://bbuchsbaum.github.io/neuroim2/reference/split_fill-methods.md)
+  no longer mixes up groups when the factor has an unused level. With a
+  level declared but absent from the volume (a parcel missing after
+  masking, for instance), every group after it received another group’s
+  result, silently when the groups were the same size. Calls with a
+  factor in which every level occurs are unaffected.
+- [`sub_vector()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.md)
+  on a `NeuroVecSeq` (what
+  [`read_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/read_vec.md)
+  returns for several files) now returns the volumes in the order
+  requested. It returned them grouped by run, so
+  `sub_vector(x, c(6, 1))`, a permutation such as
+  `sub_vector(x, order(condition))`, or a character index whose labels
+  were not in run order gave the right volumes in the wrong order, with
+  the volume labels reordered the same way. Requests that were already
+  increasing are unaffected. An index that is empty, `NA` or below 1 is
+  now an error.
+- A voxel selector that falls outside the image is now an error instead
+  of returning another voxel’s data. `series(x, i)` with a linear index
+  past the last voxel decoded it modulo the dimensions and returned the
+  series of some other voxel (dense and sequence vectors; the other
+  containers already raised an error, which now says what is out of
+  range), and so did `series_roi(x, i)` on any vector;
+  `series(x, i, j, k)` and `[i, j, k]` on sparse and clustered volumes
+  wrapped `i = dim + 1` to the first voxel of the next row; and
+  [`grid_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_index-methods.md)
+  /
+  [`coord_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_index-methods.md)
+  turned a point outside the grid into a wrapped index, 0, a negative
+  number or an index past the end.
+  [`grid_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_index-methods.md)
+  now stops with a message naming the first such point.
+  [`coord_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_index-methods.md)
+  returns `NA` for a world coordinate outside the field of view (or with
+  a missing coordinate), so one stray point in a peak table does not
+  stop the lookup; filter with `!is.na()`.
+  [`grid_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/grid_to_index-methods.md)
+  also truncates each coordinate on its own: a fractional y or z no
+  longer leaks into x. Code that relied on the silent wrap must now drop
+  or clip points outside the image first.
+- [`sub_vector()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.md)
+  with a single volume index on a dense or memory-mapped vector (also
+  through a one-volume block of
+  [`split_blocks()`](https://bbuchsbaum.github.io/neuroim2/reference/split_blocks-methods.md)
+  or a `NeuroVecSeq`) returns a usable 4-D vector. Its data had lost the
+  fourth dimension, so `[[`, `[`,
+  [`vols()`](https://bbuchsbaum.github.io/neuroim2/reference/vols-methods.md),
+  [`series()`](https://bbuchsbaum.github.io/neuroim2/reference/series-methods.md),
+  [`concat()`](https://bbuchsbaum.github.io/neuroim2/reference/concat-methods.md)
+  and printing all failed with “incorrect number of dimensions”.
+  [`sub_vector()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_vector-methods.md)
+  on dense, mapped and sparse vectors now also refuses an index of 0, a
+  negative or `NA` index, and an empty index; 0 and negative indices
+  used to produce an object whose data did not match its declared number
+  of volumes.
+- [`mask()`](https://bbuchsbaum.github.io/neuroim2/reference/mask-methods.md)
+  of a `DenseNeuroVec` or `FileBackedNeuroVec`, and the mask built when
+  [`read_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/read_vec.md)
+  is given `mask =` as an array or vector, now carry the image’s affine.
+  They were rebuilt from the voxel size and origin alone, which gives an
+  axis-aligned RAS space: for an LAS image (FSL and MNI templates) the
+  mask was left-right mirrored in world space, for an oblique image
+  rotated, so world coordinates taken from it were wrong, a mask written
+  with
+  [`write_vol()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vol-methods.md)
+  did not overlay its data, and `apply_mask(x, mask(x))` failed. RAS
+  axis-aligned images are unaffected.
+  [`mask()`](https://bbuchsbaum.github.io/neuroim2/reference/mask-methods.md)
+  of a `MappedNeuroVec` (`read_vec(mode = "mmap")`) failed with “no slot
+  of name mask”; it now returns the full-grid mask.
+- [`write_vol()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vol-methods.md)
+  and
+  [`write_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vec-methods.md)
+  no longer turn `NA` into 0 when the image was read from an integer
+  file. With no `data_type`, the writer kept the source’s integer type
+  whenever the *finite* values fitted it, and stored every `NA`, `NaN`
+  or `Inf` as 0, which reads back as 0 or, for a scaled source, as the
+  scaling intercept: a masked int16 image written back had its
+  masked-out voxels turned into real-looking values. Such images are now
+  written as FLOAT and keep their missing values (read back as `NaN`),
+  or as DOUBLE when a finite value is an integer that FLOAT cannot hold
+  exactly (beyond 2^24, as in some atlas label sets), so the labels come
+  back unchanged; unmodified integer images still round-trip in their
+  own type. With an explicit integer `data_type`, non-finite values are
+  still stored as 0 (no integer code exists for them), but now with a
+  warning that says how many.
+- Arithmetic between two `SparseNeuroVec` objects keeps every voxel of
+  the union of their masks. A voxel with an `NA` or `NaN` at any time
+  point (a 0/0 in a ratio, say) was dropped from the result, so its
+  finite values at every other time point became zeros; a voxel that
+  came out zero at every time point was dropped too, which made `x - x`
+  an error and broke
+  [`concat()`](https://bbuchsbaum.github.io/neuroim2/reference/concat-methods.md)
+  with an operand. Results now equal the dense computation on the union
+  mask.
+- Several paths no longer transpose a vector’s data when the number of
+  voxels equals the number of volumes.
+  [`scale_series()`](https://bbuchsbaum.github.io/neuroim2/reference/scale_series-methods.md)
+  on a mapped, file-backed or sequence vector and
+  [`split_scale()`](https://bbuchsbaum.github.io/neuroim2/reference/split_scale-methods.md)
+  on a `DenseNeuroVec` handed a time-by-voxel matrix to a constructor
+  that guesses the orientation, and `read_vec(mode = "bigvec")` did the
+  same with the mask voxels and time points; in the square case each
+  voxel received another voxel’s (or time point’s) values.
+  [`scale_series()`](https://bbuchsbaum.github.io/neuroim2/reference/scale_series-methods.md)
+  on those containers now uses the dense method, so a constant voxel is
+  0 instead of `NaN` there too. With a single volume,
+  [`scale_series()`](https://bbuchsbaum.github.io/neuroim2/reference/scale_series-methods.md)
+  on a dense vector divided by zero and returned `NaN` everywhere; it
+  now returns 0 when centring (the values unchanged when only scaling),
+  as the sparse method already did.
+  [`as.matrix()`](https://bbuchsbaum.github.io/neuroim2/reference/as.matrix.md)
+  of a one-volume `FileBackedNeuroVec` was 1 x n instead of n x 1, which
+  broke
+  [`concat()`](https://bbuchsbaum.github.io/neuroim2/reference/concat-methods.md),
+  [`mean()`](https://rdrr.io/r/base/mean.html) and arithmetic on it; it
+  is now also a single read of the file.
+  [`BigNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/BigNeuroVec-methods.md)
+  gains an `orientation` argument, as
+  [`SparseNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/SparseNeuroVec-class.md)
+  has.
+- `as(<DenseNeuroVol>, "LogicalNeuroVol")` now converts the values to a
+  mask (voxel \> 0, the rule of
+  [`LogicalNeuroVol()`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md),
+  [`as.mask()`](https://bbuchsbaum.github.io/neuroim2/reference/as.mask.md)
+  and the sparse coercion). It returned the original doubles under the
+  logical class, so [`which()`](https://rdrr.io/r/base/which.html) on it
+  failed, indexing an image with it selected voxels by their values, and
+  [`ClusteredNeuroVol()`](https://bbuchsbaum.github.io/neuroim2/reference/ClusteredNeuroVol-class.md)
+  built from a mask read from a file stored a numeric mask:
+  [`sub_clusters()`](https://bbuchsbaum.github.io/neuroim2/reference/sub_clusters.md)
+  then failed, and a mask whose foreground was not exactly 1 (0/255, a
+  probability map) failed the cluster-count check. Negative voxels now
+  become `FALSE`, and an `NA` voxel stays `NA` in the mask.
 
 ### Documentation
 

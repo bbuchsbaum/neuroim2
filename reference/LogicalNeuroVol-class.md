@@ -82,7 +82,7 @@ brain_mask <- new("LogicalNeuroVol", .Data = mask_data, space = mask_space)
 # Check the proportion of TRUE voxels
 true_proportion <- sum(brain_mask) / prod(dim(brain_mask))
 print(paste("Proportion of TRUE voxels:", true_proportion))
-#> [1] "Proportion of TRUE voxels: 0.500423431396484"
+#> [1] "Proportion of TRUE voxels: 0.500690460205078"
 
 # Load an example brain mask
 brain_mask <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))

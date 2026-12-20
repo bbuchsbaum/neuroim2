@@ -51,7 +51,9 @@ A `ClusteredNeuroVec` object containing:
 
 - cl_map:
 
-  Integer vector mapping linear voxel indices to cluster IDs
+  Integer vector giving, for each voxel, the column of `ts` that holds
+  its cluster (0 outside the mask). Columns are the clusters in
+  increasing id order.
 
 - label:
 

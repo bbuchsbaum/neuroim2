@@ -1,47 +1,51 @@
-# Index Lookup operation
+# Find voxel positions within a mask
 
-Index Lookup operation
+Find voxel positions within a mask
 
 ## Usage
 
 ``` r
 lookup(x, i, ...)
+
+# S4 method for class 'IndexLookupVol,numeric'
+lookup(x, i)
+
+# S4 method for class 'AbstractSparseNeuroVec,numeric'
+lookup(x, i)
 ```
 
 ## Arguments
 
 - x:
 
-  the object to query
+  A `SparseNeuroVec`, `BigNeuroVec` or `IndexLookupVol`.
 
 - i:
 
-  the index to lookup
+  One-based linear indices in the full 3D spatial grid.
 
 - ...:
 
-  additional arguments
+  Additional arguments.
 
 ## Value
 
-The value(s) at the specified index/indices of `x`.
+An integer vector with one entry per requested voxel. Each entry is the
+voxel's one-based position in
+[`indices`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)`(x)`,
+or zero if the voxel is outside the mask.
+
+## See also
+
+[`coords`](https://bbuchsbaum.github.io/neuroim2/reference/coords.md)
+for the grid coordinates of mask voxels.
 
 ## Examples
 
 ``` r
-# Create a 64x64x64 space
-space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-
-# Create a lookup volume with first 100 indices
-ilv <- IndexLookupVol(space, 1:100)
-
-# Look up values for indices 1, 2, and 3
-# Returns their positions in the sparse representation
-lookup(ilv, c(1, 2, 3))
-#> [1] 1 2 3
-
-# Look up values outside the included indices
-# Returns 0 for indices not in the lookup volume
-lookup(ilv, c(101, 102))
-#> [1] 0 0
+x <- IndexLookupVol(NeuroSpace(c(4, 4, 1)), c(7, 16))
+indices(x)                # 7, 16
+#> [1]  7 16
+lookup(x, c(1, 7, 16))    # 0, 1, 2
+#> [1] 0 1 2
 ```

@@ -96,7 +96,7 @@ Constructors for creating and initializing various neuroimaging objects
   : Create a File-Backed Neuroimaging Vector
 
 - [`IndexLookupVol()`](https://bbuchsbaum.github.io/neuroim2/reference/IndexLookupVol-class.md)
-  : IndexLookupVol Class
+  : Map spatial voxel indices to positions within a mask
 
 - [`LogicalNeuroVol()`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md)
   : LogicalNeuroVol Class
@@ -325,10 +325,10 @@ Methods for operating on coordinates and dimensions
   (LPI) to native array space.
 
 - [`index_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_coord-methods.md)
-  : convert 1d indices to n-dimensional real world coordinates
+  : Convert linear indices to voxel centres in world coordinates
 
 - [`index_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.md)
-  : Convert 1d indices to n-dimensional grid coordinates
+  : Convert linear indices to grid coordinates
 
 - [`dim_of()`](https://bbuchsbaum.github.io/neuroim2/reference/dim_of-methods.md)
   : Get the length of a given dimension of an object
@@ -432,7 +432,7 @@ Methods for working with regions of interest and clustering
 - [`conn_comp_3D()`](https://bbuchsbaum.github.io/neuroim2/reference/conn_comp_3D.md)
   : Extract Connected Components from a 3D Binary Mask
 - [`coords()`](https://bbuchsbaum.github.io/neuroim2/reference/coords.md)
-  : Extract coordinates from an object
+  : Extract voxel coordinates from a mask or region of interest
 - [`cuboid_roi()`](https://bbuchsbaum.github.io/neuroim2/reference/cuboid_roi.md)
   : Create A Cuboid Region of Interest
 - [`num_clusters()`](https://bbuchsbaum.github.io/neuroim2/reference/num_clusters-methods.md)
@@ -560,7 +560,7 @@ Methods for kernel operations and feature extraction
 Methods for looking up and mapping neuroimaging data
 
 - [`lookup()`](https://bbuchsbaum.github.io/neuroim2/reference/lookup.md)
-  : Index Lookup operation
+  : Find voxel positions within a mask
 - [`map_values()`](https://bbuchsbaum.github.io/neuroim2/reference/map_values-methods.md)
   : Map Values from One Set to Another Using a User-supplied Lookup
   Table
@@ -578,8 +578,8 @@ Methods for accessing and indexing neuroimaging data
 
   Generic function to extract a sub-vector from a `NeuroVec` object.
 
-- [`indices()`](https://bbuchsbaum.github.io/neuroim2/reference/indices.md)
-  : Extract indices
+- [`indices()`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)
+  : Get spatial grid indices of mask or region voxels
 
 - [`length(`*`<ClusteredNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
   [`length(`*`<NeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/length-methods.md)
@@ -1043,11 +1043,8 @@ Miscellaneous methods and functions
 - [`coord_to_index()`](https://bbuchsbaum.github.io/neuroim2/reference/coord_to_index-methods.md)
   : convert n-dimensional real world coordinates to 1D indices
 
-- [`coords(`*`<IndexLookupVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/coords-methods.md)
-  [`coords(`*`<ROIVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/coords-methods.md)
-  [`coords(`*`<ROICoords>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/coords-methods.md)
-  [`coords(`*`<AbstractSparseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/coords-methods.md)
-  : Extract Coordinates from an IndexLookupVol Object
+- [`coords()`](https://bbuchsbaum.github.io/neuroim2/reference/coords.md)
+  : Extract voxel coordinates from a mask or region of interest
 
 - [`data_file()`](https://bbuchsbaum.github.io/neuroim2/reference/data_file-methods.md)
   :
@@ -1112,16 +1109,13 @@ Miscellaneous methods and functions
   `FileFormat` instance. Will test for match to header file only
 
 - [`index_to_coord()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_coord-methods.md)
-  : convert 1d indices to n-dimensional real world coordinates
+  : Convert linear indices to voxel centres in world coordinates
 
 - [`index_to_grid()`](https://bbuchsbaum.github.io/neuroim2/reference/index_to_grid-methods.md)
-  : Convert 1d indices to n-dimensional grid coordinates
+  : Convert linear indices to grid coordinates
 
-- [`indices(`*`<IndexLookupVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)
-  [`indices(`*`<ROIVol>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)
-  [`indices(`*`<ROIVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)
-  [`indices(`*`<AbstractSparseNeuroVec>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)
-  : Get Indices from an IndexLookupVol Object
+- [`indices()`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)
+  : Get spatial grid indices of mask or region voxels
 
 - [`inverse_trans()`](https://bbuchsbaum.github.io/neuroim2/reference/inverse_trans-methods.md)
   : Extract inverse image coordinate transformation
@@ -1147,9 +1141,8 @@ Miscellaneous methods and functions
   [`load_data(`*`<SparseNeuroVecSource>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/load_data-methods.md)
   : Load image data from a NeuroVecSource object
 
-- [`lookup(`*`<IndexLookupVol>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/lookup-methods.md)
-  [`lookup(`*`<AbstractSparseNeuroVec>`*`,`*`<numeric>`*`)`](https://bbuchsbaum.github.io/neuroim2/reference/lookup-methods.md)
-  : Lookup Values in an IndexLookupVol Object
+- [`lookup()`](https://bbuchsbaum.github.io/neuroim2/reference/lookup.md)
+  : Find voxel positions within a mask
 
 - [`mapf()`](https://bbuchsbaum.github.io/neuroim2/reference/map-methods.md)
   : Apply a function to an object.

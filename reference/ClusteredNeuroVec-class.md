@@ -18,8 +18,10 @@ all voxels within that cluster.
 
 - `cl_map`:
 
-  An integer vector mapping each voxel to its cluster ID (0 for outside
-  mask)
+  An integer vector giving, for each voxel, the column of `ts` that
+  holds its cluster's series (0 for outside mask). Columns are the
+  clusters in increasing id order, so this equals the cluster id only
+  when the ids are exactly 1..K.
 
 - `label`:
 

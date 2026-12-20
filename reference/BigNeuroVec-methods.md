@@ -14,7 +14,8 @@ BigNeuroVec(
   label = "",
   volume_labels = character(),
   type = c("double", "float", "integer"),
-  backingfile = tempfile()
+  backingfile = tempfile(),
+  orientation = c("auto", "voxels_x_time", "time_x_voxels")
 )
 ```
 
@@ -47,6 +48,14 @@ BigNeuroVec(
 - backingfile:
 
   Path to the file used for memory mapping (defaults to tempfile())
+
+- orientation:
+
+  How a matrix `data` is laid out: `"voxels_x_time"` or
+  `"time_x_voxels"`. The default `"auto"` infers it from the dimensions,
+  which is ambiguous when the matrix is square (as many mask voxels as
+  time points); pass it explicitly in that case. Same meaning as in
+  [`SparseNeuroVec`](https://bbuchsbaum.github.io/neuroim2/reference/SparseNeuroVec-class.md).
 
 ## Value
 

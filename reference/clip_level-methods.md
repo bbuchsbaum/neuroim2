@@ -57,5 +57,5 @@ a `DenseNeuroVol` with voxelwise clip levels.
 sp <- NeuroSpace(c(8, 8, 8), spacing = c(1, 1, 1))
 vol <- NeuroVol(array(abs(rnorm(512)), c(8, 8, 8)), sp)
 clip_level(vol)
-#> [1] 0.5240544
+#> [1] 0.5199809
 ```

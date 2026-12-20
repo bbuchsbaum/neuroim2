@@ -60,7 +60,7 @@ c(
 An ROI knows three things: where its voxels are
 ([`coords()`](https://bbuchsbaum.github.io/neuroim2/reference/coords.md)),
 their linear positions
-([`indices()`](https://bbuchsbaum.github.io/neuroim2/reference/indices.md)),
+([`indices()`](https://bbuchsbaum.github.io/neuroim2/reference/indices-methods.md)),
 and what is stored in them
 ([`values()`](https://bbuchsbaum.github.io/neuroim2/reference/values-methods.md)).
 Pulling a region’s time courses out of a 4D image is
