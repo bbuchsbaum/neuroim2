@@ -1748,6 +1748,8 @@ setGeneric(name="read_meta_info", def=function(x, file_name) standardGeneric("re
 #' @param center_voxel the voxel marking the center of the kernel in the embedded space
 #' @param ... extra args
 #' @return An object representing the embedded kernel in the specified space.
+#'   Kernel voxels that fall outside the space are left out, so the weights of
+#'   a kernel placed near a face sum to less than \code{weight}.
 #' @export
 #' @rdname embed_kernel-methods
 #' @examples

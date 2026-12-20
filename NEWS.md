@@ -217,6 +217,18 @@ earlier versions returned.
   dimensions of `vol`, and when `vol` is not a `NeuroVol`. A larger mask
   wrote past the end of the output and could crash R; a smaller one filtered
   the wrong voxels.
+* `Kernel()` now evaluates `FUN` at the documented distance, from the centre
+  of each voxel to the centre of the kernel in the units of `vdim`. Every
+  offset used to be pulled 0.5 units toward the centre on each axis whatever
+  the voxel size, so kernels were flatter than their parameters said: with
+  `dnorm(sd = 1)` on 1 mm voxels the centre weight was half the Gaussian's,
+  and on 2 mm voxels the centre-to-face ratio was 3.1 instead of 7.4. The
+  `coords` slot now holds the voxel-centre offsets. Affected: every `Kernel()`
+  and every `mapf()` or `embed_kernel()` result built from one.
+* `embed_kernel()` drops kernel voxels that fall outside the space. A kernel
+  centred within its half-width of a face used to have those weights wrapped
+  onto the opposite face (or the next row) of the volume, or failed for a
+  corner. Affected: kernels embedded near a face.
 
 # neuroim2 0.19.1
 
