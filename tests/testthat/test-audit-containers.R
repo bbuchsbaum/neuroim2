@@ -311,3 +311,28 @@ test_that("concat() refuses arguments on another grid or with another mask (VEC-
   expect_error(concat(d1, d_flip), "different voxel grids")
   expect_equal(dim(concat(d1, d1, d1)), c(2, 2, 2, 6))
 })
+
+test_that("volume and vector validity rejects data that disagree with the space (HEALTH-14)", {
+  sp5 <- NeuroSpace(c(5L, 5L, 5L), c(1, 1, 1))
+  expect_error(new("DenseNeuroVol", .Data = array(0, c(2, 2, 2)), space = sp5),
+               "do not match the space")
+  expect_error(new("LogicalNeuroVol", .Data = array(0.5, c(5, 5, 5)), space = sp5),
+               "logical")
+  expect_error(new("SparseNeuroVol", space = sp5,
+                   data = Matrix::sparseVector(x = 1, i = 1, length = 1000)),
+               "125 voxels")
+  sp4 <- NeuroSpace(c(5L, 5L, 5L, 2L), c(1, 1, 1))
+  expect_error(new("DenseNeuroVec", .Data = array(0, c(2, 2, 2, 2)), space = sp4),
+               "do not match the space")
+  # constructors
+  expect_error(DenseNeuroVec(array(0, c(2, 2, 2, 2)), sp4), "do not match the space")
+  expect_error(DenseNeuroVec(1:10, sp4), "10 values")
+  expect_error(DenseNeuroVol(1:10, sp5), "10 values but the space has 125")
+  expect_error(DenseNeuroVol(array(0, c(2, 2, 2)), sp5), "equal dimensions")
+  # valid objects still build
+  expect_true(validObject(DenseNeuroVol(array(0, c(5, 5, 5)), sp5)))
+  expect_true(validObject(DenseNeuroVol(c(1, 2), sp5, indices = c(3, 9))))
+  expect_true(validObject(LogicalNeuroVol(array(1, c(5, 5, 5)), sp5)))
+  expect_true(validObject(DenseNeuroVec(array(0, c(5, 5, 5, 2)), sp4)))
+  expect_true(validObject(SparseNeuroVol(c(1, 2), sp5, indices = c(3, 9))))
+})

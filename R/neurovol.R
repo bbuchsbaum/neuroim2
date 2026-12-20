@@ -61,7 +61,12 @@ DenseNeuroVol <- function(data, space, label="", indices=NULL) {
 		stop("DenseNeuroVol: space argument must have three dimensions")
 	}
 
-	if (!all(dim(space) == dim(data))) {
+	if (is.null(dim(data)) && is.null(indices)) {
+		stop(sprintf("DenseNeuroVol: data has %d values but the space has %d voxels",
+		             length(data), as.integer(prod(dim(space)))))
+	}
+
+	if (is.null(indices) && !.dims_match_space(data, space)) {
 		stop("DenseNeuroVol: data and space argument must have equal dimensions")
 	}
 

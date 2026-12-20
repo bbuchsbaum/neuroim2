@@ -335,15 +335,22 @@ test_that("the dense gather rejects a dim that overflows, rather than reading OO
   # segfaulting on the read. These are the exact overflow points.
   msg <- "shorter than prod\\(dim\\)"
 
+  # The constructor and validity now reject data whose dims disagree with the
+  # space (HEALTH-14), so the bogus objects are made by slot assignment, which
+  # R does not validate; the compiled guard must still hold for them.
+  bogus <- function(sp) {
+    x <- DenseNeuroVec(array(as.numeric(1:8), c(2, 2, 2, 1)), NeuroSpace(c(2, 2, 2, 1)))
+    x@space <- sp
+    x
+  }
+
   # d0*d1*d2 == 2^63 exactly
   D <- 2097152L
-  dv <- DenseNeuroVec(array(as.numeric(1:8), c(2, 2, 2, 1)),
-                      NeuroSpace(c(D, D, D, 1L)))
+  dv <- bogus(NeuroSpace(c(D, D, D, 1L)))
   expect_error(series(dv, cbind(1L, 1L, 2L)), msg)
 
   # overflow in the nt stride rather than the spatial one
-  dv2 <- DenseNeuroVec(array(as.numeric(1:8), c(2, 2, 2, 1)),
-                       NeuroSpace(c(208064L, 208064L, 208064L, 1024L)))
+  dv2 <- bogus(NeuroSpace(c(208064L, 208064L, 208064L, 1024L)))
   expect_error(series(dv2, cbind(1L, 1L, 1L)), msg)
 
   # reached by a single slot assignment on an otherwise valid object
@@ -353,8 +360,7 @@ test_that("the dense gather rejects a dim that overflows, rather than reading OO
 
   # one below the overflow point must still be caught by the plain guard
   D2 <- 2097151L
-  dv4 <- DenseNeuroVec(array(as.numeric(1:8), c(2, 2, 2, 1)),
-                       NeuroSpace(c(D2, D2, D2, 1L)))
+  dv4 <- bogus(NeuroSpace(c(D2, D2, D2, 1L)))
   expect_error(series(dv4, cbind(1L, 1L, 2L)), msg)
 
   # and a well-formed object is unaffected

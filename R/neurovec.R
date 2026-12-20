@@ -343,7 +343,15 @@ DenseNeuroVec <- function(data, space, label = "none", volume_labels = character
 
 		dim(data) <- dim(space)
 	} else if (is.vector(data) || length(dim(data)) == 1) {
+	  if (length(data) != prod(dim(space))) {
+	    cli::cli_abort("{.arg data} has {length(data)} value{?s} but the space has {prod(dim(space))}.")
+	  }
 	  data <- array(data, dim(space))
+	}
+
+	if (!.dims_match_space(data, space)) {
+	  cli::cli_abort(c("The dimensions of {.arg data} do not match the space.",
+	                   "i" = "{.arg data} is {.val {dim(data)}}; the space is {.val {dim(space)}}."))
 	}
 
 	volume_labels <- .normalize_volume_labels(volume_labels, dim(space)[4])

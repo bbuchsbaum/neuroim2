@@ -736,6 +736,26 @@ setClass("NeuroVol", contains="NeuroObj")
 #' @rdname DenseNeuroVol-class
 setClass("DenseNeuroVol", contains=c("NeuroVol", "array"))
 
+#' @keywords internal
+#' @noRd
+.dims_match_space <- function(data, space) {
+  dd <- dim(data)
+  ds <- space@dim
+  !is.null(dd) && length(dd) == length(ds) && all(as.integer(dd) == as.integer(ds))
+}
+
+#' @keywords internal
+#' @noRd
+setValidity("DenseNeuroVol", function(object) {
+  if (!.dims_match_space(object@.Data, object@space)) {
+    sprintf("data dimensions (%s) do not match the space dimensions (%s)",
+            paste(dim(object@.Data), collapse = " x "),
+            paste(object@space@dim, collapse = " x "))
+  } else {
+    TRUE
+  }
+})
+
 #' SparseNeuroVol Class
 #'
 #' @description
@@ -780,6 +800,17 @@ setClass("SparseNeuroVol",
          representation = representation(data = "sparseVector"),
          contains = c("NeuroVol", "ArrayLike3D"))
 
+#' @keywords internal
+#' @noRd
+setValidity("SparseNeuroVol", function(object) {
+  if (length(object@data) != prod(object@space@dim)) {
+    sprintf("sparse data has length %d but the space has %d voxels",
+            length(object@data), as.integer(prod(object@space@dim)))
+  } else {
+    TRUE
+  }
+})
+
 #' LogicalNeuroVol Class
 #'
 #' @description
@@ -819,6 +850,16 @@ setClass("SparseNeuroVol",
 #' @export
 #' @rdname LogicalNeuroVol-class
 setClass("LogicalNeuroVol", contains = c("DenseNeuroVol"))
+
+#' @keywords internal
+#' @noRd
+setValidity("LogicalNeuroVol", function(object) {
+  if (!is.logical(object@.Data)) {
+    sprintf("a LogicalNeuroVol must hold logical values, not %s", typeof(object@.Data))
+  } else {
+    TRUE
+  }
+})
 
 #' ClusteredNeuroVol Class
 #'
@@ -1080,6 +1121,10 @@ setClass("DenseNeuroVec", contains = c("array", "NeuroVec"))
 setValidity("DenseNeuroVec", function(object) {
   if (length(dim(object)) != 4) {
     "data must be four-dimensional array"
+  } else if (!.dims_match_space(object@.Data, object@space)) {
+    sprintf("data dimensions (%s) do not match the space dimensions (%s)",
+            paste(dim(object@.Data), collapse = " x "),
+            paste(object@space@dim, collapse = " x "))
   } else {
     TRUE
   }
