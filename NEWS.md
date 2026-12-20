@@ -180,9 +180,25 @@ earlier versions returned.
   the centre voxel entered as a full-weight neighbour with correlation 1, so
   it kept about 40% of its own value (up to nearly all of it), took the place
   of a real neighbour when `topk` was set, and could appear twice in its row.
-  Unit time weights now give the same graph as no weights. Affected: every
-  result that used any of the three arguments; smoothing is stronger than
-  before and no longer depends on whether those arguments are supplied.
+  Affected: every result that used any of the three arguments; smoothing is
+  stronger than before.
+* `cgb_make_graph()` and `cgb_filter()` with `time_weights`, `confounds` or
+  `robust` now handle constant series and missing values as the unweighted
+  path does, so unit time weights give the same graph as no weights, up to
+  rounding. A series with no variance left after the nuisance projection
+  (for example a constant voxel) got a correlation made of round-off, which
+  could link it to a neighbour: two voxels holding 2 and 5 were smoothed to
+  3.69 and 3.31 with unit weights and left alone without weights. It now
+  gets a correlation of 0, as without weights; the unweighted path now also
+  uses a relative tolerance for "no variance". A frame with weight 0 is now
+  left out of every sum, so censoring a frame gives the same graph as
+  deleting it even when the frame holds `NA` (it used to turn the whole run's
+  correlations into 0). A non-finite value in a frame with positive weight
+  drops that frame from the correlations of pairs involving that voxel, the
+  rule the unweighted path already used; before, it made those correlations
+  0. Run pooling still weights each run by its length, zero-weight frames
+  included. Affected: weighted, confound or robust graphs with a constant or
+  near-constant voxel, or with any non-finite value in the data.
 * `cgb_smooth()` and `cgb_smooth_loro()` now stop with an error when the
   graph was built for a grid of a different shape from the image, or when
   its index arrays do not fit the image. Such a call used to write outside

@@ -52,6 +52,10 @@ struct SpatialKernel {
   size_t size() const { return weights.size(); }
 };
 
+// Relative tolerance below which a (residual) sum of squares is treated as
+// zero: a constant series, or one the nuisance model explains exactly.
+const double kVarTol = 1e-10;
+
 inline double clip_r(double r) {
   if (!std::isfinite(r)) {
     return 0.0;
@@ -75,7 +79,9 @@ inline double corr_from_sums(long double sx,
   long double vx = sxx / n - mx * mx;
   long double vy = syy / n - my * my;
   long double cov = sxy / n - mx * my;
-  if (vx <= 0.0L || vy <= 0.0L) {
+  // A series with no variance has no correlation. Round-off leaves a
+  // residue of order eps * (sxx / n), which must not count as variance.
+  if (vx <= kVarTol * (sxx / n) || vy <= kVarTol * (syy / n)) {
     return 0.0;
   }
   long double den = std::sqrt(vx * vy);
@@ -549,6 +555,19 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     }
   }
 
+  // Frames with positive weight per run; a frame of weight 0 is censored and
+  // must not enter any sum, even through 0 * NA.
+  std::vector<int> n_pos(K, 0);
+  for (int k = 0; k < K; ++k) {
+    int len = r_end[k] - r_start[k];
+    for (int t = 0; t < len; ++t) {
+      if (!has_proj[k] || Sw_ptr[k][t] > 0.0) ++n_pos[k];
+    }
+  }
+  // clean[k * N + mi]: every positive-weight frame of the run is finite, so
+  // the precomputed sums below are valid for that voxel.
+  std::vector<unsigned char> clean(static_cast<size_t>(K) * static_cast<size_t>(N), 1);
+
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static)
 #endif
@@ -558,6 +577,7 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
       int t0 = r_start[k];
       int t1 = r_end[k];
       long double sxx = 0.0L;
+      bool ok = true;
       if (has_proj[k]) {
         int pk = pcols[k];
         size_t off = p_offset[k];
@@ -565,9 +585,10 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
           gx[static_cast<size_t>(mi) * total_p + off + p] = 0.0;
         }
         for (int t = 0; t < (t1 - t0); ++t) {
-          int idx = lin + (t0 + t) * slice_xyz;
-          double xv = data[idx];
           double sw = Sw_ptr[k][t];
+          if (!(sw > 0.0)) continue;
+          double xv = data[lin + (t0 + t) * slice_xyz];
+          if (!R_finite(xv)) { ok = false; continue; }
           double xw = sw * xv;
           sxx += static_cast<long double>(xw) * xw;
           for (int p = 0; p < pk; ++p) {
@@ -577,14 +598,135 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
         }
       } else {
         for (int t = t0; t < t1; ++t) {
-          int idx = lin + t * slice_xyz;
-          double xv = data[idx];
+          double xv = data[lin + t * slice_xyz];
+          if (!R_finite(xv)) { ok = false; continue; }
           sxx += static_cast<long double>(xv) * xv;
         }
       }
       sxx_w[static_cast<size_t>(k) * static_cast<size_t>(N) + mi] = static_cast<double>(sxx);
+      clean[static_cast<size_t>(k) * static_cast<size_t>(N) + mi] = ok ? 1 : 0;
     }
   }
+
+  // Correlation of voxels mi and mj in run k after the weighted nuisance
+  // projection, over the frames with positive weight where both series are
+  // finite. As in the baseline builder, fewer than 3 such frames, or a series
+  // with no residual variance, give r = 0. One function serves the counting
+  // and filling passes so they cannot disagree.
+  auto run_r = [&](int mi, int mj, int lin, int n_lin, int k) -> double {
+    const int t0 = r_start[k];
+    const int len = r_end[k] - t0;
+    const size_t kN = static_cast<size_t>(k) * static_cast<size_t>(N);
+    const bool fast = clean[kN + mi] && clean[kN + mj];
+
+    if (!has_proj[k]) {
+      long double sxx = 0.0L, syy = 0.0L, sxy = 0.0L;
+      int n = 0;
+      for (int t = 0; t < len; ++t) {
+        double xi = data[lin + (t0 + t) * slice_xyz];
+        double xj = data[n_lin + (t0 + t) * slice_xyz];
+        if (!R_finite(xi) || !R_finite(xj)) continue;
+        sxy += static_cast<long double>(xi) * xj;
+        sxx += static_cast<long double>(xi) * xi;
+        syy += static_cast<long double>(xj) * xj;
+        ++n;
+      }
+      if (n < 3 || sxx <= 0.0L || syy <= 0.0L) return 0.0;
+      return clip_r(static_cast<double>(sxy / std::sqrt(sxx * syy)));
+    }
+
+    const int pk = pcols[k];
+    const double* Qk = Q_ptr[k];
+    const int qn = Q_nrow[k];
+    const double* swk = Sw_ptr[k];
+
+    if (fast) {
+      if (n_pos[k] < 3) return 0.0;
+      long double sxy = 0.0L;
+      for (int t = 0; t < len; ++t) {
+        double sw = swk[t];
+        if (!(sw > 0.0)) continue;
+        sxy += static_cast<long double>(sw * sw) *
+               data[lin + (t0 + t) * slice_xyz] * data[n_lin + (t0 + t) * slice_xyz];
+      }
+      const size_t offp = p_offset[k];
+      const double* gi = &gx[static_cast<size_t>(mi) * total_p + offp];
+      const double* gj = &gx[static_cast<size_t>(mj) * total_p + offp];
+      double dotg = 0.0;
+      for (int p = 0; p < pk; ++p) dotg += gi[p] * gj[p];
+      double sxx = sxx_w[kN + mi];
+      double syy = sxx_w[kN + mj];
+      double rxx = sxx - dot_self(gi, pk);
+      double ryy = syy - dot_self(gj, pk);
+      if (rxx <= kVarTol * sxx || ryy <= kVarTol * syy) return 0.0;
+      return clip_r((static_cast<double>(sxy) - dotg) / std::sqrt(rxx * ryy));
+    }
+
+    // A non-finite value in a positive-weight frame of either series: drop
+    // that frame for this pair and project on the remaining frames. The
+    // columns of Q restricted to those frames span the weighted design
+    // restricted to them, so re-orthonormalising them (modified Gram-Schmidt,
+    // dropping columns that become dependent) gives the projector.
+    std::vector<int> keep;
+    keep.reserve(len);
+    for (int t = 0; t < len; ++t) {
+      if (!(swk[t] > 0.0)) continue;
+      double xi = data[lin + (t0 + t) * slice_xyz];
+      double xj = data[n_lin + (t0 + t) * slice_xyz];
+      if (R_finite(xi) && R_finite(xj)) keep.push_back(t);
+    }
+    const int nD = static_cast<int>(keep.size());
+    if (nD < 3) return 0.0;
+    std::vector<double> xr(nD), yr(nD);
+    double sxx = 0.0, syy = 0.0;
+    for (int u = 0; u < nD; ++u) {
+      int t = keep[u];
+      xr[u] = swk[t] * data[lin + (t0 + t) * slice_xyz];
+      yr[u] = swk[t] * data[n_lin + (t0 + t) * slice_xyz];
+      sxx += xr[u] * xr[u];
+      syy += yr[u] * yr[u];
+    }
+    std::vector<double> basis;  // orthonormal columns, nD each
+    std::vector<double> col(nD);
+    for (int p = 0; p < pk; ++p) {
+      double norm0 = 0.0;
+      for (int u = 0; u < nD; ++u) {
+        col[u] = Qk[keep[u] + p * qn];
+        norm0 += col[u] * col[u];
+      }
+      norm0 = std::sqrt(norm0);
+      if (!(norm0 > 0.0)) continue;
+      const int nb = static_cast<int>(basis.size()) / nD;
+      for (int pass = 0; pass < 2; ++pass) {
+        for (int b = 0; b < nb; ++b) {
+          const double* q = &basis[static_cast<size_t>(b) * nD];
+          double a = 0.0;
+          for (int u = 0; u < nD; ++u) a += q[u] * col[u];
+          for (int u = 0; u < nD; ++u) col[u] -= a * q[u];
+        }
+      }
+      double norm = 0.0;
+      for (int u = 0; u < nD; ++u) norm += col[u] * col[u];
+      norm = std::sqrt(norm);
+      if (norm <= 1e-7 * norm0) continue;
+      for (int u = 0; u < nD; ++u) basis.push_back(col[u] / norm);
+    }
+    const int nb = static_cast<int>(basis.size()) / nD;
+    for (int b = 0; b < nb; ++b) {
+      const double* q = &basis[static_cast<size_t>(b) * nD];
+      double ax = 0.0, ay = 0.0;
+      for (int u = 0; u < nD; ++u) { ax += q[u] * xr[u]; ay += q[u] * yr[u]; }
+      for (int u = 0; u < nD; ++u) { xr[u] -= ax * q[u]; yr[u] -= ay * q[u]; }
+    }
+    double rxx = 0.0, ryy = 0.0, rxy = 0.0;
+    for (int u = 0; u < nD; ++u) {
+      rxx += xr[u] * xr[u];
+      ryy += yr[u] * yr[u];
+      rxy += xr[u] * yr[u];
+    }
+    if (rxx <= kVarTol * sxx || ryy <= kVarTol * syy) return 0.0;
+    return clip_r(rxy / std::sqrt(rxx * ryy));
+  };
 
   auto count_row = [&](int mi) -> int {
     int lin = mask_idx[mi] - 1;
@@ -611,53 +753,10 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
 
       for (int k = 0; k < K; ++k) {
         if (leave_out_run >= 0 && k == leave_out_run) continue;
-        int t0 = r_start[k];
-        int t1 = r_end[k];
-        long double sxy = 0.0L;
-        if (has_proj[k]) {
-          for (int t = 0; t < (t1 - t0); ++t) {
-            int ci = lin + (t0 + t) * slice_xyz;
-            int ni = n_lin + (t0 + t) * slice_xyz;
-            double w = Sw_ptr[k][t];
-            sxy += static_cast<long double>(w * w) * data[ci] * data[ni];
-          }
-          size_t offp = p_offset[k];
-          int pk = pcols[k];
-          const double* gi = &gx[static_cast<size_t>(mi) * total_p + offp];
-          const double* gj = &gx[static_cast<size_t>(mj) * total_p + offp];
-          double dotg = 0.0;
-          for (int p = 0; p < pk; ++p) {
-            dotg += gi[p] * gj[p];
-          }
-          double sxx = sxx_w[static_cast<size_t>(k) * static_cast<size_t>(N) + mi];
-          double syy = sxx_w[static_cast<size_t>(k) * static_cast<size_t>(N) + mj];
-          double num = static_cast<double>(sxy) - dotg;
-          double den_i = std::max(1e-12, sxx - dot_self(gi, pk));
-          double den_j = std::max(1e-12, syy - dot_self(gj, pk));
-          double den = std::sqrt(den_i * den_j);
-          if (den <= 0.0) continue;
-          double r = clip_r(num / den);
-          double z = 0.5 * std::log((1.0 + r) / (1.0 - r));
-          z_acc += static_cast<long double>(omega[k] * z);
-          w_acc += static_cast<long double>(omega[k]);
-        } else {
-          long double sxx = 0.0L, syy = 0.0L;
-          for (int t = t0; t < t1; ++t) {
-            int ci = lin + t * slice_xyz;
-            int ni = n_lin + t * slice_xyz;
-            double xi = data[ci];
-            double xj = data[ni];
-            sxy += static_cast<long double>(xi) * xj;
-            sxx += static_cast<long double>(xi) * xi;
-            syy += static_cast<long double>(xj) * xj;
-          }
-          double den = std::sqrt(static_cast<double>(sxx * syy));
-          if (den <= 0.0) continue;
-          double r = clip_r(static_cast<double>(sxy) / den);
-          double z = 0.5 * std::log((1.0 + r) / (1.0 - r));
-          z_acc += static_cast<long double>(omega[k] * z);
-          w_acc += static_cast<long double>(omega[k]);
-        }
+        double r = run_r(mi, mj, lin, n_lin, k);
+        double z = 0.5 * std::log((1.0 + r) / (1.0 - r));
+        z_acc += static_cast<long double>(omega[k] * z);
+        w_acc += static_cast<long double>(omega[k]);
       }
 
       if (w_acc <= 0.0L) continue;
@@ -729,53 +828,10 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
 
       for (int k = 0; k < K; ++k) {
         if (leave_out_run >= 0 && k == leave_out_run) continue;
-        int t0 = r_start[k];
-        int t1 = r_end[k];
-        long double sxy = 0.0L;
-        if (has_proj[k]) {
-          for (int t = 0; t < (t1 - t0); ++t) {
-            int ci = lin + (t0 + t) * slice_xyz;
-            int ni = n_lin + (t0 + t) * slice_xyz;
-            double w = Sw_ptr[k][t];
-            sxy += static_cast<long double>(w * w) * data[ci] * data[ni];
-          }
-          size_t offp = p_offset[k];
-          int pk = pcols[k];
-          const double* gi = &gx[static_cast<size_t>(mi) * total_p + offp];
-          const double* gj = &gx[static_cast<size_t>(mj) * total_p + offp];
-          double dotg = 0.0;
-          for (int p = 0; p < pk; ++p) {
-            dotg += gi[p] * gj[p];
-          }
-          double sxx = sxx_w[static_cast<size_t>(k) * static_cast<size_t>(N) + mi];
-          double syy = sxx_w[static_cast<size_t>(k) * static_cast<size_t>(N) + mj];
-          double num = static_cast<double>(sxy) - dotg;
-          double den_i = std::max(1e-12, sxx - dot_self(gi, pk));
-          double den_j = std::max(1e-12, syy - dot_self(gj, pk));
-          double den = std::sqrt(den_i * den_j);
-          if (den <= 0.0) continue;
-          double r = clip_r(num / den);
-          double z = 0.5 * std::log((1.0 + r) / (1.0 - r));
-          z_acc += static_cast<long double>(omega[k] * z);
-          w_acc += static_cast<long double>(omega[k]);
-        } else {
-          long double sxx = 0.0L, syy = 0.0L;
-          for (int t = t0; t < t1; ++t) {
-            int ci = lin + t * slice_xyz;
-            int ni = n_lin + t * slice_xyz;
-            double xi = data[ci];
-            double xj = data[ni];
-            sxy += static_cast<long double>(xi) * xj;
-            sxx += static_cast<long double>(xi) * xi;
-            syy += static_cast<long double>(xj) * xj;
-          }
-          double den = std::sqrt(static_cast<double>(sxx * syy));
-          if (den <= 0.0) continue;
-          double r = clip_r(static_cast<double>(sxy) / den);
-          double z = 0.5 * std::log((1.0 + r) / (1.0 - r));
-          z_acc += static_cast<long double>(omega[k] * z);
-          w_acc += static_cast<long double>(omega[k]);
-        }
+        double r = run_r(mi, mj, lin, n_lin, k);
+        double z = 0.5 * std::log((1.0 + r) / (1.0 - r));
+        z_acc += static_cast<long double>(omega[k] * z);
+        w_acc += static_cast<long double>(omega[k]);
       }
 
       if (w_acc <= 0.0L) continue;
