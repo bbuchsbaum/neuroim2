@@ -111,7 +111,8 @@ Imports:
   ggplot2,
   magrittr,
   grid,
-  patchwork
+  patchwork,
+  scales
 Suggests:
     testthat,
     covr,

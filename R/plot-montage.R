@@ -173,17 +173,20 @@ plot_montage <- function(
     head_in <- title_block_height(title, subtitle)
     cap_in <- if (is.null(caption)) 0 else 0.28
     cb_in <- if (show_cbar) 0.8 else 0
-    avail_w <- max(ds[1] - 0.5 - cb_in, 1)
-    avail_h <- max(ds[2] - 0.5 - head_in - cap_in, 1)
+    mg <- figure_margin(ds)
+    avail_w <- max(ds[1] - 2 * mg - cb_in, 1)
+    avail_h <- max(ds[2] - 2 * mg - head_in - cap_in, 1)
     tile_aspect <- xw / yw
     nc <- if (is.null(user_ncol)) auto_ncol(length(facets), tile_aspect, avail_w / avail_h) else user_ncol
     nc <- max(1L, min(as.integer(nc), length(facets)))
     nr <- ceiling(length(facets) / nc)
+    # In-tile text follows the same size rule as the other slice figures.
+    lsz <- label_size * tile_text_scale(min(avail_h / nr, avail_w / nc / tile_aspect))
     # Raise the top of the tiles when the crop margin is too small for the
     # slice labels at this size, so they sit above the anatomy, not on it.
     fg_top <- attr(window, "fg_top")
     extra <- if (oriented_input && !is.null(fg_top)) {
-      label_headroom(xw, yw, window$ylim[2L] - fg_top, label_size,
+      label_headroom(xw, yw, window$ylim[2L] - fg_top, lsz,
                      w_max = avail_w / nc, h_max = avail_h / nr, boxed = FALSE)
     } else 0
     ylim <- c(window$ylim[1L], window$ylim[2L] + extra)
@@ -194,11 +197,12 @@ plot_montage <- function(
     block_h <- block_w / grid_aspect
     spare_w <- max(avail_w - block_w, 0)
     spare_h <- max(avail_h - block_h, 0)
-    margins <- 72 * c(0.25 + spare_h / 2, 0.25 + spare_w / 2 + cb_in,
-                      0.25 + spare_h / 2, 0.25 + spare_w / 2)
+    margins <- 72 * c(mg + spare_h / 2, mg + spare_w / 2 + cb_in,
+                      mg + spare_h / 2, mg + spare_w / 2)
 
     p <- ggplot2::ggplot(df, ggplot2::aes(x, y)) +
-      ggplot2::geom_raster(ggplot2::aes(fill = value), interpolate = interp_bg) +
+      geom_neuro_raster(ggplot2::aes(fill = value), interpolate = interp_bg,
+                        upsample = interp_bg && oriented_input) +
       ggplot2::facet_wrap(~ z, ncol = nc, scales = "fixed") +
       scale_fill_neuro(cmap = cmap, limits = lim, na.value = tokens$tile, guide = "none")
 
@@ -207,28 +211,28 @@ plot_montage <- function(
         ggplot2::geom_text(data = halo_offsets(lab_df, off),
                            ggplot2::aes(x = x, y = y, label = label),
                            inherit.aes = FALSE, hjust = 0, vjust = 1,
-                           colour = tokens$tile, alpha = 0.85, size = label_size) +
+                           colour = tokens$tile, alpha = 0.85, size = lsz) +
         ggplot2::geom_text(data = lab_df, ggplot2::aes(x = x, y = y, label = label),
                            inherit.aes = FALSE, hjust = 0, vjust = 1,
-                           colour = tokens$tile_fg, size = label_size)
+                           colour = tokens$tile_fg, size = lsz)
       if (isTRUE(annotate) && !is.null(first_oriented)) {
         ol <- first_oriented$labels
         or_df <- data.frame(
           z = facets[[1L]],
           x = c(window$xlim[1] + pad * 0.8, window$xlim[2] - pad * 0.8),
-          y = mean(window$ylim),
+          y = window$ylim[1] + pad * 0.6,
           label = c(ol[["left"]], ol[["right"]]),
           hjust = c(0, 1)
         )
         p <- p +
           ggplot2::geom_text(data = halo_offsets(or_df, off),
                              ggplot2::aes(x = x, y = y, label = label, hjust = hjust),
-                             inherit.aes = FALSE, vjust = 0.5, fontface = "bold",
-                             colour = tokens$tile, alpha = 0.85, size = label_size * 1.1) +
+                             inherit.aes = FALSE, vjust = 0, fontface = "bold",
+                             colour = tokens$tile, alpha = 0.85, size = lsz * 1.1) +
           ggplot2::geom_text(data = or_df,
                              ggplot2::aes(x = x, y = y, label = label, hjust = hjust),
-                             inherit.aes = FALSE, vjust = 0.5, fontface = "bold",
-                             colour = tokens$tile_fg, size = label_size * 1.1)
+                             inherit.aes = FALSE, vjust = 0, fontface = "bold",
+                             colour = tokens$tile_fg, size = lsz * 1.1)
       }
       p <- p + ggplot2::coord_fixed(xlim = window$xlim, ylim = ylim, expand = FALSE)
     } else {
@@ -242,8 +246,8 @@ plot_montage <- function(
     # The family's shared colorbar, inset just right of the tile block
     # (positions in inches on the canvas, converted to npc).
     if (show_cbar) {
-      x_r <- 0.25 + spare_w / 2 + block_w
-      y_b <- 0.25 + spare_h / 2 + cap_in
+      x_r <- mg + spare_w / 2 + block_w
+      y_b <- mg + spare_h / 2 + cap_in
       bar_h <- min(block_h * 0.5, 3)
       p <- p + patchwork::inset_element(
         cbar,

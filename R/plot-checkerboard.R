@@ -178,7 +178,7 @@ plot_checkerboard <- function(
     chk <- wgt * chk + (1 - wgt) * o$mat
     if (isTRUE(mask_background) && any(o_in$mat > 0)) chk[o_in$mat <= 0] <- NA_real_
     o$mat <- chk
-    neuro_tile(o, bg_lim = c(0, 1), bg_cmap = cmap, window = window,
+    neuro_tile(o, bg_lim = c(0, 1), bg_cmap = cmap, window = window, upsample = FALSE,
                label = slice_world_label(bgvol, z, along),
                orient = if (isTRUE(annotate) && k == 1L) orientation_letters(o) else NULL,
                tokens = tokens, interpolate = isTRUE(interpolate),
