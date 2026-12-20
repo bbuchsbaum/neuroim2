@@ -9,7 +9,9 @@ cgb_smooth(x, graph, passes = 1L, lambda = 1)
 \arguments{
 \item{x}{A \code{\linkS4class{NeuroVec}} (4D) or \code{\linkS4class{NeuroVol}} (3D).}
 
-\item{graph}{Graph list returned by \code{\link{cgb_make_graph}}.}
+\item{graph}{Graph list returned by \code{\link{cgb_make_graph}}. It must
+have been built on the spatial grid of \code{x}; a graph for a grid of
+another shape is an error.}
 
 \item{passes}{Number of smoothing passes (>=1). Each pass multiplies by
 \code{W}; if \code{lambda < 1} a simple diffusion blend

@@ -49,7 +49,12 @@ returns a list of graphs where run \code{u} excludes its own correlations.}
 \item{run_weights}{Optional numeric weights per run used in Fisher-z pooling.
 Defaults to \eqn{n_k - 3} (usable frames minus three) when omitted.}
 
-\item{add_self}{Logical; always inject a tiny self-edge before normalization.}
+\item{add_self}{Logical; always inject a tiny self-edge (weight
+\code{1e-12} before normalization), so that a voxel with no usable
+neighbor keeps its own value. With \code{TRUE} the center voxel is not
+otherwise a candidate neighbor. With \code{FALSE} no self-edge is added
+and the center voxel instead competes as an ordinary neighbor with
+correlation 1, so it receives a large weight.}
 
 \item{time_weights}{Optional list (or single vector) of per-run time weights
 \eqn{w_t \in [0,1]} applied before correlation estimation. An intercept is
