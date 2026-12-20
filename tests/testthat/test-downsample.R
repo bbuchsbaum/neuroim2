@@ -53,7 +53,17 @@ test_that("downsample updates 4D affine consistently with new spacing", {
   )
 
   nvec_down <- downsample(nvec, spacing = c(4, 4, 4))
-  expected_trans <- rescale_affine(affine, c(20, 30, 40), c(4, 4, 4), c(10, 15, 20))
+  # Expectation changed after the 2026-12-20 audit (SPACES-1 / RESAMPLE-3).
+  # This test used to compare against rescale_affine(), which pins the centre
+  # voxel of the grid and is half a source voxel off for box averaging. Each
+  # output voxel is the mean of a 2x2x2 block, so the first output voxel sits
+  # at input voxel (0.5, 0.5, 0.5): world (2*0.5 - 20, -2*0.5 + 10, 2*0.5 + 30).
+  expected_trans <- matrix(c(
+    0, 4, 0, -19,
+    -4, 0, 0, 9,
+    0, 0, 4, 31,
+    0, 0, 0, 1
+  ), nrow = 4, byrow = TRUE)
 
   expect_equal(trans(nvec_down), expected_trans, tolerance = 1e-6)
   expect_equal(voxel_sizes(trans(nvec_down)), c(4, 4, 4), tolerance = 1e-6)
@@ -274,7 +284,15 @@ test_that("downsample updates 3D affine consistently with new spacing", {
   )
 
   vol_down <- downsample(vol, spacing = c(3, 3, 3))
-  expected_trans <- rescale_affine(affine, c(20, 30, 40), c(3, 3, 3), c(10, 15, 20))
+  # Expectation changed after the 2026-12-20 audit (SPACES-1 / RESAMPLE-3); see
+  # the 4D test above. First 2x2x2 block centre is input voxel (0.5, 0.5, 0.5):
+  # world (1.5*0.5 - 40, -1.5*0.5 + 25, 1.5*0.5 + 5).
+  expected_trans <- matrix(c(
+    0, 0, 3, -39.25,
+    0, -3, 0, 24.25,
+    3, 0, 0, 5.75,
+    0, 0, 0, 1
+  ), nrow = 4, byrow = TRUE)
 
   expect_equal(trans(vol_down), expected_trans, tolerance = 1e-6)
   expect_equal(voxel_sizes(trans(vol_down)), c(3, 3, 3), tolerance = 1e-6)
@@ -603,7 +621,14 @@ test_that("downsample SparseNeuroVec updates affine and spacing consistently", {
   svec <- make_sparse_neurovec(coords, values, spacing = c(2, 2, 2), trans = affine)
 
   out <- downsample(svec, spacing = c(4, 4, 4))
-  expected_trans <- rescale_affine(affine, c(4, 4, 4), c(4, 4, 4), c(2, 2, 2))
+  # Expectation changed after the 2026-12-20 audit (SPACES-1 / RESAMPLE-3); see
+  # the dense 4D test above. Same affine, same 2x2x2 blocks.
+  expected_trans <- matrix(c(
+    0, 4, 0, -19,
+    -4, 0, 0, 9,
+    0, 0, 4, 31,
+    0, 0, 0, 1
+  ), nrow = 4, byrow = TRUE)
 
   expect_equal(spacing(out), c(4, 4, 4))
   expect_equal(trans(out), expected_trans, tolerance = 1e-6)

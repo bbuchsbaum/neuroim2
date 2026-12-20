@@ -21,7 +21,8 @@ bilateral_filter_4d(
 
 \item{mask}{An optional \code{\linkS4class{LogicalNeuroVol}} or \code{\linkS4class{NeuroVol}}
 specifying the spatial region to process. If omitted, the entire spatial
-extent is processed.}
+extent is processed. It must be in the spatial space of \code{vec} (same
+dimensions and affine).}
 
 \item{spatial_sigma}{Numeric; standard deviation of the spatial Gaussian (default 2).}
 

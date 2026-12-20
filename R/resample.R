@@ -7,21 +7,27 @@ NULL
 #' @description Methods for resampling neuroimaging objects to different spaces and dimensions
 NULL
 
+#' Header handed to NiftyReg for a resample source or target
+#'
+#' The geometry goes in the sform, which holds the whole 4 x 4 affine. The
+#' qform is switched off: a quaternion with three voxel sizes can only describe
+#' a rotation with scaling, so for an affine with shear (non-orthogonal axes)
+#' it describes a different grid, and RNifti prefers it when both are set.
+#'
+#' @param hd A header list from \code{as_nifti_header()} (dimensions, pixdim).
+#' @param tmat The 4 x 4 voxel-to-world affine of the image.
 #' @keywords internal
 #' @noRd
 #' @importFrom RNifti niftiHeader
-convert_hd <- function(hd) {
-  hdr_targ <- RNifti::niftiHeader(list(
+convert_hd <- function(hd, tmat) {
+  RNifti::niftiHeader(list(
     pixdim=hd$pixdim,
     dim=hd$dimensions,
-    qform_code=hd$qform_code,
-    quatern_b=hd$quaternion[1],
-    quatern_c=hd$quaternion[2],
-    quatern_d=hd$quaternion[3],
-    qoffset_x=hd$qoffset[1],
-    qoffset_y=hd$qoffset[2],
-    qoffset_z=hd$qoffset[3]))
-  hdr_targ
+    qform_code=0L,
+    sform_code=2L,
+    srow_x=tmat[1, ],
+    srow_y=tmat[2, ],
+    srow_z=tmat[3, ]))
 }
 
 #' @keywords internal
@@ -94,8 +100,8 @@ setMethod(f="resample", signature=signature("NeuroVol", "NeuroVol"),
             hd_target <- as_nifti_header(target, file_name="target.nii", data_type="FLOAT")
             hd_source <- as_nifti_header(source, file_name="source.nii", data_type="FLOAT")
 
-            hdt <- convert_hd(hd_target)
-            hds <- convert_hd(hd_source)
+            hdt <- convert_hd(hd_target, trans(target))
+            hds <- convert_hd(hd_source, trans(source))
 
             src <- RNifti::asNifti(as.array(source), reference=hds)
             targ <- RNifti::asNifti(as.array(target), reference=hdt)
