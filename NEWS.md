@@ -229,6 +229,15 @@ earlier versions returned.
   centred within its half-width of a face used to have those weights wrapped
   onto the opposite face (or the next row) of the volume, or failed for a
   corner. Affected: kernels embedded near a face.
+* `cluster_searchlight_series()` now measures the distance between cluster
+  centroids in mm, as `radius` is documented. It used voxel units, so on
+  3 mm data a 3 mm radius reached three voxels, and on anisotropic voxels
+  the `k` nearest clusters were the nearest in voxel counts, not in space.
+  The seed cluster is now always the first column (with `radius` the
+  neighbours came back in cluster order, so this held only for cluster 1),
+  and the other clusters follow by increasing distance. Affected: `radius`
+  results on any grid that is not 1 mm isotropic, `k` results on
+  anisotropic grids, and any code that relied on column order with `radius`.
 
 # neuroim2 0.19.1
 
