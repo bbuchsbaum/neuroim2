@@ -2,10 +2,19 @@
 % Please edit documentation in R/nifti_extensions.R
 \name{extension}
 \alias{extension}
+\alias{extension,NeuroObj,numeric-method}
+\alias{extension,FileMetaInfo,numeric-method}
+\alias{extension,ANY,ANY-method}
 \alias{extension,NiftiExtensionList,numeric-method}
 \title{Get Extension by Code}
 \usage{
 extension(x, ecode)
+
+\S4method{extension}{NeuroObj,numeric}(x, ecode)
+
+\S4method{extension}{FileMetaInfo,numeric}(x, ecode)
+
+\S4method{extension}{ANY,ANY}(x, ecode)
 
 \S4method{extension}{NiftiExtensionList,numeric}(x, ecode)
 }

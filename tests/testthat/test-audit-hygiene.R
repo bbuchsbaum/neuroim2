@@ -52,3 +52,46 @@ test_that("ClusteredNeuroVec x[,,,t] takes one or several time points and x[] gi
   expect_equal(cv[], want)
   expect_error(cv[, , , 4], "time points")
 })
+
+test_that("extensions(), extension() and has_extensions() work on images and headers (HEALTH-12)", {
+  vol <- DenseNeuroVol(array(as.numeric(1:8), c(2L, 2L, 2L)), NeuroSpace(c(2L, 2L, 2L)))
+  path <- tempfile(fileext = ".nii")
+  ext <- list(NiftiExtension(6L, "first"), NiftiExtension(4L, "<AFNI_attributes/>"))
+  hdr <- as_nifti_header(vol, path, extensions = ext, data_type = "DOUBLE")
+  con <- file(path, "wb")
+  write_nifti_header(hdr, con, close = FALSE)
+  writeBin(as.numeric(1:8), con, size = 8)
+  close(con)
+
+  v <- read_vol(path)
+  e <- extensions(v)
+  expect_s4_class(e, "NiftiExtensionList")
+  expect_equal(vapply(as.list(e), function(z) z@ecode, integer(1)), c(6L, 4L))
+  expect_equal(parse_extension(e[[1]]), "first")
+  expect_true(has_extensions(v))
+  expect_equal(length(extension(v, 4)), 1L)
+  expect_equal(extension(v, 4)[[1]]@ecode, 4L)
+  h <- read_header(path)
+  expect_equal(length(extensions(h)), 2L)
+  expect_true(has_extensions(h))
+  expect_equal(length(extension(h, 6)), 1L)
+
+  plain <- tempfile(fileext = ".nii")
+  write_vol(vol, plain)
+  expect_equal(length(extensions(read_vol(plain))), 0L)
+  expect_false(has_extensions(read_vol(plain)))
+})
+
+test_that("neuroim2 does not break RNifti's accessors for RNifti images (HEALTH-13)", {
+  img <- RNifti::asNifti(array(as.numeric(1:24), c(2L, 3L, 4L)))
+  expect_equal(ndim(img), RNifti::ndim(img))
+  expect_equal(origin(img), RNifti::origin(img))
+  expect_equal(extensions(img), RNifti::extensions(img))
+})
+
+test_that("the package namespace does not import all of RNifti (HEALTH-13)", {
+  imports_env <- parent.env(asNamespace("neuroim2"))
+  # readNifti is never used unqualified; with import(RNifti) it was imported
+  expect_false(exists("readNifti", envir = imports_env, inherits = FALSE))
+  expect_true(exists("asNifti", envir = imports_env, inherits = FALSE))
+})

@@ -3,12 +3,18 @@
 \name{has_extensions}
 \alias{has_extensions}
 \alias{has_extensions,NiftiExtensionList-method}
+\alias{has_extensions,NeuroObj-method}
+\alias{has_extensions,FileMetaInfo-method}
 \alias{has_extensions,list-method}
 \title{Check if Extensions are Present}
 \usage{
 has_extensions(x)
 
 \S4method{has_extensions}{NiftiExtensionList}(x)
+
+\S4method{has_extensions}{NeuroObj}(x)
+
+\S4method{has_extensions}{FileMetaInfo}(x)
 
 \S4method{has_extensions}{list}(x)
 }

@@ -194,3 +194,20 @@ as_nifti <- function(x, xform_code = 1L) {
 asNifti.NeuroObj <- function(x, reference = NULL, ..., xform_code = 1L) {
   as_nifti(x, xform_code = xform_code)
 }
+
+# RNifti exports ndim() and origin() too. neuroim2's generics of the same
+# name mask them once neuroim2 is attached, so an object neither package's
+# methods know here (an RNifti niftiImage, a plain array) is handed to
+# RNifti's function rather than failing to dispatch (HEALTH-13).
+
+#' @details For any other object (an RNifti \code{niftiImage}, say),
+#'   \code{ndim()} returns \code{RNifti::ndim(x)}.
+#' @rdname ndim-methods
+#' @export
+setMethod("ndim", "ANY", function(x, ...) RNifti::ndim(x))
+
+#' @details For any other object (an RNifti \code{niftiImage}, say),
+#'   \code{origin()} returns \code{RNifti::origin(x)}, the voxel origin.
+#' @rdname origin-methods
+#' @export
+setMethod("origin", "ANY", function(x) RNifti::origin(x))
