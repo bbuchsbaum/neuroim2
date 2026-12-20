@@ -42,13 +42,82 @@ test_that("prune_local_maxima_cpp() rejects a coordinate matrix without 1-3 colu
 
 test_that("conn_comp() on a plateau does not compare every voxel with every other", {
   skip_on_cran()
-  # 40,000 equal values within one 15 mm cell: the old scan made n^2 = 1.6e9
-  # comparisons (several seconds even optimised); the bucket maximum makes it
+  # 80,000 equal values within one 15 mm cell: the old scan made n^2 = 6.4e9
+  # comparisons (about 6 s optimised); the bucket maximum makes it
   # linear. The margin is two orders of magnitude.
   prune <- get("prune_local_maxima_cpp", envir = asNamespace("neuroim2"))
-  n <- 40000
+  n <- 80000
   cs <- cbind(seq(0, 10, length.out = n), 0, 0)
   el <- system.time(res <- prune(cs, rep(1, n), 15))[["elapsed"]]
   expect_identical(res, seq_len(n))
   expect_lt(el, 1.5)
+})
+
+# ---------------------------------------------------------------------------
+# PERF-10: compiled code that asked for a writable pointer to `x@.Data` made R
+# duplicate the whole image. Counted with Rprofmem: allocations at least as
+# large as `bytes` made while `expr` runs.
+# ---------------------------------------------------------------------------
+
+n_big_allocs <- function(expr, bytes) {
+  f <- tempfile(fileext = ".prof")
+  on.exit(unlink(f), add = TRUE)
+  utils::Rprofmem(f, threshold = bytes - 1)
+  force(expr)
+  utils::Rprofmem(NULL)
+  if (!file.exists(f)) return(0L)
+  lines <- readLines(f)
+  sum(grepl("^[0-9]+ ?:", lines))
+}
+
+test_that("mean(<DenseNeuroVec>) equals rowMeans of the voxel-by-time matrix", {
+  set.seed(3)
+  d <- c(5L, 4L, 3L, 7L)
+  a <- array(stats::rnorm(prod(d)) * 1e3, d)
+  a[c(2, 40, 41)] <- NA
+  a[50] <- NaN
+  a[60] <- Inf
+  vec <- DenseNeuroVec(a, NeuroSpace(d))
+  M <- matrix(a, prod(d[1:3]), d[4])
+  for (narm in c(FALSE, TRUE)) {
+    got <- as.vector(as.array(mean(vec, na.rm = narm)))
+    ref <- apply(M, 1, function(r) mean(r, na.rm = narm))
+    expect_equal(got, ref, tolerance = 1e-12)
+    expect_identical(got, unname(rowMeans(M, na.rm = narm)))
+  }
+  # A row with no non-missing value is NaN under na.rm = TRUE, as in rowMeans().
+  a2 <- array(1, c(2, 1, 1, 3)); a2[1, 1, 1, ] <- NA
+  v2 <- DenseNeuroVec(a2, NeuroSpace(c(2L, 1L, 1L, 3L)))
+  expect_identical(as.vector(as.array(mean(v2, na.rm = TRUE))), c(NaN, 1))
+  # Single volume and integer storage.
+  v1 <- DenseNeuroVec(array(1:24 + 0, c(2, 3, 4, 1)), NeuroSpace(c(2L, 3L, 4L, 1L)))
+  expect_identical(as.vector(as.array(mean(v1))), as.numeric(1:24))
+})
+
+test_that("mean(), gaussian_blur() and series() do not duplicate a dense image", {
+  skip_on_cran()
+  skip_if_not(capabilities("profmem"))
+  set.seed(4)
+  d4 <- c(24L, 24L, 16L, 30L)
+  vec <- DenseNeuroVec(array(stats::rnorm(prod(d4)), d4), NeuroSpace(d4))
+  payload4 <- 8 * prod(d4)
+  expect_identical(n_big_allocs(mean(vec), payload4), 0L)
+  expect_identical(n_big_allocs(series(vec, 1:50), payload4), 0L)
+  # The blurred result is itself one payload; nothing else may be.
+  expect_identical(n_big_allocs(gaussian_blur(vec, sigma = 2, window = 2), payload4), 1L)
+
+  d3 <- c(40L, 40L, 30L)
+  vol <- NeuroVol(array(stats::rnorm(prod(d3)), d3), NeuroSpace(d3))
+  expect_identical(n_big_allocs(gaussian_blur(vol, sigma = 2, window = 2), 8 * prod(d3)), 1L)
+})
+
+test_that("gaussian_blur() of integer-stored data equals that of the same data as double", {
+  d3 <- c(9L, 8L, 7L)
+  ai <- array(seq_len(prod(d3)) %% 11L, d3)
+  sp <- NeuroSpace(d3, c(2, 2, 3))
+  out_d <- gaussian_blur(NeuroVol(ai + 0, sp), sigma = 2, window = 2)
+  expect_identical(
+    as.array(neuroim2:::gaussian_blur_sep_cpp(ai, integer(0), 2L, 2, c(2, 2, 3), TRUE, TRUE)),
+    as.array(neuroim2:::gaussian_blur_sep_cpp(ai + 0, integer(0), 2L, 2, c(2, 2, 3), TRUE, TRUE)))
+  expect_true(all(is.finite(as.array(out_d))))
 })

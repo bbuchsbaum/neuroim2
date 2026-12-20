@@ -398,10 +398,17 @@ setMethod(f="Summary", signature=signature(x="DenseNeuroVol"),
 #' @export
 setMethod("mean", signature(x = "DenseNeuroVec"), function(x, ..., na.rm = FALSE) {
   d <- dim(x)
-  # .rowMeans takes the dimensions as arguments, so nothing is reshaped and
-  # nothing is copied; matrix() duplicated the entire payload first.
-  DenseNeuroVol(.rowMeans(x@.Data, prod(d[1:3]), d[4], na.rm = na.rm),
-                drop_dim(space(x)))
+  dat <- x@.Data
+  # Both forms take the dimensions as arguments, so nothing is reshaped.
+  # .rowMeans() still duplicates the payload: `x@.Data` is an ALTREP wrapper
+  # sharing the image, and .rowMeans() asks for a writable pointer.
+  # row_means_ro() reads it in place with the same arithmetic.
+  m <- if (is.double(dat)) {
+    row_means_ro(dat, prod(d[1:3]), d[4], isTRUE(na.rm))
+  } else {
+    .rowMeans(dat, prod(d[1:3]), d[4], na.rm = na.rm)
+  }
+  DenseNeuroVol(m, drop_dim(space(x)))
 })
 
 #' @rdname mean-methods

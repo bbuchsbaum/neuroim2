@@ -55,12 +55,12 @@ fast_multilayer_laplacian_enhancement_masked <- function(img, mask, k = 2L, patc
     .Call(`_neuroim2_fast_multilayer_laplacian_enhancement_masked`, img, mask, k, patch_size, search_radius, h, mapping_params, use_normalization_free)
 }
 
-gaussian_blur_sep_cpp <- function(arr, mask_idx, window, sigma, spacing, normalize = TRUE, full_mask = FALSE) {
-    .Call(`_neuroim2_gaussian_blur_sep_cpp`, arr, mask_idx, window, sigma, spacing, normalize, full_mask)
+gaussian_blur_sep_cpp <- function(arr_in, mask_idx, window, sigma, spacing, normalize = TRUE, full_mask = FALSE) {
+    .Call(`_neuroim2_gaussian_blur_sep_cpp`, arr_in, mask_idx, window, sigma, spacing, normalize, full_mask)
 }
 
-gaussian_blur_sep_4d_cpp <- function(arr, mask_idx, window, sigma, spacing, normalize = TRUE, full_mask = FALSE) {
-    .Call(`_neuroim2_gaussian_blur_sep_4d_cpp`, arr, mask_idx, window, sigma, spacing, normalize, full_mask)
+gaussian_blur_sep_4d_cpp <- function(arr_in, mask_idx, window, sigma, spacing, normalize = TRUE, full_mask = FALSE) {
+    .Call(`_neuroim2_gaussian_blur_sep_4d_cpp`, arr_in, mask_idx, window, sigma, spacing, normalize, full_mask)
 }
 
 indexToGridCpp <- function(idx, array_dim) {
@@ -177,6 +177,10 @@ series_gather_dense <- function(data, dim, coords) {
 
 series_gather_sparse <- function(data, mapped) {
     .Call(`_neuroim2_series_gather_sparse`, data, mapped)
+}
+
+row_means_ro <- function(data, nrow, ncol, na_rm) {
+    .Call(`_neuroim2_row_means_ro`, data, nrow, ncol, na_rm)
 }
 
 sphere_offsets_cpp <- function(radius, spacing) {
