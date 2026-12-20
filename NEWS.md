@@ -235,6 +235,15 @@ earlier versions returned.
   dimensions of `vol`, and when `vol` is not a `NeuroVol`. A larger mask
   wrote past the end of the output and could crash R; a smaller one filtered
   the wrong voxels.
+* `gaussian_blur()`, `bilateral_filter()`, `guided_filter()`,
+  `enhance_stat_map()` and `bilateral_filter_4d()` now stop with an error
+  when `mask` has the image's dimensions but a different affine (for example
+  a reversed x axis, another voxel size or another origin), and the 3-D
+  results keep the image's space. The mask's voxels were applied by index
+  regardless, and the 3-D results were given the mask's space, so the
+  smoothed image was silently relabelled with the mask's geometry.
+  Affected: calls with a mask whose affine differs from the image's by more
+  than a relative 1e-4; resample such a mask to the image first.
 * `Kernel()` now evaluates `FUN` at the documented distance, from the centre
   of each voxel to the centre of the kernel in the units of `vdim`. Every
   offset used to be pulled 0.5 units toward the centre on each axis whatever

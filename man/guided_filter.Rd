@@ -14,8 +14,8 @@ guided_filter(vol, radius = 4, epsilon = 0.7^2, mask = NULL)
 \item{epsilon}{A numeric value specifying the regularization parameter. It controls
 the degree of smoothing and edge preservation. Default is 0.49 (0.7^2).}
 
-\item{mask}{Optional \code{\linkS4class{NeuroVol}} with the same dimensions as
-\code{vol}. Non-zero voxels are filtered; the others are neither read nor
+\item{mask}{Optional \code{\linkS4class{NeuroVol}} in the same space as
+\code{vol} (same dimensions and affine). Non-zero voxels are filtered; the others are neither read nor
 filtered and are 0 in the result. If \code{NULL} (the default) every voxel
 is filtered, and voxels whose value is 0 are treated as data.}
 }
