@@ -4,11 +4,14 @@
 \alias{not-methods}
 \alias{!,DenseNeuroVol-method}
 \alias{!,SparseNeuroVol-method}
+\alias{!,NeuroVec-method}
 \title{Logical Negation for Neuroimaging Volumes}
 \usage{
 \S4method{!}{DenseNeuroVol}(x)
 
 \S4method{!}{SparseNeuroVol}(x)
+
+\S4method{!}{NeuroVec}(x)
 }
 \arguments{
 \item{x}{A neuroimaging volume object.}
@@ -20,6 +23,10 @@ A \code{\linkS4class{LogicalNeuroVol}}.
 Logical negation (\code{!}) for neuroimaging volumes. Returns a
   \code{\linkS4class{LogicalNeuroVol}} where non-zero voxels become
   \code{FALSE} and zero voxels become \code{TRUE}.
+}
+\details{
+\code{!} on a \code{NeuroVec} returns a plain logical 4-D
+  array, as it always has for a \code{DenseNeuroVec}.
 }
 \examples{
 sp <- NeuroSpace(c(5L, 5L, 5L), c(1, 1, 1))

@@ -343,7 +343,15 @@ DenseNeuroVec <- function(data, space, label = "none", volume_labels = character
 
 		dim(data) <- dim(space)
 	} else if (is.vector(data) || length(dim(data)) == 1) {
+	  if (length(data) != prod(dim(space))) {
+	    cli::cli_abort("{.arg data} has {length(data)} value{?s} but the space has {prod(dim(space))}.")
+	  }
 	  data <- array(data, dim(space))
+	}
+
+	if (!.dims_match_space(data, space)) {
+	  cli::cli_abort(c("The dimensions of {.arg data} do not match the space.",
+	                   "i" = "{.arg data} is {.val {dim(data)}}; the space is {.val {dim(space)}}."))
 	}
 
 	volume_labels <- .normalize_volume_labels(volume_labels, dim(space)[4])
@@ -703,7 +711,7 @@ setMethod("series", signature(x="NeuroVec", i="matrix"),
 			}
 
 		  d4 <- dim(x)[4]
-		  expanded <- i[rep(1:nrow(i), each=d4),]
+		  expanded <- i[rep(seq_len(nrow(i)), each=d4), , drop = FALSE]
 		  expanded <- cbind(expanded, 1:d4)
 	    vec <- x[expanded]
 	    matrix(vec, d4, nrow(i))
@@ -792,7 +800,7 @@ setMethod(f="series", signature(x="NeuroVec", i="integer"),
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
               ret <- x[i,j,k,]
-              if (isTRUE(drop)) base::drop(ret) else ret
+              if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
             }
           })
 
@@ -859,7 +867,7 @@ setMethod(f="series", signature=signature(x="DenseNeuroVec", i="integer"),
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
               ret <- x[i,j,k,]
-              if (isTRUE(drop)) base::drop(ret) else ret
+              if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
             }
           })
 
@@ -872,7 +880,7 @@ setMethod("series", signature(x="NeuroVec", i="numeric"),
 		  if (missing(j) && missing(k)) {
 			  callGeneric(x,as.integer(i), drop=drop)
 		  } else {
-		    callGeneric(x,as.integer(i), as.integer(j), as.integer(k))
+		    callGeneric(x,as.integer(i), as.integer(j), as.integer(k), drop=drop)
 		  }
 		})
 
@@ -884,7 +892,7 @@ setMethod("series", signature(x="NeuroVec", i="numeric"),
 #' @export
 setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
           def=function(x, i, j, k, drop=TRUE) {
-            mat <- if (missing(j) && missing(k)) {
+            if (missing(j) && missing(k)) {
               # arrayInd() wraps an index past the end onto another voxel
               .check_voxel_index(i, x)
               vdim <- dim(x)[1:3]
@@ -896,12 +904,12 @@ setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
               if (length(i) != 1 || length(j) != 1 || length(k) != 1) {
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
+              # Returns the bare series, not an ROIVec (VEC-18 j); pinned by
+              # test-neurovec-regressions.R ("series_roi accepts j/k with drop
+              # flag") and left for the maintainer to decide.
               ret <- x[i,j,k,]
-              if (isTRUE(drop)) base::drop(ret) else ret
-
+              if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
             }
-
-
           })
 
 
@@ -1190,51 +1198,6 @@ setMethod(f="write_vec", signature=signature(x="NeuroHyperVec", file_name="chara
             write_nifti_hyper_vector(x, file_name, data_type, ...)
           })
 
-#' @export
-#' @rdname write_vec-methods
-setMethod(f="write_vec",signature=signature(x="ROIVec", file_name="character", format="missing", data_type="missing"),
-          def=function(x, file_name, ...) {
-            callGeneric(as(x, "SparseNeuroVec"), file_name, ...)
-          })
-
-
-#' @export
-#' @rdname write_vec-methods
-setMethod(f="write_vec",signature=signature(x="NeuroVec", file_name="character", format="missing", data_type="missing"),
-		def=function(x, file_name, ...) {
-			write_nifti_vector(x, file_name, ...)
-		})
-
-
-#' @export
-#' @rdname write_vec-methods
-setMethod(f="write_vec",signature=signature(x="NeuroVec", file_name="character", format="character", data_type="missing"),
-		def=function(x, file_name, format, nbit=FALSE, compression=5, chunk_dim=c(10,10,10,dim(x)[4]), ...) {
-			if (toupper(format) %in% c("NIFTI", "NIFTI1", "NIFTI-1")) {
-				callGeneric(x, file_name, ...)
-			} else if (toupper(format) %in% c("NIFTI2", "NIFTI-2")) {
-				callGeneric(x, file_name, version = 2, ...)
-			} else if (toupper(format) == "H5") {
-			  if (!endsWith(file_name, ".h5")) {
-			    file_name <- paste0(file_name, ".h5")
-			  }
-
-				h5obj <- to_nih5_vec(x, file_name, nbit=nbit, compression=compression, chunk_dim=chunk_dim)
-				h5obj
-			} else {
-			  stop(paste("format ", format, "not supported."))
-			}
-		})
-
-
-#' @export write_vec
-#' @rdname write_vec-methods
-#' @aliases write_vec,NeuroVec,character,missing,character,ANY-method
-setMethod(f="write_vec",signature=signature(x="NeuroVec", file_name="character", format="missing", data_type="character"),
-		def=function(x, file_name, data_type, ...) {
-			write_nifti_vector(x, file_name, data_type, ...)
-
-		})
 
 
 #' @export
@@ -1308,19 +1271,6 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="integer")
             ret
           })
 
-#' @export
-#' @rdname split_blocks-methods
-setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="factor"),
-          def = function(x, indices,...) {
-            if (length(indices) != dim(x)[4]) {
-              cli::cli_abort("{.arg indices} length ({length(indices)}) must equal the 4th dimension of {.arg x} ({dim(x)[4]}).")
-            }
-            ind <- as.integer(indices)
-            ret <- callGeneric(x, ind)
-
-            names(ret) <- levels(indices)
-            ret
-          })
 
 
 #' read_vec
@@ -1622,8 +1572,10 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="factor"),
             if (length(indices) != dim(x)[4]) {
               cli::cli_abort("{.arg indices} length ({length(indices)}) must equal the 4th dimension of {.arg x} ({dim(x)[4]}).")
             }
-            ind <- as.integer(indices)
-            ret <- callGeneric(x, ind)
+            # A level with no volumes has no block: drop it, so the names
+            # line up with the blocks (they did not, and naming failed).
+            indices <- droplevels(indices)
+            ret <- callGeneric(x, as.integer(indices))
             names(ret) <- levels(indices)
             ret
           })
@@ -1739,6 +1691,20 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
 
 
 
+#' One volume number for `[[`: a single index in 1..n, truncated to a whole
+#' number as base R does. Dense and sparse vectors used to return an all-NA
+#' volume for 0 or NA and the second volume for -1, while the other classes
+#' refused them.
+#' @keywords internal
+#' @noRd
+.check_one_volume_index <- function(i, n) {
+  if (length(i) != 1L) {
+    cli::cli_abort("{.arg i} must be a single index, not length {length(i)}.")
+  }
+  .check_volume_index(i, n)
+  as.integer(i)
+}
+
 #' [[
 #'
 #' @description
@@ -1752,10 +1718,7 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
 #' @export
 setMethod(f="[[", signature=signature(x="NeuroVec", i="numeric"),
           def = function(x, i) {
-            ## or ... drop(sub_vector(x,i))
-            if (length(i) != 1) {
-              cli::cli_abort("{.arg i} must be a single index, not length {length(i)}.")
-            }
+            i <- .check_one_volume_index(i, dim(x)[4])
             xs <- space(x)
             # Use drop=FALSE to prevent dropping dimensions
             dat <- x[,,,i, drop=FALSE]
@@ -1861,6 +1824,50 @@ setMethod("as.matrix", "DenseNeuroVec",
 #' @rdname as.array-methods
 #' @export
 setMethod("as.array", signature(x = "DenseNeuroVec"), function(x, ...) x@.Data)
+
+#' @details For a \code{NeuroVec} that does not hold its data in memory
+#'   (\code{MappedNeuroVec}, \code{FileBackedNeuroVec}, \code{BigNeuroVec},
+#'   \code{NeuroVecSeq}, \code{ClusteredNeuroVec}), \code{as.array()} reads
+#'   the whole image into a plain 4D array, zero outside any mask.
+#' @rdname as.array-methods
+#' @export
+setMethod("as.array", signature(x = "NeuroVec"), function(x, ...) {
+  m <- as.matrix(x)
+  dim(m) <- dim(x)
+  m
+})
+
+#' Convert a NeuroVec to a plain vector
+#'
+#' Flattens any \code{NeuroVec} to its voxel values in array order (x fastest,
+#' then y, z and time), as \code{as.vector(as.array(x))} would.
+#'
+#' @param x A \code{NeuroVec}.
+#' @param mode Coercion mode, see \code{\link[base]{as.vector}}.
+#' @return A vector of length \code{prod(dim(x))}.
+#' @rdname as.vector-methods
+#' @export
+setMethod("as.vector", signature(x = "NeuroVec"), function(x, mode = "any") {
+  as.vector(as.matrix(x), mode = mode)
+})
+
+#' @rdname as.dense-methods
+#' @export
+setMethod(f = "as.dense", signature = signature(x = "DenseNeuroVec"),
+          def = function(x) x)
+
+#' @details \code{as.dense()} on any other \code{NeuroVec} reads the data into
+#'   a \code{DenseNeuroVec} on the same space, keeping the label and volume
+#'   labels.
+#' @rdname as.dense-methods
+#' @export
+setMethod(f = "as.dense", signature = signature(x = "NeuroVec"),
+          def = function(x) {
+            DenseNeuroVec(as.array(x), space(x), label = x@label,
+                          volume_labels = x@volume_labels)
+          })
+
+setAs(from = "NeuroVec", to = "DenseNeuroVec", def = function(from) as.dense(from))
 
 #' @rdname mask-methods
 #' @export

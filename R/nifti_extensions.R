@@ -381,11 +381,15 @@ nifti_volume_labels <- function(x, expected_length = NULL, indices = NULL) {
 #' and other AFNI-specific metadata.
 #'
 #' @examples
-#' \dontrun{
-#' # Read a NIfTI file with AFNI extension
-#' hdr <- read_nifti_header("afni_file.nii")
-#' afni_ext <- hdr$extensions[[1]]
-#' parsed <- parse_afni_extension(afni_ext)
+#' # An AFNI extension (ecode 4); from a file, take it with
+#' # extension(read_vol(file), 4)[[1]]
+#' afni_xml <- paste0('<?xml version="1.0"?><AFNI_attributes>',
+#'   '<AFNI_atr atr_name="HISTORY_NOTE" ni_type="String">made in R</AFNI_atr>',
+#'   '<AFNI_atr atr_name="TR" ni_type="float">2</AFNI_atr></AFNI_attributes>')
+#' afni_ext <- NiftiExtension(ecode = 4L, data = afni_xml)
+#' parse_afni_extension(afni_ext, as_xml = FALSE)
+#' if (requireNamespace("xml2", quietly = TRUE)) {
+#'   parsed <- parse_afni_extension(afni_ext)
 #' }
 #'
 #' @seealso
@@ -422,9 +426,13 @@ parse_afni_extension <- function(ext, as_xml = TRUE) {
 #'   attribute's ni_type in the XML.
 #'
 #' @examples
-#' \dontrun{
-#' # Get the history note from an AFNI extension
-#' history <- get_afni_attribute(afni_ext, "HISTORY_NOTE")
+#' afni_xml <- paste0('<?xml version="1.0"?><AFNI_attributes>',
+#'   '<AFNI_atr atr_name="HISTORY_NOTE" ni_type="String">made in R</AFNI_atr>',
+#'   '<AFNI_atr atr_name="TR" ni_type="float">2</AFNI_atr></AFNI_attributes>')
+#' afni_ext <- NiftiExtension(ecode = 4L, data = afni_xml)
+#' if (requireNamespace("xml2", quietly = TRUE)) {
+#'   get_afni_attribute(afni_ext, "HISTORY_NOTE")
+#'   get_afni_attribute(afni_ext, "TR")
 #' }
 #'
 #' @export
@@ -481,10 +489,12 @@ get_afni_attribute <- function(ext, attr_name) {
 #' @return Character vector of attribute names.
 #'
 #' @examples
-#' \dontrun{
-#' # List all attributes in an AFNI extension
-#' attrs <- list_afni_attributes(afni_ext)
-#' print(attrs)
+#' afni_xml <- paste0('<?xml version="1.0"?><AFNI_attributes>',
+#'   '<AFNI_atr atr_name="HISTORY_NOTE" ni_type="String">made in R</AFNI_atr>',
+#'   '<AFNI_atr atr_name="TR" ni_type="float">2</AFNI_atr></AFNI_attributes>')
+#' afni_ext <- NiftiExtension(ecode = 4L, data = afni_xml)
+#' if (requireNamespace("xml2", quietly = TRUE)) {
+#'   list_afni_attributes(afni_ext)
 #' }
 #'
 #' @export
@@ -566,26 +576,91 @@ setMethod("show", "NiftiExtensionList", function(object) {
 #' @param x An object potentially containing extensions.
 #' @param ... Additional arguments (currently unused).
 #'
-#' @return A \code{\link{NiftiExtensionList-class}} object, or NULL if no extensions.
+#' @return A \code{\link{NiftiExtensionList-class}} object, empty when the
+#'   object has no extensions. For an object of another package (an RNifti
+#'   \code{niftiImage}, say) the call is passed to \code{RNifti::extensions()}.
+#'
+#' @examples
+#' f <- tempfile(fileext = ".nii")
+#' vol <- DenseNeuroVol(array(1, c(2, 2, 2)), NeuroSpace(c(2L, 2L, 2L)))
+#' write_vol(vol, f)
+#' extensions(read_vol(f))         # an empty NiftiExtensionList
+#' has_extensions(read_header(f))  # FALSE
 #'
 #' @export
 setGeneric("extensions", function(x, ...) standardGeneric("extensions"))
+
+#' @rdname extensions
+#' @export
+setMethod("extensions", "NiftiExtensionList", function(x, ...) x)
+
+#' @rdname extensions
+#' @export
+setMethod("extensions", "list", function(x, ...) {
+  ext <- x$extensions
+  if (is.null(ext)) new("NiftiExtensionList") else ext
+})
+
+#' @rdname extensions
+#' @export
+setMethod("extensions", "NeuroObj", function(x, ...) extensions(x@header))
+
+#' @rdname extensions
+#' @export
+setMethod("extensions", "FileMetaInfo", function(x, ...) extensions(x@header))
+
+#' @rdname extensions
+#' @export
+setMethod("extensions", "ANY", function(x, ...) {
+  .rnifti_or_no_method(x, "extensions", RNifti::extensions)
+})
 
 
 #' Get Extension by Code
 #'
 #' @description
-#' Retrieve extensions with a specific extension code from a list.
+#' Retrieve extensions with a specific extension code from a list, an image
+#' or a header.
 #'
-#' @param x A \code{\link{NiftiExtensionList-class}} object.
+#' @param x A \code{\link{NiftiExtensionList-class}} object, a neuroim2
+#'   image (\code{NeuroObj}), a header (\code{FileMetaInfo}), or an RNifti
+#'   image (passed to \code{RNifti::extension()}).
 #' @param ecode Integer extension code to filter by.
 #'
 #' @return A \code{\link{NiftiExtensionList-class}} containing only extensions
-#'   with the specified code.
+#'   with the specified code. For a list, an empty list when none has the
+#'   code; for an image or header, \code{NULL} when none has it (as
+#'   \code{RNifti::extension()} returns).
 #'
 #' @export
 setGeneric("extension", function(x, ecode) standardGeneric("extension"))
 
+
+#' @rdname extension
+#' @export
+setMethod("extension", c("NeuroObj", "numeric"), function(x, ecode) {
+  .extension_or_null(extensions(x), ecode)
+})
+
+#' @rdname extension
+#' @export
+setMethod("extension", c("FileMetaInfo", "numeric"), function(x, ecode) {
+  .extension_or_null(extensions(x), ecode)
+})
+
+#' @rdname extension
+#' @export
+setMethod("extension", c("ANY", "ANY"), function(x, ecode) {
+  .rnifti_or_no_method(x, "extension", function(img) RNifti::extension(img, ecode))
+})
+
+# For an image or header, no extension with the code gives NULL, as
+# RNifti::extension() does; a NiftiExtensionList filtered by code still
+# gives an empty list (pinned by test-nifti-extensions.R).
+.extension_or_null <- function(exts, ecode) {
+  out <- extension(exts, ecode)
+  if (length(out) == 0L) NULL else out
+}
 
 #' @rdname extension
 #' @export
@@ -620,6 +695,14 @@ setMethod("has_extensions", "NiftiExtensionList", function(x) {
   length(x) > 0
 })
 
+
+#' @rdname has_extensions
+#' @export
+setMethod("has_extensions", "NeuroObj", function(x) length(extensions(x)) > 0)
+
+#' @rdname has_extensions
+#' @export
+setMethod("has_extensions", "FileMetaInfo", function(x) length(extensions(x)) > 0)
 
 #' @rdname has_extensions
 #' @export

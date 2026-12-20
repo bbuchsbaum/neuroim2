@@ -194,3 +194,32 @@ as_nifti <- function(x, xform_code = 1L) {
 asNifti.NeuroObj <- function(x, reference = NULL, ..., xform_code = 1L) {
   as_nifti(x, xform_code = xform_code)
 }
+
+# RNifti exports ndim() and origin() too. neuroim2's generics of the same
+# name mask them once neuroim2 is attached, so an object neither package's
+# methods know here (an RNifti niftiImage, a plain array) is handed to
+# RNifti's function rather than failing to dispatch (HEALTH-13).
+
+# The deferral covers RNifti's images only (class "niftiImage", which
+# "internalImage" also carries); anything else gets the error S4 dispatch
+# would have given.
+.rnifti_or_no_method <- function(x, generic, fun) {
+  if (inherits(x, "niftiImage")) {
+    return(fun(x))
+  }
+  stop(gettextf("unable to find an inherited method for function %s for signature %s",
+                sQuote(generic), sQuote(sprintf('x = "%s"', class(x)[1L]))),
+       call. = FALSE, domain = NA)
+}
+
+#' @details For an RNifti image (\code{niftiImage} or \code{internalImage}),
+#'   \code{ndim()} returns \code{RNifti::ndim(x)}.
+#' @rdname ndim-methods
+#' @export
+setMethod("ndim", "ANY", function(x, ...) .rnifti_or_no_method(x, "ndim", RNifti::ndim))
+
+#' @details For an RNifti image (\code{niftiImage} or \code{internalImage}),
+#'   \code{origin()} returns \code{RNifti::origin(x)}, the voxel origin.
+#' @rdname origin-methods
+#' @export
+setMethod("origin", "ANY", function(x) .rnifti_or_no_method(x, "origin", RNifti::origin))

@@ -2,22 +2,36 @@
 % Please edit documentation in R/nifti_extensions.R
 \name{extension}
 \alias{extension}
+\alias{extension,NeuroObj,numeric-method}
+\alias{extension,FileMetaInfo,numeric-method}
+\alias{extension,ANY,ANY-method}
 \alias{extension,NiftiExtensionList,numeric-method}
 \title{Get Extension by Code}
 \usage{
 extension(x, ecode)
 
+\S4method{extension}{NeuroObj,numeric}(x, ecode)
+
+\S4method{extension}{FileMetaInfo,numeric}(x, ecode)
+
+\S4method{extension}{ANY,ANY}(x, ecode)
+
 \S4method{extension}{NiftiExtensionList,numeric}(x, ecode)
 }
 \arguments{
-\item{x}{A \code{\link{NiftiExtensionList-class}} object.}
+\item{x}{A \code{\link{NiftiExtensionList-class}} object, a neuroim2
+image (\code{NeuroObj}), a header (\code{FileMetaInfo}), or an RNifti
+image (passed to \code{RNifti::extension()}).}
 
 \item{ecode}{Integer extension code to filter by.}
 }
 \value{
 A \code{\link{NiftiExtensionList-class}} containing only extensions
-  with the specified code.
+  with the specified code. For a list, an empty list when none has the
+  code; for an image or header, \code{NULL} when none has it (as
+  \code{RNifti::extension()} returns).
 }
 \description{
-Retrieve extensions with a specific extension code from a list.
+Retrieve extensions with a specific extension code from a list, an image
+or a header.
 }

@@ -4,6 +4,7 @@
 \name{as.array,ClusteredNeuroVol-method}
 \alias{as.array,ClusteredNeuroVol-method}
 \alias{as.array,DenseNeuroVec-method}
+\alias{as.array,NeuroVec-method}
 \alias{as.array,SparseNeuroVol-method}
 \alias{as.array,DenseNeuroVol-method}
 \alias{as.array,NeuroSlice-method}
@@ -13,6 +14,8 @@
 \S4method{as.array}{ClusteredNeuroVol}(x, ...)
 
 \S4method{as.array}{DenseNeuroVec}(x, ...)
+
+\S4method{as.array}{NeuroVec}(x, ...)
 
 \S4method{as.array}{SparseNeuroVol}(x, ...)
 
@@ -50,4 +53,10 @@ on that array, so the default coercion handed back the voxel data still
 carrying \code{space}, \code{header} and \code{class}. Anyone calling
 \code{as.array()} wants the numbers without the wrapper; these methods give
 exactly that.
+}
+\details{
+For a \code{NeuroVec} that does not hold its data in memory
+  (\code{MappedNeuroVec}, \code{FileBackedNeuroVec}, \code{BigNeuroVec},
+  \code{NeuroVecSeq}, \code{ClusteredNeuroVec}), \code{as.array()} reads
+  the whole image into a plain 4D array, zero outside any mask.
 }

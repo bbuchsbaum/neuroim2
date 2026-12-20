@@ -13,8 +13,6 @@ indices(x)
 
 \S4method{indices}{IndexLookupVol}(x)
 
-\S4method{indices}{ROIVol}(x)
-
 \S4method{indices}{ROIVec}(x)
 
 \S4method{indices}{AbstractSparseNeuroVec}(x)

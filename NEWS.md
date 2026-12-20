@@ -1,5 +1,61 @@
 # neuroim2 0.19.2.9000
 
+* Every 4-D class now supports what `DenseNeuroVec` did (audit of
+  2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
+  `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and with
+  other vectors, comparisons, unary minus, `Math` functions (`abs()`,
+  `sqrt()`, `round()`, ...), `Summary` functions, `!`, `as.array()`,
+  `as.vector()`, `as.dense()`, `write_vec()`, `as_nifti()`, `downsample()`,
+  `gaussian_blur()`, `bilateral_filter_4d()` and the `cgb_*()` functions;
+  most of these used to error. `DenseNeuroVec` results are unchanged, and
+  every other class returns the same type as a `DenseNeuroVec` does:
+  `vec * 2`, `vec > 0`, `vec == vec` and `!vec` give a plain array, while
+  unary minus and `Math` functions give a `DenseNeuroVec` on the same space.
+  (Adding two `SparseNeuroVec`s still gives a `SparseNeuroVec`, as before.)
+  `is.na()` on these classes now gives a logical array; it returned a single
+  `FALSE`, and `!` on a `SparseNeuroVec` returned an empty vector.
+* `SparseNeuroVol` arithmetic between two sparse volumes now works for every
+  operator (`/`, `^`, `%%` and `%/%` errored), comparisons against dense or
+  sparse volumes work, unary minus and `Math` functions work (returning a
+  `DenseNeuroVol`, as for a dense volume), `mean()` is the
+  mean over all voxels (it was `NA`), `length()` is the number of voxels (it
+  was 1) and `as.matrix()` has one row per voxel. `prod()` of a sparse
+  object is 0 when it has a structural zero. `is.na()` on a `SparseNeuroVol`
+  returns a logical array.
+* One-voxel selections return a time x 1 matrix for every class:
+  `series(x, i, drop = FALSE)`, `series(x, <1-row matrix>)` and
+  `NeuroVecSeq` coordinate selections used to return a bare vector or
+  mis-shaped matrix for some classes. `split_reduce()` with a factor level
+  that holds one voxel is fixed as a result.
+* `concat()` and `NeuroVecSeq()` now refuse inputs on different grids
+  (dimensions, spacing or orientation) and sparse inputs with different
+  masks; they used to combine them silently. `NeuroVecSeq()` with no
+  arguments is an error.
+* Validity checks: `DenseNeuroVol`, `DenseNeuroVec`, `LogicalNeuroVol` and
+  `SparseNeuroVol` objects whose data do not match the space's dimensions
+  are refused at construction, with a message that gives both sizes.
+  `ROIVol()` refuses coordinates outside the space, and `x[[i]]` on a vector
+  refuses 0, negative, `NA` and out-of-range volume numbers for every class
+  (dense and sparse vectors returned an all-NA or a wrong volume).
+* Smaller fixes: `downsample()` works on every 4-D class and on
+  `SparseNeuroVol` (densified); `split_blocks()` with a factor drops unused
+  levels instead of erroring; `drop_dim()` refuses to drop a spatial axis of
+  a 4-D space; `BinaryReader` reads gzip files; `NeuroSlice(indices = )`
+  checks the indices; `mask()` works on a `NeuroVecSeq`; `vectors()` on a
+  matrix with a numeric subset no longer recurses forever.
+* `ClusteredNeuroVec` indexing has one definition: `x[,,,t]` with one time
+  point returns a volume, several time points return a 4-D array (they
+  errored), and `mean()` returns the mean volume (it returned `NA`).
+  `summary()` of an `ROIVol` with `NA` values or no voxels no longer fails,
+  and `show()` prints "all NA" instead of warning on an all-NA image.
+* `extensions()`, `extension()` and `has_extensions()` now work on images
+  and headers read from NIfTI files; `extensions()` had no methods.
+* neuroim2 no longer imports all of RNifti. `ndim()`, `origin()`,
+  `extension()` and `extensions()` on an RNifti image defer to RNifti.
+  `dbscan` is no longer a dependency.
+* Duplicate method and class definitions that were silently shadowed have
+  been removed (behaviour is that of the copy that was in effect).
+
 * Memory-mapped and masked reads, and file names (audit 2026-12-20).
   - `read_vec(mode = "mmap")` and `MappedNeuroVec()` returned wrong values,
     with no error, for a file in the other byte order, for a `.nii.gz` passed

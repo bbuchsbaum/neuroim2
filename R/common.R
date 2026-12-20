@@ -484,7 +484,8 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
             if (split_by_voxel) {
               ind <- split(seq_along(fac), fac)
               out <- do.call(rbind, lapply(names(ind), function(lev) {
-                mat <- series(x, ind[[lev]])
+                # drop = FALSE: a level with one voxel is still time x 1
+                mat <- series(x, ind[[lev]], drop = FALSE)
                 apply(mat, 1, FUN)
               }))
 
@@ -512,7 +513,7 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
             if (split_by_voxel) {
               ind <- split(seq_along(fac), fac)
               out <- do.call(rbind, lapply(names(ind), function(lev) {
-                rowMeans(series(x, ind[[lev]]))
+                rowMeans(series(x, ind[[lev]], drop = FALSE))
               }))
 
               row.names(out) <- levels(fac)
@@ -709,20 +710,45 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   return(last==extension)
 }
 
+#' Check that images share one voxel grid before they are concatenated
+#'
+#' Same spatial dimensions, voxel spacing and voxel-to-world affine as the
+#' first object. Concatenating images on different grids gives a vector whose
+#' volumes do not line up.
+#' @keywords internal
+#' @noRd
+.check_same_grid <- function(objs, what = "concatenate") {
+  ref <- objs[[1L]]
+  D <- dim(ref)[1:3]
+  sp <- spacing(space(ref))[1:3]
+  tr <- trans(space(ref))
+  for (n in seq_along(objs)[-1L]) {
+    z <- objs[[n]]
+    dz <- dim(z)
+    if (length(dz) < 3L || !identical(as.integer(dz[1:3]), as.integer(D))) {
+      cli::cli_abort(c("Cannot {what} images with different spatial dimensions.",
+                       "i" = "Argument 1 is {.val {D}}; argument {n} is {.val {dz[seq_len(min(3L, length(dz)))]}}."))
+    }
+    if (!isTRUE(all.equal(spacing(space(z))[1:3], sp, tolerance = 1e-6)) ||
+        !isTRUE(all.equal(trans(space(z)), tr, tolerance = 1e-6, check.attributes = FALSE))) {
+      cli::cli_abort(c("Cannot {what} images on different voxel grids.",
+                       "i" = "Argument {n} differs from argument 1 in voxel spacing, origin or orientation."))
+    }
+  }
+  invisible(TRUE)
+}
+
 #' .concat4D
 #' @keywords internal
 #' @noRd
 .concat4D <- function(x, y, ...) {
   rest <- list(...)
   objs <- c(list(x, y), rest)
+  .check_same_grid(objs)
 
   D <- dim(x)[1:3]
 
-  rvols <- lapply(rest, function(z) {
-    stopifnot(length(dim(z)) >= 3)
-    stopifnot(identical(D, dim(z)[1:3]))
-    as(z, "matrix")
-  })
+  rvols <- lapply(rest, function(z) as(z, "matrix"))
 
   clist <- if (length(rvols) > 0) {
     c(list(as(x, "matrix"), as(y, "matrix")), rvols)

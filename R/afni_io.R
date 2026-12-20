@@ -1,10 +1,3 @@
-#' @keywords internal
-#' @importFrom stringr str_split str_trim str_sub
-#' @noRd
-parseIntAttribute <- function(line){
-	as.integer(str_split(str_trim(paste(line, collapse=" ")), "\\s+")[[1]])
-}
-
 #' Parse float attribute
 #'
 #' This function parses one or more lines of text to extract numeric values.

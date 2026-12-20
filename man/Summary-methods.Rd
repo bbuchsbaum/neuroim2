@@ -5,6 +5,8 @@
 \alias{Summary,SparseNeuroVec-method}
 \alias{Summary,SparseNeuroVol-method}
 \alias{Summary,DenseNeuroVol-method}
+\alias{Summary,NeuroVec-method}
+\alias{Summary,DenseNeuroVec-method}
 \title{Summary Methods for Neuroimaging Objects}
 \usage{
 \S4method{Summary}{SparseNeuroVec}(x, ..., na.rm = FALSE)
@@ -12,6 +14,10 @@
 \S4method{Summary}{SparseNeuroVol}(x, ..., na.rm = FALSE)
 
 \S4method{Summary}{DenseNeuroVol}(x, ..., na.rm = FALSE)
+
+\S4method{Summary}{NeuroVec}(x, ..., na.rm = FALSE)
+
+\S4method{Summary}{DenseNeuroVec}(x, ..., na.rm = FALSE)
 }
 \arguments{
 \item{x}{A neuroimaging object (SparseNeuroVec, SparseNeuroVol, or DenseNeuroVol)}
@@ -27,6 +33,11 @@ The result of the summary operation
 Methods for the \code{Summary} group generic (e.g., \code{sum}, \code{min},
 \code{max}, \code{range}, \code{prod}, \code{any}, \code{all}) applied to
 neuroimaging data objects.
+}
+\details{
+\code{Summary} on any other \code{NeuroVec} (memory-mapped,
+  file-backed, big, sequence) works on all voxel values, zero outside any
+  mask, as on the dense array.
 }
 \examples{
 # Create a simple volume

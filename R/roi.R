@@ -337,6 +337,13 @@ ROIVol <- function(space, coords, data) {
   if (length(data) != nrow(coords)) {
     cli::cli_abort("Length of {.arg data} ({length(data)}) must match number of coordinates ({nrow(coords)}).")
   }
+  # Coordinates outside the grid wrapped to other voxels in indices() and
+  # as.dense() (VOL-14 item 3).
+  d <- dim(space)[1:3]
+  if (nrow(coords) > 0L &&
+      (anyNA(coords) || any(coords < 1) || any(sweep(coords, 2, d, ">")))) {
+    cli::cli_abort("{.arg coords} must lie inside the space ({.val {d}}).")
+  }
   new("ROIVol", data, space=space, coords=coords)
 }
 
@@ -533,8 +540,7 @@ setMethod(f="coords", signature=signature(x = "ROIVol"),
 setMethod("show", "ROIVol", function(object) {
   show_header("ROIVol", paste(length(object@.Data), "voxels"))
   show_field("Coords", paste(nrow(coords(object)), "x 3"))
-  rng <- range(object@.Data, na.rm = TRUE)
-  show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  show_range(object@.Data)
 })
 
 
@@ -935,10 +941,6 @@ spherical_roi <- function(bvol, centroid, radius, fill=NULL, nonzero=FALSE, use_
 
 #' @keywords internal
 #' @noRd
-.resample <- function(x, ...) x[sample.int(length(x), ...)]
-
-#' @keywords internal
-#' @noRd
 roi_vector_matrix <- function(mat, refspace, indices, coords) {
   structure(mat,
             refspace=refspace,
@@ -948,16 +950,6 @@ roi_vector_matrix <- function(mat, refspace, indices, coords) {
 
 }
 
-#' @keywords internal
-#' @noRd
-roi_surface_matrix <- function(mat, refspace, indices, coords) {
-  structure(mat,
-            refspace=refspace,
-            indices=indices,
-            coords=coords,
-            class=c("roi_surface_matrix", "matrix"))
-
-}
 
 
 
@@ -1062,7 +1054,9 @@ setMethod("vectors", signature(x="matrix", subset="integer"),
 #' @export
 setMethod("vectors", signature(x="matrix", subset="numeric"),
           function(x, subset) {
-            callGeneric(x,subset)
+            # as.integer: with a double `subset` this method re-dispatched to
+            # itself until the stack ran out.
+            callGeneric(x, as.integer(subset))
           })
 
 #' @rdname vectors-methods
@@ -1133,8 +1127,7 @@ setMethod("show", "ROIVec", function(object) {
   show_field("Features", nf)
   show_field("Size", format_mem(object))
   show_rule("Data")
-  rng <- range(object@.Data, na.rm = TRUE)
-  show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  show_range(object@.Data)
   nas <- sum(is.na(object@.Data))
   if (nas > 0) show_field("NAs", format(nas, big.mark = ","))
 })

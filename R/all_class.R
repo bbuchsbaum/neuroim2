@@ -736,6 +736,26 @@ setClass("NeuroVol", contains="NeuroObj")
 #' @rdname DenseNeuroVol-class
 setClass("DenseNeuroVol", contains=c("NeuroVol", "array"))
 
+#' @keywords internal
+#' @noRd
+.dims_match_space <- function(data, space) {
+  dd <- dim(data)
+  ds <- space@dim
+  !is.null(dd) && length(dd) == length(ds) && all(as.integer(dd) == as.integer(ds))
+}
+
+#' @keywords internal
+#' @noRd
+setValidity("DenseNeuroVol", function(object) {
+  if (!.dims_match_space(object@.Data, object@space)) {
+    sprintf("data dimensions (%s) do not match the space dimensions (%s)",
+            paste(dim(object@.Data), collapse = " x "),
+            paste(object@space@dim, collapse = " x "))
+  } else {
+    TRUE
+  }
+})
+
 #' SparseNeuroVol Class
 #'
 #' @description
@@ -780,6 +800,17 @@ setClass("SparseNeuroVol",
          representation = representation(data = "sparseVector"),
          contains = c("NeuroVol", "ArrayLike3D"))
 
+#' @keywords internal
+#' @noRd
+setValidity("SparseNeuroVol", function(object) {
+  if (length(object@data) != prod(object@space@dim)) {
+    sprintf("sparse data has length %d but the space has %d voxels",
+            length(object@data), as.integer(prod(object@space@dim)))
+  } else {
+    TRUE
+  }
+})
+
 #' LogicalNeuroVol Class
 #'
 #' @description
@@ -819,6 +850,16 @@ setClass("SparseNeuroVol",
 #' @export
 #' @rdname LogicalNeuroVol-class
 setClass("LogicalNeuroVol", contains = c("DenseNeuroVol"))
+
+#' @keywords internal
+#' @noRd
+setValidity("LogicalNeuroVol", function(object) {
+  if (!is.logical(object@.Data)) {
+    sprintf("a LogicalNeuroVol must hold logical values, not %s", typeof(object@.Data))
+  } else {
+    TRUE
+  }
+})
 
 #' ClusteredNeuroVol Class
 #'
@@ -1047,6 +1088,10 @@ setClass("DenseNeuroVec", contains = c("array", "NeuroVec"))
 setValidity("DenseNeuroVec", function(object) {
   if (length(dim(object)) != 4) {
     "data must be four-dimensional array"
+  } else if (!.dims_match_space(object@.Data, object@space)) {
+    sprintf("data dimensions (%s) do not match the space dimensions (%s)",
+            paste(dim(object@.Data), collapse = " x "),
+            paste(object@space@dim, collapse = " x "))
   } else {
     TRUE
   }
@@ -1195,62 +1240,6 @@ setClass("SparseNeuroVec",
 
 
 
-#' NeuroHyperVec Class
-#'
-#' @description
-#' A class representing a five-dimensional brain image, where the first three dimensions are spatial,
-#' the fourth dimension is typically time or trials, and the fifth dimension represents features within a trial.
-#'
-#' @slot mask An object of class \code{\linkS4class{LogicalNeuroVol}} defining the sparse spatial domain of the brain image.
-#' @slot data A 3D array with dimensions [features x trials x voxels] containing the neuroimaging data.
-#' @slot space A \code{\linkS4class{NeuroSpace}} object representing the dimensions and voxel spacing of the neuroimaging data.
-#' @slot lookup_map An integer vector for O(1) spatial index lookups.
-#'
-#' @export
-#' @rdname NeuroHyperVec-class
-setClass(
-  "NeuroHyperVec",
-  slots = c(
-    mask = "LogicalNeuroVol",
-    data = "array",  # Dimensions: [features x trials x voxels]
-    space = "NeuroSpace",
-    lookup_map = "integer"
-  ),
-  contains = c( "ArrayLike5D"),
-  validity = function(object) {
-    # Validate that data is a 3D array
-    if (!is.array(object@data) || length(dim(object@data)) != 3) {
-      return("Data must be a 3D array with dimensions [features x trials x voxels]")
-    }
-
-    # Get expected dimensions
-    num_voxels <- sum(object@mask@.Data)
-    num_trials <- dim(object@space)[4]
-    num_features <- dim(object@space)[5]
-
-    # Validate array dimensions
-    expected_dims <- c(num_features, num_trials, num_voxels)
-    if (!identical(dim(object@data), expected_dims)) {
-      return(sprintf(
-        "Data array dimensions [%s] do not match expected [%d x %d x %d] (features x trials x voxels)",
-        paste(dim(object@data), collapse=" x "),
-        num_features, num_trials, num_voxels))
-    }
-
-    # Validate that mask is consistent with spatial dimensions
-    mask_dims <- dim(object@mask)
-    if (length(mask_dims) != 3) {
-      return("Mask must be a 3D volume")
-    }
-
-    # Validate lookup_map
-    if (length(object@lookup_map) != prod(dim(object@mask))) {
-      return("lookup_map length must match the total number of voxels in the mask")
-    }
-
-    TRUE
-  }
-)
 
 
 

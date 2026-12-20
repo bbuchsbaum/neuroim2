@@ -5,6 +5,7 @@
 \alias{summary,NeuroVol-method}
 \alias{summary,DenseNeuroVec-method}
 \alias{summary,SparseNeuroVec-method}
+\alias{summary,ROIVol-method}
 \title{Summary of Neuroimaging Objects}
 \usage{
 \S4method{summary}{NeuroVol}(object, ...)
@@ -12,6 +13,8 @@
 \S4method{summary}{DenseNeuroVec}(object, ...)
 
 \S4method{summary}{SparseNeuroVec}(object, ...)
+
+\S4method{summary}{ROIVol}(object, ...)
 }
 \arguments{
 \item{object}{A neuroimaging object.}
@@ -25,6 +28,12 @@ An object of class \code{"summary.NeuroVol"} or
 \description{
 Provides a concise summary of neuroimaging volume and vector objects,
 including spatial metadata and data statistics.
+}
+\details{
+For an \code{ROIVol}, \code{summary()} is the base summary of
+  its voxel values (\code{summaryDefault}), so \code{NA} values are
+  counted and an empty ROI gives an empty summary; it used to fail inside
+  \code{quantile()}, which indexed the ROI as an object.
 }
 \examples{
 vol <- DenseNeuroVol(array(rnorm(27), c(3,3,3)),

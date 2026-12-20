@@ -133,19 +133,13 @@ test_that("mask works for FileBackedNeuroVec", {
   # Use an example file if available
   test_file <- system.file("extdata", "global_mask_v4.nii", package = "neuroim2")
   
-  if (file.exists(test_file)) {
-    # Try to create a FileBackedNeuroVec
-    # This might fail if the file is not 4D, so wrap in try
-    fbvec <- try(FileBackedNeuroVec(test_file), silent = TRUE)
-    
-    if (!inherits(fbvec, "try-error")) {
-      m <- mask(fbvec)
-      
-      expect_s4_class(m, "LogicalNeuroVol")
-      expect_equal(dim(m), dim(fbvec)[1:3])
-      expect_true(all(m@.Data))  # Should be all TRUE for dense data
-    }
-  }
+  # HEALTH-15: construction used to be wrapped in try() and the checks
+  # skipped on error, so the test could not fail. The file is 4-D.
+  fbvec <- FileBackedNeuroVec(test_file)
+  m <- mask(fbvec)
+  expect_s4_class(m, "LogicalNeuroVol")
+  expect_equal(dim(m), dim(fbvec)[1:3])
+  expect_true(all(m@.Data))  # Should be all TRUE for dense data
 })
 
 test_that("mask consistency between sparse and dense representations", {

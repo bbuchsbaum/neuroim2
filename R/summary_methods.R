@@ -109,6 +109,16 @@ setMethod("summary", signature(object = "SparseNeuroVec"), function(object, ...)
   out
 })
 
+#' @rdname summary-neuro-methods
+#' @details For an \code{ROIVol}, \code{summary()} is the base summary of
+#'   its voxel values (\code{summaryDefault}), so \code{NA} values are
+#'   counted and an empty ROI gives an empty summary; it used to fail inside
+#'   \code{quantile()}, which indexed the ROI as an object.
+#' @export
+setMethod("summary", signature(object = "ROIVol"), function(object, ...) {
+  summary(as.numeric(object@.Data), ...)
+})
+
 #' @method print summary.NeuroVol
 #' @export
 print.summary.NeuroVol <- function(x, ...) {

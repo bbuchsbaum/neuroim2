@@ -154,7 +154,10 @@ test_that("can convert NeuroVol to LogicalNeuroVol", {
 	vol3 <- as.logical(vol1)
 	vol4 <- as.mask(vol1)
 	vol5 <- as.mask(vol1, indices=which(vol1>0))
-	expect_true(!is.null(vol2))
+	# HEALTH-15: the first check used to be expect_true(!is.null(vol2)).
+	expect_s4_class(vol2, "LogicalNeuroVol")
+	expect_equal(as.vector(vol2@.Data), as.vector(vol1@.Data) != 0)
+	expect_equal(space(vol2), space(vol1))
 	expect_equal(sum(vol3), sum(vol4))
 	expect_equal(sum(vol4), sum(vol5))
 })

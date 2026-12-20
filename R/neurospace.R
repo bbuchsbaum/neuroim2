@@ -189,6 +189,21 @@ setMethod(f="drop_dim", signature=signature(x="NeuroSpace", dimnum="numeric"),
               cli::cli_abort("Cannot drop dimension from space with less than 2 dimensions.")
             }
 
+            if (anyNA(dimnum) || any(dimnum < 1) || any(dimnum > length(D)) ||
+                any(dimnum != round(dimnum))) {
+              cli::cli_abort("{.arg dimnum} must be whole numbers between 1 and {length(D)}.")
+            }
+            if (ndim(x) > 3 && any(dimnum <= 3)) {
+              # origin and spacing of a 4-D space are spatial (length 3) and
+              # its affine is 4 x 4, so a space without some spatial axes but
+              # with time has no geometry to give it.
+              spatial <- paste(dimnum[dimnum <= 3], collapse = ", ")
+              cli::cli_abort(c(
+                "Cannot drop spatial dimension(s) {spatial} from a {ndim(x)}-D space.",
+                "i" = "Drop the dimensions after the third first, as in {.code drop_dim(drop_dim(x), 1)}."
+              ))
+            }
+
             Dind <- seq_len(length(D))[-dimnum]
             if (ndim(x) > 3) {
               NeuroSpace(D[Dind], origin=origin(x)[Dind], spacing=spacing(x)[Dind],

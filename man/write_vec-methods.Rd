@@ -36,22 +36,6 @@ write_vec(x, file_name, format, data_type, ...)
 )
 
 \S4method{write_vec}{NeuroVec,character,missing,character}(x, file_name, format, data_type, ...)
-
-\S4method{write_vec}{ROIVec,character,missing,missing}(x, file_name, format, data_type, ...)
-
-\S4method{write_vec}{NeuroVec,character,missing,missing}(x, file_name, format, data_type, ...)
-
-\S4method{write_vec}{NeuroVec,character,character,missing}(
-  x,
-  file_name,
-  format,
-  nbit = FALSE,
-  compression = 5,
-  chunk_dim = c(10, 10, 10, dim(x)[4]),
-  ...
-)
-
-\S4method{write_vec}{NeuroVec,character,missing,character}(x, file_name, format, data_type, ...)
 }
 \arguments{
 \item{x}{an image object, typically a \code{NeuroVec} instance.}

@@ -51,6 +51,27 @@ show_field <- function(label, ..., width = 14) {
   cat("  ", lbl, ": ", val, "\n", sep = "")
 }
 
+#' Print the Range field without warning on data with no values
+#'
+#' \code{range(na.rm = TRUE)} warns ("no non-missing arguments") and returns
+#' \code{[Inf, -Inf]} for an all-NA or empty vector, so \code{show()} raised
+#' a condition on a valid object (HEALTH-17).
+#'
+#' @param x Numeric vector of values.
+#' @keywords internal
+#' @noRd
+show_range <- function(x) {
+  if (length(x) == 0L) {
+    show_field("Range", "none (no values)")
+  } else if (anyNA(x) && all(is.na(x))) {
+    show_field("Range", "all NA")
+  } else {
+    # min()/max() read x in place; range(na.rm = TRUE) would copy it.
+    rng <- c(min(x, na.rm = TRUE), max(x, na.rm = TRUE))
+    show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  }
+}
+
 #' Safely retrieve orientation axis codes
 #'
 #' @param sp A \code{NeuroSpace} object.

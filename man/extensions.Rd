@@ -2,9 +2,24 @@
 % Please edit documentation in R/nifti_extensions.R
 \name{extensions}
 \alias{extensions}
+\alias{extensions,NiftiExtensionList-method}
+\alias{extensions,list-method}
+\alias{extensions,NeuroObj-method}
+\alias{extensions,FileMetaInfo-method}
+\alias{extensions,ANY-method}
 \title{Get Extensions from an Object}
 \usage{
 extensions(x, ...)
+
+\S4method{extensions}{NiftiExtensionList}(x, ...)
+
+\S4method{extensions}{list}(x, ...)
+
+\S4method{extensions}{NeuroObj}(x, ...)
+
+\S4method{extensions}{FileMetaInfo}(x, ...)
+
+\S4method{extensions}{ANY}(x, ...)
 }
 \arguments{
 \item{x}{An object potentially containing extensions.}
@@ -12,8 +27,18 @@ extensions(x, ...)
 \item{...}{Additional arguments (currently unused).}
 }
 \value{
-A \code{\link{NiftiExtensionList-class}} object, or NULL if no extensions.
+A \code{\link{NiftiExtensionList-class}} object, empty when the
+  object has no extensions. For an object of another package (an RNifti
+  \code{niftiImage}, say) the call is passed to \code{RNifti::extensions()}.
 }
 \description{
 Generic function to retrieve NIfTI extensions from various object types.
+}
+\examples{
+f <- tempfile(fileext = ".nii")
+vol <- DenseNeuroVol(array(1, c(2, 2, 2)), NeuroSpace(c(2L, 2L, 2L)))
+write_vol(vol, f)
+extensions(read_vol(f))         # an empty NiftiExtensionList
+has_extensions(read_header(f))  # FALSE
+
 }

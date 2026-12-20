@@ -299,7 +299,17 @@ test_that("coord_to_grid dispatches on NeuroVol with numeric vector and returns 
 test_that("patch_set returns deflist of correct length (no mask)", {
   vol <- make_vol(c(7L, 7L, 7L))
   ps  <- patch_set(vol, c(3, 3, 3))
-  expect_true(length(ps) > 0)
+  # HEALTH-15: this used to check only length(ps) > 0. One 3x3x3 patch per
+  # voxel; each patch holds the volume's values at its (edge-clamped) indices.
+  expect_equal(length(ps), 7L^3)
+  for (k in c(1L, 172L, 343L)) {
+    p <- ps[[k]]
+    expect_length(p, 27L)
+    expect_equal(as.numeric(p), vol@.Data[attr(p, "idx")])
+  }
+  centre <- ps[[172L]]  # voxel (4, 4, 4): an interior patch has no clamping
+  expect_setequal(attr(centre, "idx"),
+                  as.vector(outer(outer(3:5, (3:5 - 1) * 7, "+"), (3:5 - 1) * 49, "+")))
 })
 
 # ---------------------------------------------------------------------------

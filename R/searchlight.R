@@ -11,7 +11,6 @@ NULL
 
 #' @importFrom purrr map map_dbl map_int
 #' @importFrom stats kmeans
-#' @importFrom dbscan frNN
 #' @importFrom utils object.size
 NULL
 

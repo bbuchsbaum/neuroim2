@@ -408,27 +408,6 @@ findAnatomy3D <- function(axis1="L", axis2="P", axis3="I") {
 
 }
 
-#' Find matching 2D anatomical orientation
-#'
-#' Searches through pre-defined 2D orientations to find a match for given axes.
-#'
-#' @param axis1 First NamedAxis object
-#' @param axis2 Second NamedAxis object
-#' @return Matching AxisSet2D object or NULL if no match found
-#' @keywords internal
-#' @noRd
-matchAnatomy2D <- function(axis1, axis2) {
-	for (orient in OrientationList2D) {
-		if (identical(orient@i,axis1) && identical(orient@j,axis2)) {
-			return(orient)
-		}
-	}
-
-	stop("did not find legal matching anatomical orientation for axes: ",
-			axis1, axis2)
-
-}
-
 #' Find matching 3D anatomical orientation
 #'
 #' Searches through pre-defined 3D orientations to find a match for given axes.
@@ -836,22 +815,6 @@ axcodes_to_orientation <- function(axcodes, labels = NULL) {
 #' @export
 affine_to_axcodes <- function(affine, labels = NULL, tol = NULL) {
   orientation_to_axcodes(affine_to_orientation(affine, tol = tol), labels = labels)
-}
-
-#' Get anatomical axis from signed axis index
-#'
-#' @param x Signed axis index in `{-3,-2,-1,1,2,3}`.
-#' @return A `NamedAxis` object.
-#' @keywords internal
-#' @noRd
-.getAxis <- function(x) {
-  switch(as.character(as.integer(x)),
-         "1" = LEFT_RIGHT,
-         "-1" = RIGHT_LEFT,
-         "2" = POST_ANT,
-         "-2" = ANT_POST,
-         "3" = INF_SUP,
-         "-3" = SUP_INF)
 }
 
 #' Infer nearest anatomical orientation from a 3x3 transform

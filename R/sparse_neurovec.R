@@ -275,18 +275,19 @@ setMethod("series", signature(x="AbstractSparseNeuroVec", i="ROICoords"),
 setMethod(f="series", signature=signature(x="AbstractSparseNeuroVec", i="matrix"),
          def=function(x,i) {
            idx <- grid_to_index(x@mask, i)
-           callGeneric(x,idx)
+           # A coordinate matrix always gives time x voxels, one voxel too.
+           series(x, as.integer(idx), drop = FALSE)
          })
 
 
 #' @export
 #' @rdname series-methods
 setMethod("series", signature(x="AbstractSparseNeuroVec", i="numeric"),
-          def=function(x,i, j, k) {
+          def=function(x,i, j, k, drop = TRUE) {
             if (missing(j) && missing(k)) {
-              callGeneric(x, as.integer(i))
+              callGeneric(x, as.integer(i), drop = drop)
             } else {
-              callGeneric(x, as.integer(i), as.integer(j), as.integer(k))
+              callGeneric(x, as.integer(i), as.integer(j), as.integer(k), drop = drop)
             }
           })
 
@@ -457,19 +458,23 @@ setMethod(f="concat", signature=signature(x="AbstractSparseNeuroVec", y="missing
 #' @rdname concat-methods
 setMethod(f="concat", signature=signature(x="SparseNeuroVec", y="SparseNeuroVec"),
           def=function(x,y,...) {
-            if (!all(indices(x) == indices(y))) {
-              stop("cannot concatenate arguments with different index maps")
+            rest <- list(...)
+            if (!all(vapply(rest, is, logical(1), "SparseNeuroVec"))) {
+              return(.concat4D(x, y, ...))
             }
-
-            if (!all(dim(x)[1:3] == dim(y)[1:3])) {
-              stop("cannot concatenate arguments with different spatial dimensions")
+            .check_same_grid(c(list(x, y), rest))
+            # Every argument, not only the first two, must have the same mask:
+            # the data matrices are stacked column for column.
+            ix <- indices(x)
+            for (z in c(list(y), rest)) {
+              if (!identical(as.integer(indices(z)), as.integer(ix))) {
+                stop("cannot concatenate arguments with different index maps")
+              }
             }
 
             ndat <- rbind(x@data, y@data)
             d1 <- dim(x)
             d2 <- dim(y)
-
-            rest <- list(...)
 
 
             if (length(rest) >= 1) {
@@ -598,7 +603,8 @@ setMethod(f="as.dense", signature=signature(x="SparseNeuroVec"),
 
             # Reshape back to 4D array and construct DenseNeuroVec
             arr <- array(mat, dim = dims)
-            DenseNeuroVec(arr, x@space)
+            DenseNeuroVec(arr, x@space, label = x@label,
+                          volume_labels = x@volume_labels)
           })
 
 
@@ -835,7 +841,7 @@ setMethod(f="sub_vector", signature=signature(x="AbstractSparseNeuroVec", i="num
 #' @export
 setMethod(f="[[", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
           def = function(x, i) {
-            stopifnot(length(i) == 1)
+            i <- .check_one_volume_index(i, dim(x)[4])
             xs <- space(x)
             dat <- temporal_access(x, i)
             dat <- dat[1, , drop = TRUE]
@@ -857,10 +863,7 @@ setAs(from="AbstractSparseNeuroVec", to="matrix",
 
 # Coerce SparseNeuroVec to DenseNeuroVec.
 setAs(from="SparseNeuroVec", to="DenseNeuroVec",
-      function(from) {
-        mat <- as(from, "matrix")
-        DenseNeuroVec(mat, space(from))
-      })
+      function(from) as.dense(from))
 
 
 #' @export

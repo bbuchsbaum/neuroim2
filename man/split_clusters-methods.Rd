@@ -2,20 +2,16 @@
 % Please edit documentation in R/all_generic.R, R/clustervol.R, R/neurovec.R
 \name{split_clusters}
 \alias{split_clusters}
-\alias{split_clusters,NeuroVec,ClusteredNeuroVol-method}
-\alias{split_clusters,NeuroVec,integer-method}
 \alias{split_clusters,NeuroVol,ClusteredNeuroVol-method}
 \alias{split_clusters,NeuroVol,integer-method}
 \alias{split_clusters,NeuroVol,numeric-method}
 \alias{split_clusters,ClusteredNeuroVol,missing-method}
+\alias{split_clusters,NeuroVec,integer-method}
 \alias{split_clusters,NeuroVec,numeric-method}
+\alias{split_clusters,NeuroVec,ClusteredNeuroVol-method}
 \title{Cut an object into a list of spatial or spatiotemporal clusters}
 \usage{
 split_clusters(x, clusters, ...)
-
-\S4method{split_clusters}{NeuroVec,ClusteredNeuroVol}(x, clusters, ...)
-
-\S4method{split_clusters}{NeuroVec,integer}(x, clusters, ...)
 
 \S4method{split_clusters}{NeuroVol,ClusteredNeuroVol}(x, clusters)
 

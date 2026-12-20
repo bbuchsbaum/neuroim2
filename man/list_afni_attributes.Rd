@@ -17,10 +17,12 @@ Character vector of attribute names.
 Returns a character vector of all attribute names in an AFNI extension.
 }
 \examples{
-\dontrun{
-# List all attributes in an AFNI extension
-attrs <- list_afni_attributes(afni_ext)
-print(attrs)
+afni_xml <- paste0('<?xml version="1.0"?><AFNI_attributes>',
+  '<AFNI_atr atr_name="HISTORY_NOTE" ni_type="String">made in R</AFNI_atr>',
+  '<AFNI_atr atr_name="TR" ni_type="float">2</AFNI_atr></AFNI_attributes>')
+afni_ext <- NiftiExtension(ecode = 4L, data = afni_xml)
+if (requireNamespace("xml2", quietly = TRUE)) {
+  list_afni_attributes(afni_ext)
 }
 
 }

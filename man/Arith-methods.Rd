@@ -21,6 +21,14 @@
 \alias{Arith,numeric,ClusteredNeuroVol-method}
 \alias{Arith,ClusteredNeuroVol,NeuroVol-method}
 \alias{Arith,NeuroVol,ClusteredNeuroVol-method}
+\alias{Arith,DenseNeuroVec,numeric-method}
+\alias{Arith,numeric,DenseNeuroVec-method}
+\alias{Arith,NeuroVec,numeric-method}
+\alias{Arith,numeric,NeuroVec-method}
+\alias{Arith,NeuroVec,missing-method}
+\alias{Arith,SparseNeuroVol,missing-method}
+\alias{Arith,SparseNeuroVol,ClusteredNeuroVol-method}
+\alias{Arith,ClusteredNeuroVol,SparseNeuroVol-method}
 \title{Arithmetic Operations}
 \usage{
 \S4method{Arith}{SparseNeuroVol,SparseNeuroVol}(e1, e2)
@@ -60,6 +68,22 @@
 \S4method{Arith}{ClusteredNeuroVol,NeuroVol}(e1, e2)
 
 \S4method{Arith}{NeuroVol,ClusteredNeuroVol}(e1, e2)
+
+\S4method{Arith}{DenseNeuroVec,numeric}(e1, e2)
+
+\S4method{Arith}{numeric,DenseNeuroVec}(e1, e2)
+
+\S4method{Arith}{NeuroVec,numeric}(e1, e2)
+
+\S4method{Arith}{numeric,NeuroVec}(e1, e2)
+
+\S4method{Arith}{NeuroVec,missing}(e1, e2)
+
+\S4method{Arith}{SparseNeuroVol,missing}(e1, e2)
+
+\S4method{Arith}{SparseNeuroVol,ClusteredNeuroVol}(e1, e2)
+
+\S4method{Arith}{ClusteredNeuroVol,SparseNeuroVol}(e1, e2)
 }
 \arguments{
 \item{e1, e2}{Neuroimaging operands or numeric values.}
@@ -117,4 +141,12 @@ support. Both operands must share the same \code{NeuroSpace} and the same set
 of voxel coordinates (order may differ). Missing voxels are not treated as
 zero, and the result does not grow to the union of the two ROIs. Values are
 aligned by linear voxel index before the operation.
+
+\strong{NeuroVec with a number:} \code{vec op x} and \code{x op vec}
+return a plain 4-D array, as they always have for a \code{DenseNeuroVec};
+wrap the result in \code{DenseNeuroVec(result, space(vec))} to keep the
+space. Every other \code{NeuroVec} class (sparse, memory-mapped,
+file-backed, big, sequence) gives the same array. Unary \code{-} and
+\code{+} return a \code{DenseNeuroVec} on the same space for every class,
+as they do for a \code{DenseNeuroVec}.
 }

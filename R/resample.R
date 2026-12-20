@@ -165,7 +165,6 @@ setMethod(f="resample", signature=signature("NeuroVol", "NeuroVol"),
 #' @param source A NeuroVol object representing the source volume to be resampled.
 #' @param target A NeuroSpace object representing the target space to match the dimensions and orientation of the source volume.
 #' @param interpolation A single integer specifying the type of interpolation to be applied to the final resampled image. May be 0 (nearest neighbor), 1 (trilinear), or 3 (cubic spline). No other values are valid.
-#' @import RNifti
 #' @importFrom RNiftyReg buildAffine applyTransform
 #' @rdname resample-methods
 #' @export

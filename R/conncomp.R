@@ -64,7 +64,7 @@
 #' \code{\link[base]{array}} for creating 3D arrays,
 #' \code{\link{ClusteredNeuroVol}} for working with clustered neuroimaging data
 #' 
-#' @importFrom purrr map flatten_dbl
+#' @importFrom purrr map
 #' @importFrom stats setNames
 #'
 #' @export

@@ -61,7 +61,12 @@ DenseNeuroVol <- function(data, space, label="", indices=NULL) {
 		stop("DenseNeuroVol: space argument must have three dimensions")
 	}
 
-	if (!all(dim(space) == dim(data))) {
+	if (is.null(dim(data)) && is.null(indices)) {
+		stop(sprintf("DenseNeuroVol: data has %d values but the space has %d voxels",
+		             length(data), as.integer(prod(dim(space)))))
+	}
+
+	if (is.null(indices) && !.dims_match_space(data, space)) {
 		stop("DenseNeuroVol: data and space argument must have equal dimensions")
 	}
 
@@ -284,11 +289,9 @@ setMethod("show", "DenseNeuroVol", function(object) {
   show_field("Orientation", safe_axcodes(sp))
   show_rule("Data")
   dat <- object@.Data
-  # min()/max() and anyNA() read the data in place; range(na.rm = TRUE)
-  # copied the non-missing values and is.na() built a full-length vector on
-  # every autoprint (audit 2026-12-20, PERF-12).
-  rng <- c(min(dat, na.rm = TRUE), max(dat, na.rm = TRUE))
-  show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+  # show_range() reads the data in place; is.na() builds a full-length vector,
+  # so count missing values only when there are some (PERF-12).
+  show_range(dat)
   nas <- if (anyNA(dat)) sum(is.na(dat)) else 0L
   if (nas > 0) show_field("NAs", format(nas, big.mark = ","))
 })
@@ -386,8 +389,7 @@ setMethod(f="show", signature=signature("SparseNeuroVol"),
             show_field("Active", paste0(format(n_nonzero, big.mark = ","), " / ",
                        format(n_total, big.mark = ",")))
             if (n_nonzero > 0) {
-              rng <- range(as.numeric(object), na.rm = TRUE)
-              show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+              show_range(as.numeric(object))
             }
             show_field("Size", format_mem(object))
           }

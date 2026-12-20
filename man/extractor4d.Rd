@@ -26,8 +26,6 @@
 
 \S4method{[}{ClusteredNeuroVec,missing,missing,ANY}(x, i, j, k, m, ..., drop = TRUE)
 
-\S4method{[}{ClusteredNeuroVec,missing,missing,ANY}(x, i, j, k, m, ..., drop = TRUE)
-
 \S4method{[}{ClusteredNeuroVec,numeric,numeric,ANY}(x, i, j, k, m, ..., drop = TRUE)
 }
 \arguments{
@@ -52,6 +50,9 @@ A subset of the input object, with dimensions depending on the indexing and the 
 This generic function provides array-like access for 4-dimensional data structures.
 It allows for flexible indexing and subsetting of 4D arrays or array-like objects.
 
-Provides array-like access to ClusteredNeuroVec objects, supporting 
-extraction patterns like x[,,,t] to get 3D volumes at specific time points.
+For a \code{ClusteredNeuroVec}, \code{x[,,,t]} with one time
+  point returns the volume (a \code{NeuroVol}) in which every voxel holds
+  its cluster's value at \code{t} and voxels outside the clusters are
+  \code{NA}; with several time points (or \code{drop = FALSE}) it returns
+  a 4D array, and \code{x[]} returns the whole 4D array.
 }
