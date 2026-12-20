@@ -256,6 +256,14 @@ earlier versions returned.
   and the other clusters follow by increasing distance. Affected: `radius`
   results on any grid that is not 1 mm isotropic, `k` results on
   anisotropic grids, and any code that relied on column order with `radius`.
+  The radius is inclusive with a relative tolerance of 1e-6, so a rotated
+  1 mm grid, whose stored steps are 1.00000003 mm, keeps its neighbours at
+  exactly `radius`.
+* `cluster_searchlight_series()` names each window after its own cluster
+  when the volume has a `label_map`. Names were taken in `label_map` order
+  while the windows are in increasing id order, so with
+  `label_map = list(B = 20, A = 10)` the window called "A" held cluster 20.
+  Affected: results looked up by name for a `label_map` not sorted by id.
 
 # neuroim2 0.19.1
 
