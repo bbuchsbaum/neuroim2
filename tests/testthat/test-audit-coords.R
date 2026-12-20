@@ -21,7 +21,48 @@ test_that("coords(<IndexLookupVol>, i) returns the grid position of voxel i", {
   expect_equal(unname(coords(ilv, rev(vox))), unname(arrayInd(rev(vox), d)))
   # voxels that are not in the map are left out
   expect_equal(unname(coords(ilv, c(1L, 345L, 2L))), unname(arrayInd(345L, d)))
-  expect_true(all(is.na(coords(ilv, c(1L, 2L)))))
+  expect_identical(dim(coords(ilv, c(1L, 2L))), c(0L, 3L))
+})
+
+test_that("coords() filters full spatial indices and always returns three columns", {
+  d <- c(4L, 4L, 1L)
+  vox <- c(7L, 16L)
+  sp <- NeuroSpace(d)
+  sp4 <- add_dim(sp, 2L)
+  mask <- array(FALSE, d)
+  mask[vox] <- TRUE
+  sv <- SparseNeuroVec(array(0, dim(sp4)), sp4, mask)
+
+  for (x in list(IndexLookupVol(sp, rev(vox)), sv)) {
+    expect_equal(indices(x), vox)
+    expect_equal(lookup(x, c(1, 7, 16)), c(0, 1, 2))
+    expect_equal(coords(x), arrayInd(vox, d))
+    expect_equal(coords(x, indices(x)[1]), matrix(c(3, 2, 1), nrow = 1))
+    expect_equal(coords(x, c(16, 1, 7, 7)), arrayInd(c(16L, 7L, 7L), d))
+    expect_identical(dim(coords(x, 1L)), c(0L, 3L))
+    expect_identical(dim(coords(x, integer())), c(0L, 3L))
+    expect_error(coords(x, c(7L, 17L)), "range")
+    expect_error(coords(x, NA_integer_), "finite")
+  }
+  expect_identical(dim(coords(IndexLookupVol(sp, integer()))), c(0L, 3L))
+  expect_equal(coords(IndexLookupVol(sp4, vox), vox), arrayInd(vox, d))
+})
+
+test_that("dense and sparse conversions ignore the mask and use the full array", {
+  d <- c(4L, 4L, 1L, 2L)
+  aff <- diag(c(-2, 3, 4, 1))
+  aff[1:3, 4] <- c(12, 20, 30)
+  sp <- NeuroSpace(d, trans = aff)
+  data <- array(0, d)
+  mask <- array(FALSE, d[1:3])
+  mask[c(7, 16)] <- TRUE
+  idx <- c(1L, 7L, 16L, 17L)  # 1 and 17 are the same location outside the mask at two times
+  grid <- arrayInd(idx, d)
+  world <- audit_world(grid[, 1:3], aff)
+  for (x in list(DenseNeuroVec(data, sp), SparseNeuroVec(data, sp, mask))) {
+    expect_equal(index_to_grid(x, idx), grid)
+    expect_equal(index_to_coord(x, idx), world)
+  }
 })
 
 test_that("coords(<SparseNeuroVec>) returns the mask voxels, not voxels 1..K", {
@@ -57,6 +98,8 @@ test_that("coords(<BigNeuroVec>) returns the mask voxels", {
     mask = mask_arr
   )
   expect_equal(unname(coords(bv)), unname(which(mask_arr, arr.ind = TRUE)))
+  expect_identical(dim(coords(bv, 1L)), c(0L, 3L))
+  expect_equal(coords(bv, c(1L, which(mask_arr)[1L])), arrayInd(which(mask_arr)[1L], d))
 })
 
 test_that("coords(<ROIVec>, real = TRUE) gives voxel centres", {

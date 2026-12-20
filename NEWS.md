@@ -117,12 +117,13 @@
   of the in-tile slice label (orientation letters are drawn 10% larger).
   It was previously fixed at 3.1 and could not be changed by theme settings
   (#51).
-* `coords()` on a `SparseNeuroVec`, a `BigNeuroVec` or an `IndexLookupVol`
-  now returns the grid coordinates of the voxels in the mask. It returned the
-  coordinates of voxels `1..K` (K being the number of mask voxels), a run
-  along the first rows of the volume, for every mask that did not start at
-  voxel 1. Anyone who used `coords()` on a sparse vector to locate its voxels
-  got the wrong positions; `indices()` was and is correct.
+* `coords(x, i)` on a `SparseNeuroVec`, `BigNeuroVec` or `IndexLookupVol`
+  now converts full spatial voxel indices to grid coordinates. Previously it
+  decoded each voxel's position within the mask as a grid index. Voxels
+  outside the mask are omitted. If none match, the result is now a 0 × 3
+  matrix instead of a single `NA`. Use `nrow(coords(x, i)) == 0L` to check
+  for an empty result. Omitting `i` returns all mask voxels in `indices(x)`
+  order on all three classes.
 * `coords(<ROIVec>, real = TRUE)` now returns voxel-centre world coordinates,
   identical to `grid_to_coord()` and to the `ROIVol` method. It was half a
   voxel off on every axis (by `spacing / 2`), which affected the world

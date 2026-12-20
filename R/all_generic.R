@@ -911,11 +911,15 @@ setGeneric("as_mmap", function(x, file = NULL, ...) standardGeneric("as_mmap"))
 setGeneric(name="reorient", def=function(x, orient) standardGeneric("reorient"))
 
 
-#' Convert 1d indices to n-dimensional grid coordinates
+#' Convert linear indices to grid coordinates
 #'
-#' @param x the object
-#' @param idx the 1d \code{vector} of indices
-#' @return A numeric \code{matrix} of grid coordinates.
+#' Dense and sparse images use the same full array, including voxels outside
+#' any mask. To select only mask voxels in a sparse vector, use \code{\link{coords}}.
+#'
+#' @param x A \code{NeuroSpace} or an image with a space.
+#' @param idx One-based linear indices in the full array, in R array order.
+#' @return A numeric matrix with one row per index and one column per
+#'   dimension. For a 4D \code{NeuroVec}, the fourth column is the volume number.
 #' @export
 #' @examples
 #'
@@ -927,13 +931,17 @@ setGeneric(name="reorient", def=function(x, orient) standardGeneric("reorient"))
 #' @rdname index_to_grid-methods
 setGeneric(name="index_to_grid",   def=function(x, idx) standardGeneric("index_to_grid"))
 
-#' convert 1d indices to n-dimensional real world coordinates
+#' Convert linear indices to voxel centres in world coordinates
 #'
-#' @param x the object: a \code{NeuroSpace}, or anything that has one, such
-#'   as a \code{NeuroVol} or \code{NeuroVec}
-#' @param idx the 1D indices, integer or double
-#' @return A numeric \code{matrix} of real-world coordinates with one row
-#'   per index, including when there is only one.
+#' As in \code{\link{index_to_grid}}, dense and sparse images use the same
+#' full array, including voxels outside any mask. Only spatial dimensions
+#' contribute to the result. The same voxel in two volumes of a 4D image
+#' has the same world coordinates.
+#'
+#' @param x A \code{NeuroSpace} or an image with a space.
+#' @param idx One-based linear indices in the full array, in R array order.
+#' @return A numeric matrix with one row per index and one column per spatial
+#'   dimension.
 #' @export
 #' @examples
 #' bvol <- NeuroVol(array(0, c(10,10,10)), NeuroSpace(c(10,10,10), c(1,1,1)))
@@ -1316,70 +1324,75 @@ setGeneric(name="patch_set", def=function(x, dims, mask, ...) standardGeneric("p
 setGeneric(name="num_clusters", def=function(x) standardGeneric("num_clusters"))
 
 
-#' @title Extract coordinates from an object
-#' @description This function extracts the coordinates from an input object.
-#' @param x The object to extract coordinates from.
-#' @param ... Additional arguments (not used in the generic function).
-#' @return A numeric \code{matrix} or \code{vector} containing the coordinates of \code{x}.
+#' Extract voxel coordinates from a mask or region of interest
+#'
+#' For a sparse vector or lookup volume, \code{coords(x)} returns the spatial
+#' grid coordinates of all mask voxels in \code{\link{indices}(x)} order.
+#' \code{coords(x, i)} drops voxels outside the mask and preserves the order
+#' and duplicates of the remaining indices. Missing values and indices
+#' outside the spatial grid are errors.
+#'
+#' To convert every index, including those outside the mask, use
+#' \code{\link{index_to_grid}} for grid coordinates or
+#' \code{\link{index_to_coord}} for world coordinates. To find the position
+#' of a voxel within the mask, use \code{\link{lookup}}.
+#'
+#' @param x A \code{SparseNeuroVec}, \code{BigNeuroVec}, \code{IndexLookupVol}
+#'   or region of interest (\code{ROICoords}, \code{ROIVol} or \code{ROIVec}).
+#' @param ... Arguments for the selected method.
+#' @param i Optional one-based linear indices in the full 3D spatial grid,
+#'   in R array order. The first mask voxel has index \code{indices(x)[1]}.
+#' @param real For a region of interest, return voxel centres in world
+#'   coordinates when \code{TRUE}. This requires an image space.
+#' @return A matrix of coordinates. For a sparse vector or lookup volume,
+#'   there are three columns and one row per match. No matches give a
+#'   zero-row, three-column matrix.
 #' @export
-#' @name coords
+#' @rdname coords
 #' @examples
-#' # Create a NeuroSpace object with 3mm voxels
-#' space <- NeuroSpace(c(10,10,10), spacing=c(3,3,3))
+#' x <- IndexLookupVol(NeuroSpace(c(4, 4, 1)), c(7, 16))
+#' coords(x)                      # (3, 2, 1) and (4, 4, 1)
+#' coords(x, 1)                   # no matches
+#' coords(x, indices(x)[1])       # the first mask voxel, (3, 2, 1)
+#' coords(x, c(16, 1, 7, 7))      # voxels 16, 7 and 7
+#' index_to_grid(x, c(1, 7, 16))  # all three voxels
 #'
-#' # Create ROI coordinates in voxel space
-#' coords <- matrix(c(1,1,1, 2,2,2), ncol=3, byrow=TRUE)
-#' roi_coords <- ROICoords(coords)
-#'
-#' # Get coordinates in voxel space
-#' vox_coords <- coords(roi_coords)
-#' # First coordinate is (1,1,1)
-#'
-#' # Get coordinates
-#' cds <- coords(roi_coords)
-#' nrow(cds) == 2
+#' roi <- ROICoords(matrix(c(1, 1, 1, 2, 2, 2), ncol = 3, byrow = TRUE))
+#' coords(roi)
 setGeneric(name="coords", def=function(x, ...) standardGeneric("coords"))
 
-#' Extract indices
+#' Get spatial grid indices of mask or region voxels
 #'
-#' @param x the object to extract indices
-#' @return A \code{vector} of indices from \code{x}.
+#' @param x A \code{SparseNeuroVec}, \code{BigNeuroVec}, \code{IndexLookupVol},
+#'   \code{ROIVol} or \code{ROIVec}.
+#' @return One-based linear indices in the full 3D spatial grid, in the
+#'   same order as the rows of \code{\link{coords}(x)}. For sparse vectors
+#'   and lookup volumes, this is increasing index order.
 #' @export
+#' @rdname indices-methods
 #' @examples
-#' # Create a NeuroSpace object with 3mm voxels
-#' space <- NeuroSpace(c(10,10,10), spacing=c(3,3,3))
-#'
-#' # Create ROI coordinates in voxel space
-#' coords <- matrix(c(1,1,1, 2,2,2), ncol=3, byrow=TRUE)
-#'
-#' # Create ROI volume
-#' roi_vol <- ROIVol(space, coords, data=c(1,2))
-#'
-#' # Get linear indices of ROI voxels
-#' idx <- indices(roi_vol)
-#' # These indices can be used to index into a 3D array of size 10x10x10
+#' x <- IndexLookupVol(NeuroSpace(c(4, 4, 1)), c(7, 16))
+#' indices(x)                        # 7, 16
+#' index_to_coord(x, indices(x))      # mask voxels in world coordinates
+#' roi <- ROIVol(NeuroSpace(c(4, 4, 1)), coords(x), data = c(1, 2))
+#' indices(roi)
 setGeneric(name="indices", def=function(x) standardGeneric("indices"))
 
-#' Index Lookup operation
-#' @param x the object to query
-#' @param i the index to lookup
-#' @param ... additional arguments
-#' @return The value(s) at the specified index/indices of \code{x}.
+#' Find voxel positions within a mask
+#'
+#' @param x A \code{SparseNeuroVec}, \code{BigNeuroVec} or \code{IndexLookupVol}.
+#' @param i One-based linear indices in the full 3D spatial grid.
+#' @param ... Additional arguments.
+#' @return An integer vector with one entry per requested voxel. Each entry is
+#'   the voxel's one-based position in \code{\link{indices}(x)}, or zero if
+#'   the voxel is outside the mask.
+#' @seealso \code{\link{coords}} for the grid coordinates of mask voxels.
 #' @export
+#' @rdname lookup
 #' @examples
-#' # Create a 64x64x64 space
-#' space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-#'
-#' # Create a lookup volume with first 100 indices
-#' ilv <- IndexLookupVol(space, 1:100)
-#'
-#' # Look up values for indices 1, 2, and 3
-#' # Returns their positions in the sparse representation
-#' lookup(ilv, c(1, 2, 3))
-#'
-#' # Look up values outside the included indices
-#' # Returns 0 for indices not in the lookup volume
-#' lookup(ilv, c(101, 102))
+#' x <- IndexLookupVol(NeuroSpace(c(4, 4, 1)), c(7, 16))
+#' indices(x)                # 7, 16
+#' lookup(x, c(1, 7, 16))    # 0, 1, 2
 setGeneric(name="lookup", def=function(x, i, ...) standardGeneric("lookup"))
 
 

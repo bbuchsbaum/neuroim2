@@ -4,109 +4,41 @@
 \name{IndexLookupVol-class}
 \alias{IndexLookupVol-class}
 \alias{IndexLookupVol}
-\title{IndexLookupVol Class}
+\title{Map spatial voxel indices to positions within a mask}
 \usage{
 IndexLookupVol(space, indices)
 }
 \arguments{
-\item{space}{A \code{\linkS4class{NeuroSpace}} object defining the 3D space dimensions,
-spacing, and orientation.}
+\item{space}{A \code{\linkS4class{NeuroSpace}} defining the spatial grid.}
 
-\item{indices}{An integer vector containing the linear indices of the voxels to include
-in the lookup volume. These should be 1-based indices within the range of the space.}
+\item{indices}{One-based linear indices of the voxels to include in the mask.
+The constructor sorts the indices and removes duplicates.}
 }
 \value{
-An object of class \code{\linkS4class{IndexLookupVol}} containing:
-\itemize{
-  \item A mapping between linear indices and sparse positions
-  \item The original space information
-  \item The subset of included voxel indices
-}
+An \code{IndexLookupVol} object.
 }
 \description{
-A three-dimensional brain image class that serves as a map between 1D grid indices
-and a table of values. This class is primarily used in conjunction with the
-\code{\linkS4class{SparseNeuroVec}} class to efficiently represent and access
-sparse neuroimaging data.
-
-The \code{IndexLookupVol} class provides efficient indexing and coordinate lookup
-functionality for 3D neuroimaging data. It maintains a mapping between linear indices
-and 3D coordinates, optimizing memory usage and access speed for sparse volumes.
-
-Creates an \code{\linkS4class{IndexLookupVol}} object, which provides efficient
-bidirectional mapping between linear indices and 3D coordinates in a neuroimaging
-volume. This is particularly useful for working with masked or sparse brain volumes.
-}
-\details{
-The IndexLookupVol class extends \code{\linkS4class{NeuroVol}} and provides a
-mechanism for efficient lookup and mapping of sparse 3D neuroimaging data. It
-stores only the indices of non-zero voxels and their corresponding mappings,
-allowing for memory-efficient representation of large, sparse brain images.
-
-Create an IndexLookupVol Object
+An \code{IndexLookupVol} records which voxels belong to a mask, regardless
+of their image values. \code{\link{indices}(x)} lists their full grid
+indices in increasing order. \code{\link{lookup}(x, i)} gives the position
+of each voxel in that list, or zero for a voxel outside the mask.
+\code{\link{coords}(x, i)} gives the spatial grid coordinates of the matches.
 }
 \section{Slots}{
 
 \describe{
-\item{\code{space}}{A \code{\linkS4class{NeuroSpace}} object representing the 3D space of the brain image.}
+\item{\code{space}}{The \code{\linkS4class{NeuroSpace}} defining the grid.}
 
-\item{\code{indices}}{An integer vector containing the 1D indices of the non-zero voxels in the grid.}
+\item{\code{indices}}{Sorted, unique, one-based linear indices of the mask voxels.}
 
-\item{\code{map}}{An integer vector containing the mapping between the 1D indices and the table of values.}
+\item{\code{map}}{An integer vector with one entry per spatial voxel, containing
+its position within the mask or zero.}
 }}
 
-\section{Methods}{
-
-This class inherits methods from \code{\linkS4class{NeuroVol}}. Additional
-methods specific to index lookup and mapping operations may be available.
-}
-
-\section{Implementation Details}{
-
-The class uses an integer mapping array for O(1) lookups between linear indices
-and their corresponding positions in the sparse representation.
-}
-
 \examples{
-# Create a NeuroSpace object
-space <- NeuroSpace(dim = c(2L, 2L, 2L), origin = c(0, 0, 0), spacing = c(1, 1, 1))
+x <- IndexLookupVol(NeuroSpace(c(4, 4, 1)), c(16, 7, 7))
+indices(x)                # 7, 16
+lookup(x, c(1, 7, 16))    # 0, 1, 2
+coords(x, c(1, 7, 16))    # (3, 2, 1) and (4, 4, 1)
 
-# Create a 3D mask
-mask <- array(c(TRUE, FALSE, TRUE, FALSE, FALSE, TRUE, FALSE, TRUE), dim = c(2, 2, 2))
-
-# Create indices and map for the IndexLookupVol
-indices <- which(mask)
-map <- seq_along(indices)
-
-# Create an IndexLookupVol object
-ilv <- IndexLookupVol(space = space, indices = as.integer(indices))
-
-# Access the indices
-print(ilv@indices)
-
-# Access the map
-print(ilv@map)
-
-
-# Create a 64x64x64 space
-space <- NeuroSpace(c(64, 64, 64), c(1, 1, 1), c(0, 0, 0))
-
-# Create a lookup volume with random indices
-indices <- sample(1:262144, 10000)  # Select 10000 random voxels
-ilv <- IndexLookupVol(space, indices)
-
-# Look up coordinates for specific indices
-coords <- coords(ilv, indices[1:10])
-
-
-}
-\seealso{
-\code{\link{SparseNeuroVec-class}} for the primary class that utilizes IndexLookupVol.
-\code{\link{NeuroVol-class}} for the base volumetric image class.
-
-\code{\link{IndexLookupVol}} for creating instances of this class
-
-\code{\link{coords}} for coordinate lookup,
-\code{\link{lookup}} for index mapping,
-\code{\linkS4class{NeuroSpace}} for space representation
 }
