@@ -138,3 +138,15 @@ test_that("mean(<ClusteredNeuroVec>) is the mean volume, NA outside clusters (HE
   expect_true(is.na(m[1, 1, 1]))
   expect_equal(space(m), drop_dim(sp4))
 })
+
+test_that("unary minus and plus keep integer storage, as base R does", {
+  sp <- NeuroSpace(c(2L, 2L, 2L, 3L))
+  arr <- array(1:24, c(2, 2, 2, 3))
+  v <- DenseNeuroVec(arr, sp)
+  expect_true(is.integer(v@.Data))
+  expect_identical(as.array(-v), -arr)
+  expect_identical(as.array(+v), +arr)
+  expect_identical(typeof((-v)@.Data), typeof(-arr))
+  dbl <- DenseNeuroVec(arr + 0.5, sp)
+  expect_identical(as.array(-dbl), -(arr + 0.5))
+})

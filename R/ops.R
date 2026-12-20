@@ -723,8 +723,9 @@ setMethod(f="Arith", signature=signature(e1="numeric", e2="NeuroVec"),
 #' @export
 setMethod(f="Arith", signature=signature(e1="NeuroVec", e2="missing"),
           def=function(e1, e2) {
-            # unary minus or plus: 0 - x and 0 + x
-            callGeneric(0, e1)
+            # unary minus or plus: 0L - x and 0L + x, so integer storage stays
+            # integer as it does for -<integer array> (a double stays double)
+            callGeneric(0L, e1)
           })
 
 #' @rdname Arith-methods
