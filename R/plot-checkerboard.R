@@ -184,7 +184,9 @@ plot_checkerboard <- function(
                tokens = tokens, interpolate = isTRUE(interpolate),
                label_size = label_size)
   })
-  key <- if (isTRUE(legend)) {
+  # The key strip is a patchwork element, so it is made inside build(): with
+  # assemble = FALSE the figure is never built and patchwork is not needed.
+  make_key <- function() if (isTRUE(legend)) {
     tile_mm <- tile * min(spacing(space(bgvol))[-along])
     neuro_key_strip(Filter(Negate(is.null), list(
       list(fill = NA, label = sprintf("Top-left tile: %s, alternating with %s", labels[[1L]], labels[[2L]])),
@@ -196,12 +198,9 @@ plot_checkerboard <- function(
   }
   o1 <- orient_volume_slice_for_raster(bgvol, zlevels[[1L]], along = along)
   build <- function(cv) neuro_assemble(plots, ncol = ncol, tile_aspect = tile_aspect_of(window, o1),
-                        key = key, tokens = tokens, title = title,
+                        key = make_key(), tokens = tokens, title = title,
                         subtitle = subtitle, caption = caption, canvas = cv)
-  cv0 <- canvas_size(canvas)
-  fig <- build(cv0)
-  if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
-  neuro_finish(fig, plots, draw = draw, assemble = assemble, title = title,
+  neuro_finish(build, canvas, tokens, plots, draw = draw, assemble = assemble, title = title,
                subtitle = subtitle, caption = caption, style = style,
                panel_names = vapply(zlevels, function(z) slice_world_label(bgvol, z, along), ""))
 }

@@ -233,7 +233,9 @@ plot_overlay <- function(
                    alpha = ov_alpha, over_hi = scale$over_hi, over_lo = scale$over_lo,
                    show_lo = scale$shown_lo, show_hi = scale$shown_hi)
   }
-  key <- if (isTRUE(show_legend)) {
+  # The key strip is a patchwork element, so it is made inside build(): with
+  # assemble = FALSE the figure is never built and patchwork is not needed.
+  make_key <- function() if (isTRUE(show_legend)) {
     overlay_key(ov_thresh, scale$diverging, cbar_title, tokens, plane = first$plane)
   }
   # How much room the crop left above the anatomy, for the slice labels.
@@ -242,17 +244,13 @@ plot_overlay <- function(
     list(room = crop_win$ylim[2L] - fg_top, label_size = label_size)
   }
   build <- function(cv) neuro_assemble(plots, ncol = ncol, tile_aspect = tile_aspect_of(crop_win, first),
-                        colorbar = cbar, key = key, tokens = tokens,
+                        colorbar = cbar, key = make_key(), tokens = tokens,
                         title = title, subtitle = subtitle, caption = caption,
                         canvas = cv, label_room = label_room)
-  cv0 <- canvas_size(canvas)
-  fig <- build(cv0)
-  # Record the resolved soft-alpha curve on either return form (before the
-  # figure is wrapped, so the wrapper still recognises it as unmodified).
-  attr(fig, "soft_alpha") <- soft
+  # Record the resolved soft-alpha curve on either return form.
   attr(plots, "soft_alpha") <- soft
-  if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
-  neuro_finish(fig, plots, draw = draw, assemble = assemble, title = title,
-               subtitle = subtitle, caption = caption, style = style,
+  neuro_finish(build, canvas, tokens, plots, draw = draw, assemble = assemble,
+               title = title, subtitle = subtitle, caption = caption, style = style,
+               fig_attrs = list(soft_alpha = soft),
                panel_names = vapply(zlevels, function(z) slice_world_label(bgvol, z, along), ""))
 }

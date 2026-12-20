@@ -69,6 +69,11 @@ plot_montage <- function(
   unit = c("index", "mm"), annotate = TRUE, n_slices = 12L,
   draw = FALSE, canvas = NULL, label_size = 3.1
 ) {
+  # The montage is always a patchwork (see build() below).
+  .require_patchwork(paste(
+    "{.code plot(x)} draws a slice montage with ggplot2 alone, and",
+    "{.fn plot_overlay} with {.code assemble = FALSE} returns the slices as",
+    "ggplot panels."))
   unit_missing <- missing(unit)
   cbar_title_given <- !missing(cbar_title)
   cbar_title <- validate_cbar_title(cbar_title)

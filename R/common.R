@@ -959,12 +959,84 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 
 
 
+## -------------------------------------------------------------------------
+## Optional dependencies
+##
+## mmap, bigstatsr, RNiftyReg and patchwork are in Suggests so that neuroim2
+## installs and loads where they are unavailable (webR, for one, has no
+## binaries for mmap or for bigstatsr's rmio/ff dependencies). Every code path
+## that needs one calls the matching .require_*() helper first, which stops
+## with an install message before any work is done.
+## -------------------------------------------------------------------------
+
+#' Is an optional package installed and loadable?
+#'
+#' The single point that the optional-dependency checks consult, so tests can
+#' simulate a missing package by mocking it.
+#' @param pkg Package name.
 #' @keywords internal
-#' @importFrom mmap int8 uint8 int16 uint16 int32 real32 real64
-#' @importFrom mmap mmap char mmapFlags munmap
+#' @noRd
+.pkg_available <- function(pkg) {
+  requireNamespace(pkg, quietly = TRUE)
+}
+
+#' Stop unless an optional package is available
+#'
+#' @param pkg Package name.
+#' @param purpose What the package is needed for, completing "is required
+#'   for ...". May contain cli markup; it becomes part of the message template.
+#' @param hint Optional further advice (an alternative that works without it).
+#' @return \code{TRUE}, invisibly, when the package is available.
+#' @keywords internal
+#' @noRd
+.require_pkg <- function(pkg, purpose, hint = NULL) {
+  if (.pkg_available(pkg)) return(invisible(TRUE))
+  cli::cli_abort(
+    c(paste0("Package {.pkg ", pkg, "} is required for ", purpose, "."),
+      "i" = "Install it with {.code install.packages(\"{pkg}\")}.",
+      if (!is.null(hint)) c("i" = hint)),
+    class = "neuroim2_missing_package",
+    call = NULL
+  )
+}
+
+#' @keywords internal
+#' @noRd
+.require_mmap <- function() {
+  .require_pkg("mmap", "memory-mapped file access",
+               "{.fn read_vec} with {.code mode = \"normal\"} (the default) or
+                {.code mode = \"filebacked\"} reads the same file without it.")
+}
+
+#' @keywords internal
+#' @noRd
+.require_bigstatsr <- function() {
+  .require_pkg("bigstatsr", "file-backed {.cls BigNeuroVec} storage",
+               "{.fn read_vec} with {.code mode = \"filebacked\"} reads a file
+                on demand without it.")
+}
+
+#' @keywords internal
+#' @noRd
+.require_rniftyreg <- function() {
+  .require_pkg("RNiftyReg",
+               "resampling an image to another grid ({.fn resample},
+                {.fn resample_to}, {.fn deoblique} on an image)")
+}
+
+#' @keywords internal
+#' @noRd
+.require_patchwork <- function(hint = paste(
+                                 "Pass {.code assemble = FALSE} to get the",
+                                 "panels as a list of ggplot objects instead.")) {
+  .require_pkg("patchwork", "assembling a multi-panel figure", hint)
+}
+
+#' @keywords internal
 #' @noRd
 .getMMapMode <- function(code) {
   code <- toupper(code)
+  .require_mmap()
   switch(code,
     BYTE   = mmap::int8(),
     UBYTE  = mmap::uint8(),

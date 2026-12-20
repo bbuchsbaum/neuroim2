@@ -1282,13 +1282,32 @@ card_spacer <- function(tokens) {
 #' Follows the ggplot idiom: the figure is returned visibly (so it prints at
 #' the console or in knitr, and can be passed to \code{ggsave()}). With
 #' \code{draw = TRUE} it is also printed immediately and returned invisibly.
+#'
+#' The assembled figure is built here, and only when \code{assemble = TRUE}:
+#' it needs the optional \pkg{patchwork} package, which the list of panels
+#' returned for \code{assemble = FALSE} does not.
+#'
+#' @param build Function of a canvas size (inches) returning the assembled
+#'   figure.
+#' @param canvas The caller's \code{canvas} argument; \code{NULL} makes the
+#'   figure re-fit itself to the device it is drawn on.
+#' @param tokens Style tokens, kept with a device-fitted figure.
+#' @param fig_attrs Named list of attributes to set on the assembled figure.
 #' @keywords internal
 #' @noRd
-neuro_finish <- function(fig, plots, draw, assemble, title, subtitle, caption,
-                         style, panel_names = NULL) {
+neuro_finish <- function(build, canvas, tokens, plots, draw, assemble, title,
+                         subtitle, caption, style, panel_names = NULL,
+                         fig_attrs = list()) {
   if (!is.null(panel_names) && is.null(names(plots))) names(plots) <- panel_names
   attr(plots, "labels") <- list(title = title, subtitle = subtitle, caption = caption)
   if (isTRUE(assemble)) {
+    .require_patchwork()
+    cv0 <- canvas_size(canvas)
+    fig <- build(cv0)
+    # Set before the figure is wrapped, so the wrapper still recognises it as
+    # unmodified.
+    for (nm in names(fig_attrs)) attr(fig, nm) <- fig_attrs[[nm]]
+    if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
     if (isTRUE(draw)) {
       print(fig)
       return(invisible(fig))
