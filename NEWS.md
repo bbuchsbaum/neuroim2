@@ -138,6 +138,10 @@
   `ClusteredNeuroVec` unmapped every voxel (all `NA`). Objects built from a
   parcellation whose ids are not `1..K` should be rebuilt. A matrix passed
   to `ClusteredNeuroVec()` must now have one column per cluster.
+* The column names of `as.matrix(<ClusteredNeuroVec>)` now name each
+  column after its own cluster id. They followed the order of `label_map`
+  while the columns follow ascending ids, so with
+  `label_map = list(B = 20, A = 10)` the column called "A" held cluster 20.
 * `space(<ClusteredNeuroVec>)` returns the object's own space. It rebuilt one
   from the dimensions and spacing, dropping the origin and the affine, so
   world coordinates taken from it were wrong for any image with a non-zero
@@ -164,7 +168,8 @@
   returning another voxel's data. `series(x, i)` with a linear index past the
   last voxel decoded it modulo the dimensions and returned the series of some
   other voxel (dense and sequence vectors; the other containers already
-  raised an error, which now says what is out of range);
+  raised an error, which now says what is out of range), and so did
+  `series_roi(x, i)` on any vector;
   `series(x, i, j, k)` and `[i, j, k]` on sparse and clustered volumes wrapped
   `i = dim + 1` to the first voxel of the next row; and `grid_to_index()` /
   `coord_to_index()` turned a point outside the grid into a wrapped index, 0,
@@ -197,8 +202,10 @@
   every `NA`, `NaN` or `Inf` as 0, which reads back as 0 or, for a scaled
   source, as the scaling intercept: a masked int16 image written back had
   its masked-out voxels turned into real-looking values. Such images are now
-  written as FLOAT and keep their missing values (read back as `NaN`); unmodified integer images still
-  round-trip in their own type. With an explicit integer `data_type`,
+  written as FLOAT and keep their missing values (read back as `NaN`), or as
+  DOUBLE when a finite value is an integer that FLOAT cannot hold exactly
+  (beyond 2^24, as in some atlas label sets), so the labels come back
+  unchanged; unmodified integer images still round-trip in their own type. With an explicit integer `data_type`,
   non-finite values are still stored as 0 (no integer code exists for
   them), but now with a warning that says how many.
 * Arithmetic between two `SparseNeuroVec` objects keeps every voxel of the
@@ -215,7 +222,10 @@
   voxels and time points; in the square case each voxel received another
   voxel's (or time point's) values. `scale_series()` on those containers
   now uses the dense method, so a constant voxel is 0 instead of `NaN`
-  there too. `as.matrix()` of a one-volume `FileBackedNeuroVec` was 1 x n
+  there too. With a single volume, `scale_series()` on a dense vector
+  divided by zero and returned `NaN` everywhere; it now returns 0 when
+  centring (the values unchanged when only scaling), as the sparse method
+  already did. `as.matrix()` of a one-volume `FileBackedNeuroVec` was 1 x n
   instead of n x 1, which broke `concat()`, `mean()` and arithmetic on it;
   it is now also a single read of the file. `BigNeuroVec()` gains an
   `orientation` argument, as `SparseNeuroVec()` has.
