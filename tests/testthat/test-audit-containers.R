@@ -336,3 +336,51 @@ test_that("volume and vector validity rejects data that disagree with the space 
   expect_true(validObject(DenseNeuroVec(array(0, c(5, 5, 5, 2)), sp4)))
   expect_true(validObject(SparseNeuroVol(c(1, 2), sp5, indices = c(3, 9))))
 })
+
+test_that("small container defects: vectors(<matrix>), split_blocks, drop_dim, BinaryReader on gzip, mask(<NeuroVecSeq>)", {
+  # vectors(<matrix>, <double>) recursed until the stack ran out
+  m <- matrix(1:6, 2)
+  v <- vectors(m, c(2, 3))
+  expect_equal(length(v), 2L)
+  expect_equal(v[[1]], m[, 2])
+  expect_equal(v[[2]], m[, 3])
+
+  # split_blocks with an unused factor level failed on names()
+  sp4 <- NeuroSpace(c(2L, 2L, 2L, 5L), c(1, 1, 1))
+  arr <- array(seq_len(40), c(2, 2, 2, 5))
+  dv <- DenseNeuroVec(arr, sp4)
+  f <- factor(c("a", "b", "a", "b", "a"), levels = c("a", "b", "z"))
+  bl <- split_blocks(dv, f)
+  expect_equal(names(bl), c("a", "b"))
+  expect_equal(as.array(bl[["a"]]), arr[, , , c(1, 3, 5)], check.attributes = FALSE)
+  expect_equal(as.array(bl[["b"]]), arr[, , , c(2, 4)], check.attributes = FALSE)
+
+  # drop_dim of spatial axes from a 4-D space: a clear error, not "missing value"
+  expect_error(drop_dim(sp4, 1:3), "spatial dimension")
+  expect_error(drop_dim(sp4, 1), "spatial dimension")
+  expect_error(drop_dim(sp4, 7), "between 1 and 4")
+  expect_equal(dim(drop_dim(sp4, 4)), c(2L, 2L, 2L))
+
+  # BinaryReader on a gzip stream with a byte offset read the wrong bytes
+  fz <- tempfile(fileext = ".gz")
+  con <- gzfile(fz, "wb"); writeBin(as.double(1:20), con); close(con)
+  br <- BinaryReader(fz, 16L, "DOUBLE", 8L)
+  expect_equal(read_elements(br, 3), c(3, 4, 5))
+  close(br)
+  fi <- tempfile(fileext = ".gz")
+  con <- gzfile(fi, "wb"); writeBin(c(as.raw(1:6), writeBin(7:9, raw(), size = 4)), con); close(con)
+  br2 <- BinaryReader(fi, 6L, "INT", 4L)
+  expect_equal(read_elements(br2, 3), 7:9)
+  close(br2)
+
+  # mask() of a NeuroVecSeq is the union of its components' masks
+  m1 <- array(c(TRUE, FALSE), c(2, 2, 2))
+  m2 <- array(c(FALSE, FALSE, TRUE, FALSE), c(2, 2, 2))
+  sp2 <- NeuroSpace(c(2L, 2L, 2L, 3L), c(1, 1, 1))
+  s1 <- SparseNeuroVec(matrix(1, 3, sum(m1)), sp2, mask = m1)
+  s2 <- SparseNeuroVec(matrix(1, 3, sum(m2)), sp2, mask = m2)
+  mm <- mask(NeuroVecSeq(s1, s2))
+  expect_s4_class(mm, "LogicalNeuroVol")
+  expect_equal(as.array(mm), m1 | m2, check.attributes = FALSE)
+  expect_true(all(as.array(mask(NeuroVecSeq(dv, dv)))))
+})

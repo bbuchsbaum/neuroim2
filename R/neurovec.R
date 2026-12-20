@@ -1302,19 +1302,6 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="integer")
             ret
           })
 
-#' @export
-#' @rdname split_blocks-methods
-setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="factor"),
-          def = function(x, indices,...) {
-            if (length(indices) != dim(x)[4]) {
-              cli::cli_abort("{.arg indices} length ({length(indices)}) must equal the 4th dimension of {.arg x} ({dim(x)[4]}).")
-            }
-            ind <- as.integer(indices)
-            ret <- callGeneric(x, ind)
-
-            names(ret) <- levels(indices)
-            ret
-          })
 
 
 #' read_vec
@@ -1574,8 +1561,10 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="factor"),
             if (length(indices) != dim(x)[4]) {
               cli::cli_abort("{.arg indices} length ({length(indices)}) must equal the 4th dimension of {.arg x} ({dim(x)[4]}).")
             }
-            ind <- as.integer(indices)
-            ret <- callGeneric(x, ind)
+            # A level with no volumes has no block: drop it, so the names
+            # line up with the blocks (they did not, and naming failed).
+            indices <- droplevels(indices)
+            ret <- callGeneric(x, as.integer(indices))
             names(ret) <- levels(indices)
             ret
           })

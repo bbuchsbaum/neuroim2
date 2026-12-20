@@ -441,3 +441,13 @@ setMethod("vectors", signature(x="NeuroVecSeq", subset="logical"),
 #'          vectors,NeuroVecSeq,missing-method
 #'          vectors,NeuroVecSeq,numeric-method
 #' @export
+
+#' @details For a \code{NeuroVecSeq}, \code{mask()} is the union of the masks
+#'   of its components (all \code{TRUE} when a component is dense).
+#' @rdname mask-methods
+#' @export
+setMethod("mask", "NeuroVecSeq",
+          function(x) {
+            arrs <- lapply(x@vecs, function(v) as.array(mask(v)))
+            LogicalNeuroVol(Reduce(`|`, arrs), drop_dim(space(x)))
+          })

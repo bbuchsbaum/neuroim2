@@ -69,7 +69,7 @@ series(x, i, ...)
 
 \S4method{series}{AbstractSparseNeuroVec,matrix}(x, i)
 
-\S4method{series}{AbstractSparseNeuroVec,numeric}(x, i, j, k)
+\S4method{series}{AbstractSparseNeuroVec,numeric}(x, i, j, k, drop = TRUE)
 
 \S4method{series}{AbstractSparseNeuroVec,integer}(x, i, j, k, drop = TRUE)
 }

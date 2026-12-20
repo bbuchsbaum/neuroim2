@@ -1071,7 +1071,9 @@ setMethod("vectors", signature(x="matrix", subset="integer"),
 #' @export
 setMethod("vectors", signature(x="matrix", subset="numeric"),
           function(x, subset) {
-            callGeneric(x,subset)
+            # as.integer: with a double `subset` this method re-dispatched to
+            # itself until the stack ran out.
+            callGeneric(x, as.integer(subset))
           })
 
 #' @rdname vectors-methods

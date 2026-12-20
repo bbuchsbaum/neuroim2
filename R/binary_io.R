@@ -59,6 +59,16 @@
   get(key, envir = .mmap_cache, inherits = FALSE)
 }
 
+#' TRUE when a file starts with the gzip magic bytes
+#' @keywords internal
+#' @noRd
+.is_gzip_file <- function(path) {
+  con <- file(path, open = "rb", raw = TRUE)
+  on.exit(close(con))
+  b <- readBin(con, what = "raw", n = 2L)
+  length(b) == 2L && b[1] == as.raw(0x1f) && b[2] == as.raw(0x8b)
+}
+
 #' Ensure that the input connection for BinaryReader is seekable
 #'
 #' @param con A connection object used for reading.
@@ -75,8 +85,12 @@ ensure_reader_seekable <- function(con, byte_offset, bytes_per_element, data_typ
     if(inherits(test, "try-error"))
       stop("Input connection must be seekable for Binary I/O.")
   } else {
-    n <- as.integer(byte_offset / bytes_per_element)
-    skipped <- readBin(con, what = data_type, size = bytes_per_element, endian = endian, n = n)
+    # A gzip stream cannot seek: read and discard the header bytes. They are
+    # skipped as raw bytes -- skipping them as `data_type` passed the
+    # NIfTI-style type name ("DOUBLE") to readBin(), which does not know it,
+    # and left the stream at the wrong position.
+    n <- as.integer(byte_offset)
+    skipped <- readBin(con, what = "raw", n = n)
     if (length(skipped) != n) {
       stop("Unable to advance gzipped input to requested offset; file may be truncated")
     }
@@ -400,7 +414,11 @@ series_reader <- function(file_name) {
 BinaryReader <- function(input, byte_offset, data_type, bytes_per_element,
                         endian = .Platform$endian, signed = TRUE) {
   if (is.character(input)) {
-    new("BinaryReader", input = file(input, open = "rb"),
+    # file() decompresses a gzip file transparently but reports class "file",
+    # and seek() on it moves through the compressed bytes; open gzip input as
+    # a gzfile so the offset is skipped in the decompressed stream.
+    con <- if (.is_gzip_file(input)) gzfile(input, open = "rb") else file(input, open = "rb")
+    new("BinaryReader", input = con,
         byte_offset = as.integer(byte_offset),
         data_type = data_type,
         bytes_per_element = as.integer(bytes_per_element),
