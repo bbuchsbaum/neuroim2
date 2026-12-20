@@ -163,7 +163,8 @@
 * A voxel selector that falls outside the image is now an error instead of
   returning another voxel's data. `series(x, i)` with a linear index past the
   last voxel decoded it modulo the dimensions and returned the series of some
-  other voxel (dense, sparse, mapped, file-backed and sequence vectors);
+  other voxel (dense and sequence vectors; the other containers already
+  raised an error, which now says what is out of range);
   `series(x, i, j, k)` and `[i, j, k]` on sparse and clustered volumes wrapped
   `i = dim + 1` to the first voxel of the next row; and `grid_to_index()` /
   `coord_to_index()` turned a point outside the grid into a wrapped index, 0,
@@ -196,7 +197,7 @@
   every `NA`, `NaN` or `Inf` as 0, which reads back as 0 or, for a scaled
   source, as the scaling intercept: a masked int16 image written back had
   its masked-out voxels turned into real-looking values. Such images are now
-  written as FLOAT and keep their `NA`s; unmodified integer images still
+  written as FLOAT and keep their missing values (read back as `NaN`); unmodified integer images still
   round-trip in their own type. With an explicit integer `data_type`,
   non-finite values are still stored as 0 (no integer code exists for
   them), but now with a warning that says how many.
@@ -225,7 +226,8 @@
   voxels by their values, and `ClusteredNeuroVol()` built from a mask read
   from a file stored a numeric mask: `sub_clusters()` then failed, and a
   mask whose foreground was not exactly 1 (0/255, a probability map) failed
-  the cluster-count check.
+  the cluster-count check. Negative voxels now become `FALSE`, and an `NA`
+  voxel stays `NA` in the mask.
 
 ## Documentation
 
