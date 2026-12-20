@@ -832,10 +832,14 @@ setMethod(f="patch_set", signature=signature(x="NeuroVol",
               stop("all 'dims' must be odd numbers")
             }
 
+            # Offsets -h..h about the centre voxel (dims are odd). These were
+            # wrapped in a second seq(), which is seq_along() on a vector and
+            # turned -1:1 into 1:3, shifting every patch off its centre.
+            half <- as.integer(dims) %/% 2L
             template <- as.matrix(expand.grid
-                                    (x=seq(seq(ceiling(-dims[1]/2),floor(dims[1]/2))),
-                                    y=seq(seq(ceiling(-dims[2]/2),floor(dims[2]/2))),
-                                    z=seq(seq(ceiling(-dims[3]/2),floor(dims[3]/2)))))
+                                    (x=seq(-half[1], half[1]),
+                                    y=seq(-half[2], half[2]),
+                                    z=seq(-half[3], half[3])))
 
             xdim <- dim(x)
             grid <- index_to_grid(mask, which(mask>0))

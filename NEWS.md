@@ -142,6 +142,12 @@
   from the dimensions and spacing, dropping the origin and the affine, so
   world coordinates taken from it were wrong for any image with a non-zero
   origin or a non-RAS orientation.
+* `patch_set()` patches are now centred on their voxel. The offsets were
+  built with a doubled `seq()`, so a 3x3x3 patch covered the voxels one to
+  three steps *after* its centre on every axis and did not contain the centre
+  voxel at all, and `dims = c(1, 1, 1)` returned eight values instead of one.
+  Every patch returned by earlier versions was displaced; results computed
+  from them should be redone.
 
 ## Documentation
 
