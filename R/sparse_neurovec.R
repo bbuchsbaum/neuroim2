@@ -250,11 +250,11 @@ setMethod(f="indices", signature=signature(x="AbstractSparseNeuroVec"),
 
 
 #' @export
-#' @rdname coords-methods
+#' @rdname coords
 setMethod(f="coords", signature=signature(x="AbstractSparseNeuroVec"),
           def=function(x,i) {
             if (missing(i)) {
-              return(coords(x@map, indices(x@map)))
+              return(coords(x@map))
             }
             coords(x@map, i)
           })
@@ -500,7 +500,7 @@ setMethod(f="concat", signature=signature(x="SparseNeuroVec", y="SparseNeuroVec"
 
 
 
-#' @rdname lookup-methods
+#' @rdname lookup
 #' @export
 setMethod(f="lookup", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
          def=function(x,i) {
