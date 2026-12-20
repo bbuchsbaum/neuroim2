@@ -131,7 +131,8 @@ NULL
 #' @param vol A \code{\linkS4class{NeuroVol}} object representing the image volume to be smoothed.
 #' @param mask An optional \code{\linkS4class{LogicalNeuroVol}} object representing the image mask.
 #'   This mask defines the region where the blurring is applied. If not provided, the entire volume is processed.
-#'   It must have the same dimensions as \code{vol}.
+#'   It must be in the same space as \code{vol} (same dimensions and affine);
+#'   the result keeps the space of \code{vol}.
 #' @param sigma A single finite positive number specifying the standard deviation of the Gaussian
 #'   kernel in the \strong{spatial units of the image} (millimetres for a typical NIfTI), not
 #'   voxels. The kernel is evaluated in physical distance using \code{spacing(vol)}, so the same
@@ -264,16 +265,8 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
   }
   spatial_dim <- as.integer(dim(vol)[1:3])
   if (!missing(mask)) {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
-    }
     # A 4-D image is smoothed volume by volume, so the mask is 3-D either way.
-    if (!identical(as.integer(dim(mask)), spatial_dim)) {
-      cli::cli_abort(c(
-        "{.arg mask} and {.arg vol} must have the same spatial dimensions.",
-        i = "{.arg vol} is {.val {dim(vol)}}, {.arg mask} is {.val {dim(mask)}}."
-      ))
-    }
+    .check_filter_mask(mask, if (inherits(vol, "NeuroVec")) drop_dim(space(vol)) else space(vol))
   }
 
   # Every kernel tap at least max(dim) voxels away is out of bounds from every
@@ -288,7 +281,7 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
   vox_spacing <- spacing(vol)[1:3]
 
   if (inherits(vol, "NeuroVol")) {
-    target_space <- if (missing(mask)) space(vol) else space(mask)
+    target_space <- space(vol)
     farr <- .gaussian_blur_engine(.image_array(vol), mask.idx, window, sigma,
                                   vox_spacing, normalize, full_mask)
     return(NeuroVol(farr, target_space))
@@ -344,8 +337,8 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' @param radius An integer specifying the spatial radius of the filter. Default is 4.
 #' @param epsilon A numeric value specifying the regularization parameter. It controls
 #'   the degree of smoothing and edge preservation. Default is 0.49 (0.7^2).
-#' @param mask Optional \code{\linkS4class{NeuroVol}} with the same dimensions as
-#'   \code{vol}. Non-zero voxels are filtered; the others are neither read nor
+#' @param mask Optional \code{\linkS4class{NeuroVol}} in the same space as
+#'   \code{vol} (same dimensions and affine). Non-zero voxels are filtered; the others are neither read nor
 #'   filtered and are 0 in the result. If \code{NULL} (the default) every voxel
 #'   is filtered, and voxels whose value is 0 are treated as data.
 #'
@@ -402,15 +395,7 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
   if (is.null(mask)) {
     mask_idx <- seq_len(prod(d))
   } else {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be {.code NULL} or a {.cls NeuroVol} object.")
-    }
-    if (!identical(as.integer(dim(mask)), d)) {
-      cli::cli_abort(c(
-        "{.arg mask} and {.arg vol} must have the same dimensions.",
-        i = "{.arg vol} is {.val {d}}, {.arg mask} is {.val {dim(mask)}}."
-      ))
-    }
+    .check_filter_mask(mask, space(vol))
     mask_idx <- which(as.array(mask) != 0)
     if (length(mask_idx) == 0L) {
       cli::cli_abort("{.arg mask} is empty; nothing to filter.")
@@ -457,19 +442,31 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
   invisible(NULL)
 }
 
-#' A filter mask must be a NeuroVol on the image's spatial grid; its linear
-#' indices are used as indices into the image (audit FILTER-3).
+#' A filter mask must be a NeuroVol on the image's spatial grid: its linear
+#' indices are used as indices into the image (audit FILTER-3), and a mask
+#' with another affine would select voxels that are elsewhere in space
+#' (FILTER-7). `image_space` is the image's 3-D NeuroSpace.
 #' @keywords internal
 #' @noRd
-.check_filter_mask <- function(mask, spatial_dim) {
+.check_filter_mask <- function(mask, image_space, call = parent.frame()) {
   if (!inherits(mask, "NeuroVol")) {
-    cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
+    cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.", call = call)
   }
-  if (!identical(as.integer(dim(mask)), as.integer(spatial_dim))) {
+  spatial_dim <- as.integer(dim(image_space)[1:3])
+  if (!identical(as.integer(dim(mask)), spatial_dim)) {
     cli::cli_abort(c(
       "{.arg mask} and the image must have the same spatial dimensions.",
       i = "The image is {.val {spatial_dim}}, {.arg mask} is {.val {dim(mask)}}."
-    ))
+    ), call = call)
+  }
+  if (!isTRUE(all.equal(trans(space(mask)), trans(image_space), tolerance = 1e-4,
+                        check.attributes = FALSE))) {
+    cli::cli_abort(c(
+      "{.arg mask} must be in the same space as the image: its affine differs.",
+      i = paste0("A mask built as {.code LogicalNeuroVol(x, NeuroSpace(dim(img)))} has the ",
+                 "default affine; build it with {.code space(img)} instead."),
+      i = "A mask from another image must be resampled to the image first (see {.fn resample_to})."
+    ), call = call)
   }
   invisible(NULL)
 }
@@ -482,6 +479,8 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
 #'
 #' @param vol A \code{\linkS4class{NeuroVol}} object representing the image volume to be smoothed.
 #' @param mask An optional \code{\linkS4class{LogicalNeuroVol}} object representing the image mask that defines the region where the filtering is applied. If not provided, the entire volume is considered.
+#'   It must be in the same space as \code{vol} (same dimensions and affine); the
+#'   result keeps the space of \code{vol}.
 #' @param spatial_sigma A numeric value specifying the standard deviation of the spatial Gaussian kernel (default is 2).
 #' @param intensity_sigma A numeric value specifying the standard deviation of the intensity Gaussian kernel (default is 1).
 #' @param window An integer specifying the number of voxels around the center voxel to include on each side. For example, window=1 for a 3x3x3 kernel (default is 1).
@@ -503,7 +502,6 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
 #' returned unchanged and are left out of every neighbour average and of the
 #' estimated range scale, as in \code{\link{bilateral_filter_4d}}. Voxels outside
 #' \code{mask} are neither read nor filtered and are 0 in the result.
-#' \code{mask} must have the same dimensions as \code{vol}.
 #'
 #' @return A smoothed image of class \code{\linkS4class{NeuroVol}}.
 #'
@@ -523,15 +521,10 @@ bilateral_filter <- function(vol, mask, spatial_sigma=2, intensity_sigma=1, wind
   }
   .check_bilateral_args(window, spatial_sigma, intensity_sigma, range_scale)
   spatial_dim <- as.integer(dim(vol)[1:3])
-  if (!missing(mask)) .check_filter_mask(mask, spatial_dim)
+  if (!missing(mask)) .check_filter_mask(mask, space(vol))
 
-  if (missing(mask)) {
-    mask.idx <- seq_len(prod(spatial_dim))
-    target_space <- space(vol)
-  } else {
-    mask.idx <- which(as.array(mask) != 0)
-    target_space <- space(mask)
-  }
+  target_space <- space(vol)
+  mask.idx <- if (missing(mask)) seq_len(prod(spatial_dim)) else which(as.array(mask) != 0)
 
   arr <- as.array(vol)
   window <- min(window, max(spatial_dim))
@@ -574,9 +567,9 @@ bilateral_filter_vec <- function(vec, mask, spatial_sigma=2, intensity_sigma=1, 
     mask.idx <- seq_len(prod(spatial_dim))
     target_space <- space(vec[[1]])
   } else {
-    .check_filter_mask(mask, spatial_dim)
+    .check_filter_mask(mask, drop_dim(space(vec)))
     mask.idx <- which(as.array(mask) != 0)
-    target_space <- space(mask)
+    target_space <- space(vec[[1]])
   }
 
   res<- lapply(seq_len(dim(vec)[4]), function(i) {
@@ -603,7 +596,8 @@ bilateral_filter_vec <- function(vec, mask, spatial_sigma=2, intensity_sigma=1, 
 #' @param vec A \code{\linkS4class{NeuroVec}} object (4D image).
 #' @param mask An optional \code{\linkS4class{LogicalNeuroVol}} or \code{\linkS4class{NeuroVol}}
 #'   specifying the spatial region to process. If omitted, the entire spatial
-#'   extent is processed.
+#'   extent is processed. It must be in the spatial space of \code{vec} (same
+#'   dimensions and affine).
 #' @param spatial_sigma Numeric; standard deviation of the spatial Gaussian (default 2).
 #' @param intensity_sigma Numeric; standard deviation of the intensity Gaussian (default 1).
 #' @param temporal_sigma Numeric; standard deviation of the temporal Gaussian (default 1).
@@ -719,15 +713,7 @@ bilateral_filter_4d <- function(vec,
     mask.idx <- seq_len(prod(dim(vec)[1:3]))
     target_space <- space(vec)
   } else {
-    if (!inherits(mask, "NeuroVol") && !inherits(mask, "LogicalNeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} or {.cls LogicalNeuroVol} object.")
-    }
-    if (!all(dim(mask) == dim(vec)[1:3])) {
-      cli::cli_abort("{.arg mask} spatial dimensions {.val {dim(mask)}} must match spatial dims of {.arg vec} {.val {dim(vec)[1:3]}}.")
-    }
-    if (!all(spacing(mask) == spacing(vec)[1:3])) {
-      cli::cli_abort("{.arg mask} and {.arg vec} must have identical spatial spacing.")
-    }
+    .check_filter_mask(mask, drop_dim(space(vec)))
     mask.idx <- which(mask != 0)
     # Keep original 4D space
     target_space <- space(vec)
@@ -943,7 +929,8 @@ laplace_enhance <- function(vol, mask, k = 2, patch_size = 3, search_radius = 2,
 #' @param vol A \code{\linkS4class{NeuroVol}} statistical map to enhance.
 #' @param mask An optional \code{\linkS4class{NeuroVol}} / \code{\linkS4class{LogicalNeuroVol}}
 #'   restricting the region processed. If omitted, all non-zero, finite voxels
-#'   of \code{vol} are used.
+#'   of \code{vol} are used. It must be in the same space as \code{vol} (same
+#'   dimensions and affine); the result keeps the space of \code{vol}.
 #' @param despike Logical; run the selective median despike stage (default \code{TRUE}).
 #' @param despike_k Robust-deviation threshold for flagging impulses. Lower is
 #'   more aggressive (default 3.5).
@@ -1026,17 +1013,9 @@ enhance_stat_map <- function(vol, mask,
     mask.idx <- which(arr != 0)
     target_space <- space(vol)
   } else {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
-    }
-    if (!identical(as.integer(dim(mask)), as.integer(d))) {
-      cli::cli_abort(c(
-        "{.arg mask} and {.arg vol} must have the same dimensions.",
-        i = "{.arg vol} is {.val {d}}, {.arg mask} is {.val {dim(mask)}}."
-      ))
-    }
+    .check_filter_mask(mask, space(vol))
     mask.idx <- which(mask != 0)
-    target_space <- space(mask)
+    target_space <- space(vol)
   }
   if (length(mask.idx) == 0L) {
     cli::cli_abort("Mask is empty; nothing to enhance.")

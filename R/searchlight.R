@@ -945,6 +945,7 @@ clustered_searchlight <- function(mask, cvol=NULL, csize=NULL) {
 #' @param k Integer, number of nearest clusters including the seed (default: 10).
 #'   Will be capped at the total number of clusters if specified value exceeds it.
 #' @param radius Numeric distance in mm. If given, use all clusters within this radius
+#'   (inclusive, with a relative tolerance of 1e-6 for the rounding of the affine)
 #'   instead of k-nearest neighbors. Cannot be used together with \code{k}.
 #' @param label Optional character label for the returned windows
 #'
@@ -1029,8 +1030,14 @@ cluster_searchlight_series <- function(x, cvol = NULL, k = 10L, radius = NULL, l
   
   # Get time-series matrix and add column names
   TS <- x@ts  # T x K
-  colnames(TS) <- if (!is.null(cvol@label_map) && length(cvol@label_map) == ncol(TS)) {
-    names(cvol@label_map)
+  # The columns of TS are the clusters in increasing id order; name each after
+  # its own id. Taking names(label_map) in list order mislabelled them when
+  # label_map was not sorted by id.
+  lm <- cvol@label_map
+  ids <- sort(unique(cvol@clusters))
+  pos <- if (length(lm)) match(ids, unlist(lm, use.names = FALSE)) else NA
+  colnames(TS) <- if (length(lm) == ncol(TS) && !anyNA(pos) && !is.null(names(lm))) {
+    names(lm)[pos]
   } else {
     paste0("Cluster_", seq_len(ncol(TS)))
   }
@@ -1049,7 +1056,9 @@ cluster_searchlight_series <- function(x, cvol = NULL, k = 10L, radius = NULL, l
     by_dist <- order(dmat[seed, ])
     by_dist <- c(seed, by_dist[by_dist != seed])
     neigh <- if (!is.null(radius)) {
-      by_dist[dmat[seed, by_dist] <= radius]
+      # Inclusive, with room for the rounding of a stored affine (a rotated
+      # 1 mm grid has steps of 1.00000003 mm).
+      by_dist[dmat[seed, by_dist] <= radius * (1 + 1e-6)]
     } else {
       head(by_dist, k)
     }
