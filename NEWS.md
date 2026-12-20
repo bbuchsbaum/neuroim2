@@ -190,6 +190,16 @@
   `apply_mask(x, mask(x))` failed. RAS axis-aligned images are unaffected.
   `mask()` of a `MappedNeuroVec` (`read_vec(mode = "mmap")`) failed with
   "no slot of name mask"; it now returns the full-grid mask.
+* `write_vol()` and `write_vec()` no longer turn `NA` into 0 when the image
+  was read from an integer file. With no `data_type`, the writer kept the
+  source's integer type whenever the *finite* values fitted it, and stored
+  every `NA`, `NaN` or `Inf` as 0, which reads back as 0 or, for a scaled
+  source, as the scaling intercept: a masked int16 image written back had
+  its masked-out voxels turned into real-looking values. Such images are now
+  written as FLOAT and keep their `NA`s; unmodified integer images still
+  round-trip in their own type. With an explicit integer `data_type`,
+  non-finite values are still stored as 0 (no integer code exists for
+  them), but now with a warning that says how many.
 
 ## Documentation
 

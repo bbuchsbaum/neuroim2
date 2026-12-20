@@ -791,7 +791,10 @@ setGeneric(name="write_elements", def=function(x, els) standardGeneric("write_el
 #'   "ULONG", "FLOAT" or "DOUBLE". Defaults to the datatype of the file the image
 #'   was read from when its values are still exactly representable in it, and to
 #'   "FLOAT" otherwise; integer targets are fitted with \code{scl_slope} /
-#'   \code{scl_inter} rather than truncated.
+#'   \code{scl_inter} rather than truncated. \code{NA}, \code{NaN} and
+#'   infinite values have no integer representation: by default they make the
+#'   output \code{"FLOAT"}; with an explicit integer type they are stored as 0
+#'   (read back as the intercept) and a warning says how many.
 #' Otherwise output format will be inferred from R the datatype of the image.
 #' @param ... additional arguments passed to the format-specific writer.
 #' @return Invisibly returns \code{NULL} after writing the volume to disk.
@@ -826,7 +829,10 @@ setGeneric(name="write_vol",  def=function(x, file_name, format, data_type, ...)
 #'   "ULONG", "FLOAT" or "DOUBLE". Defaults to the datatype of the file the image
 #'   was read from when its values are still exactly representable in it, and to
 #'   "FLOAT" otherwise; integer targets are fitted with \code{scl_slope} /
-#'   \code{scl_inter} rather than truncated.
+#'   \code{scl_inter} rather than truncated. \code{NA}, \code{NaN} and
+#'   infinite values have no integer representation: by default they make the
+#'   output \code{"FLOAT"}; with an explicit integer type they are stored as 0
+#'   (read back as the intercept) and a warning says how many.
 #' Otherwise output format will be inferred from R the datatype of the image.
 #' @param ... extra args
 #' @return Invisibly returns \code{NULL} after writing the vector to disk.

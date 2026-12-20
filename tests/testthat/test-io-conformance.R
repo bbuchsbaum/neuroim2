@@ -502,7 +502,9 @@ test_that("write and read agree on non-finite payloads", {
   spread <- c(NaN, Inf, -Inf, seq(-4, 4, length.out = prod(dim(sp)) - 3L))
   volx <- NeuroVol(array(spread, dim(sp)), sp)
   f <- tempfile(fileext = ".nii")
-  write_vol(volx, f, data_type = "SHORT")
+  # Since the 2026-12-20 audit (IO-3) this also warns that the three values
+  # cannot be stored; the stored result is unchanged.
+  expect_warning(write_vol(volx, f, data_type = "SHORT"), "3 non-finite")
   back <- as.numeric(read_vol(f)@.Data)
   expect_true(all(is.finite(back)))
   expect_equal(back[-(1:3)], spread[-(1:3)], tolerance = 1e-3)

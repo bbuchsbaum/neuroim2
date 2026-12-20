@@ -26,11 +26,13 @@
 ##     still exactly representable in it (integral, in range, allowing for the
 ##     source's own slope/intercept). That makes read-write bit-identical for
 ##     unmodified images. Otherwise fall back to FLOAT, so computed data never
-##     silently loses precision to an integer type nobody asked for.
+##     silently loses precision to an integer type nobody asked for. NA, NaN
+##     and Inf are not representable in an integer type, so they promote too.
 ##   * With an explicit integer `data_type`, fit the data to it with
 ##     scl_slope/scl_inter the way nibabel does, instead of truncating. Data
 ##     that is already integral and in range is written unscaled, so masks and
-##     label volumes stay exact.
+##     label volumes stay exact. Non-finite values are stored as 0 with a
+##     warning.
 ## -------------------------------------------------------------------------
 
 #' @keywords internal
@@ -90,9 +92,12 @@
   if (is.null(slope) || !is.finite(slope) || slope == 0) slope <- 1
   if (is.null(inter) || !is.finite(inter)) inter <- 0
 
-  finite <- vals[is.finite(vals)]
-  if (length(finite) == 0L) return(TRUE)
-  stored <- (finite - inter) / slope
+  # An integer type has no code for NA, NaN or an infinity: the writer stores
+  # them as 0, which reads back as the intercept. Such values are therefore
+  # not exactly representable, and the default plan must promote to FLOAT.
+  if (!all(is.finite(vals))) return(FALSE)
+  if (length(vals) == 0L) return(TRUE)
+  stored <- (vals - inter) / slope
   all(stored >= lim[1]) && all(stored <= lim[2]) && all(stored == round(stored))
 }
 
@@ -131,6 +136,16 @@
     }
   } else {
     data_type <- toupper(data_type)
+    if (.is_integer_dtype(data_type)) {
+      n_bad <- sum(!is.finite(vals))
+      if (n_bad > 0L) {
+        cli::cli_warn(c(
+          "{n_bad} non-finite value{?s} (NA, NaN or Inf) cannot be stored as {.val {data_type}}.",
+          "i" = "They are written as 0, which reads back as the scaling intercept, a finite value.",
+          "i" = "Use {.code data_type = \"FLOAT\"} to keep them."
+        ))
+      }
+    }
     if (have_src && identical(data_type, src) &&
         .source_scaling_is_exact(vals, source_header, src)) {
       return(c(list(data_type = src), .source_scaling(source_header)))
