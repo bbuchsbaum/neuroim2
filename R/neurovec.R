@@ -1637,44 +1637,6 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
 
 
 
-#' @rdname sub_vector-methods
-#' @export
-setMethod(f="sub_vector", signature=signature(x="NeuroVecSeq", i="numeric"),
-          def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
-            }
-            lens <- sapply(x@vecs, function(v) dim(v)[4])
-            offset <- c(0, cumsum(lens)) + 1
-
-            vmap <- do.call(rbind, lapply(1:length(lens), function(j) {
-              data.frame(i=j, offset=seq(offset[j], offset[j] + lens[j]-1), lind=1:lens[j])
-            }))
-
-            probe <- vmap[i,]
-            smap <- split(probe$lind, probe$i)
-            runs <- as.integer(names(smap))
-            if (length(runs) == 0) {
-              cli::cli_abort("No valid run segments found for the requested indices.")
-            }
-
-            svecs <- lapply(runs, function(rnum) {
-              neuroim2::sub_vector(x@vecs[[rnum]], smap[[as.character(rnum)]])
-            })
-
-            out <- do.call(NeuroVecSeq, svecs)
-
-            if (dim(out)[4] == 1) {
-              ## simplify and return NeuroVec. Could further simplify by return NeuroVec if length(vecs) == 1
-              out@vecs[[1]]
-            } else {
-              out
-            }
-
-          })
-
-
-
 #' [[
 #'
 #' @description

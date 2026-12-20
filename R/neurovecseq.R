@@ -176,27 +176,41 @@ setMethod(f="[[", signature=signature(x="NeuroVecSeq", i="numeric"),
 #' @param x A NeuroVecSeq object
 #' @param i Numeric vector of indices specifying the time points to extract
 #'
-#' @return A NeuroVecSeq object containing the extracted subsequence
+#' @return A NeuroVecSeq object containing the extracted subsequence. Volume
+#'   \code{k} of the result is volume \code{i[k]} of \code{x}; the result has
+#'   one component for each stretch of \code{i} that stays within one
+#'   component of \code{x}.
 #'
 #' @rdname sub_vector-methods
 #' @export
 setMethod(f="sub_vector", signature=signature(x="NeuroVecSeq", i="numeric"),
           def=function(x, i) {
-            if (max(i) > dim(x)[4]) {
-              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {dim(x)[4]}}.")
+            nt <- dim(x)[4]
+            if (length(i) == 0L || anyNA(i) || any(i < 1)) {
+              cli::cli_abort("{.arg i} must be one or more volume indices in [1, {nt}].")
+            }
+            if (max(i) > nt) {
+              cli::cli_abort("Max index {.val {max(i)}} exceeds 4th dimension size {.val {nt}}.")
             }
 
             lens <- sapply(x@vecs, function(v) dim(v)[4])
+            # offset[j] is the index, in the whole sequence, of the first
+            # volume of component j
             offset <- c(0, cumsum(lens)) + 1
 
-            svecs <- list()
-            for (j in seq_along(x@vecs)) {
-              idx <- i[i >= offset[j] & i < offset[j+1]]
-              if (length(idx) > 0) {
-                vidx <- idx - offset[j] + 1
-                svecs[[length(svecs) + 1]] <- sub_vector(x@vecs[[j]], vidx)
-              }
-            }
+            # Walk the request in the order given, cutting it wherever it
+            # moves to another component. Collecting the indices component by
+            # component instead returned the volumes grouped by run, whatever
+            # order was asked for.
+            comp <- findInterval(i, offset)
+            stretch <- rle(comp)
+            last <- cumsum(stretch$lengths)
+            first <- last - stretch$lengths + 1L
+
+            svecs <- lapply(seq_along(first), function(s) {
+              j <- stretch$values[s]
+              sub_vector(x@vecs[[j]], i[first[s]:last[s]] - offset[j] + 1)
+            })
 
             do.call(NeuroVecSeq, svecs)
           })

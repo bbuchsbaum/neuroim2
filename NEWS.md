@@ -153,6 +153,13 @@
   after masking, for instance), every group after it received another
   group's result, silently when the groups were the same size. Calls with a
   factor in which every level occurs are unaffected.
+* `sub_vector()` on a `NeuroVecSeq` (what `read_vec()` returns for several
+  files) now returns the volumes in the order requested. It returned them
+  grouped by run, so `sub_vector(x, c(6, 1))`, a permutation such as
+  `sub_vector(x, order(condition))`, or a character index whose labels were
+  not in run order gave the right volumes in the wrong order, with the volume
+  labels reordered the same way. Requests that were already increasing are
+  unaffected. An index that is empty, `NA` or below 1 is now an error.
 
 ## Documentation
 

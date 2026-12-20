@@ -20,8 +20,6 @@ sub_vector(x, i, ...)
 
 \S4method{sub_vector}{NeuroVecSeq,numeric}(x, i)
 
-\S4method{sub_vector}{NeuroVecSeq,numeric}(x, i)
-
 \S4method{sub_vector}{AbstractSparseNeuroVec,numeric}(x, i)
 }
 \arguments{
@@ -34,7 +32,10 @@ sub_vector(x, i, ...)
 \value{
 A \code{NeuroVec} object that is a sub-sequence of the supplied object.
 
-A NeuroVecSeq object containing the extracted subsequence
+A NeuroVecSeq object containing the extracted subsequence. Volume
+  \code{k} of the result is volume \code{i[k]} of \code{x}; the result has
+  one component for each stretch of \code{i} that stays within one
+  component of \code{x}.
 }
 \description{
 Extracts a subset of volumes from a file-backed neuroimaging vector and returns
