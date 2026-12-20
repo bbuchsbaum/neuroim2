@@ -1404,6 +1404,10 @@ setMethod("plot", signature=signature(x="NeuroVol", y="NeuroVol"),
                        ov_cmap=NULL,
                        ov_alpha=0.5,
                        ov_thresh=0) {
+            .require_patchwork(paste(
+              "{.code plot(x, y)} draws an assembled figure; call",
+              "{.code plot_overlay(x, y, assemble = FALSE)} for the slices as a",
+              "list of ggplot panels."))
             plot_overlay(bgvol = x, overlay = y,
                          zlevels = zlevels, along = along,
                          bg_cmap = cmap, ov_cmap = ov_cmap,

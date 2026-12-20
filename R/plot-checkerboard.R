@@ -88,6 +88,7 @@ plot_checkerboard <- function(
   label_size <- check_label_size(label_size)
   labels <- check_labels2(labels)
   check_count(n_slices, "n_slices")
+  check_ncol(ncol)
   unit_hint(zlevels, unit_missing, bgvol)
   zlevels <- resolve_slice_levels(zlevels, bgvol, along, unit = unit, n = n_slices)
   panel_args <- validate_slice_panel_args(zlevels, along, dim(bgvol), 1L)

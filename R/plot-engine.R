@@ -73,6 +73,23 @@ check_label_size <- function(label_size) {
   as.numeric(label_size)
 }
 
+#' Validate a panel-grid column count (NULL means automatic)
+#'
+#' Called by each plot function on entry, so a bad value is reported whether or
+#' not the figure is assembled.
+#' @keywords internal
+#' @noRd
+check_ncol <- function(ncol) {
+  if (is.null(ncol)) return(invisible(NULL))
+  ok <- is.numeric(ncol) && length(ncol) == 1L && is.finite(ncol) &&
+    ncol >= 1 && ncol == round(ncol)
+  if (!ok) {
+    cli::cli_abort("{.arg ncol} must be a positive integer (or NULL for automatic).",
+                   call = NULL)
+  }
+  invisible(NULL)
+}
+
 #' Validate a positive whole-number count
 #' @keywords internal
 #' @noRd
@@ -1093,14 +1110,7 @@ neuro_assemble <- function(plots, ncol = NULL, tile_aspect = 1, colorbar = NULL,
                            caption = NULL, widths = NULL, canvas = NULL,
                            label_room = NULL) {
   n <- length(plots)
-  if (!is.null(ncol)) {
-    ok <- is.numeric(ncol) && length(ncol) == 1L && is.finite(ncol) &&
-      ncol >= 1 && ncol == round(ncol)
-    if (!ok) {
-      cli::cli_abort("{.arg ncol} must be a positive integer (or NULL for automatic).",
-                     call = NULL)
-    }
-  }
+  check_ncol(ncol)
   dev <- canvas_size(canvas)
   cb_in <- if (is.null(colorbar)) 0 else 0.8
   key_in <- if (is.null(key)) 0 else 0.28

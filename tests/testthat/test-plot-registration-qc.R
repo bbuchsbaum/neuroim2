@@ -106,15 +106,12 @@ test_that("registration QC plots validate panel layout arguments", {
     "`zlevels`"
   )
   expect_error(
-    neuroim2::plot_edge_overlay(vols$bg, vols$e1, vols$e2, zlevels = 99L, draw = FALSE),
-    "`zlevels`"
-  )
-  # ncol is checked where the assembled figure is laid out, which needs
-  # the suggested patchwork package.
-  skip_if_not_installed("patchwork")
-  expect_error(
     neuroim2::plot_checkerboard(vols$bg, vols$ov, zlevels = 2L, ncol = 0L),
     "`ncol`"
+  )
+  expect_error(
+    neuroim2::plot_edge_overlay(vols$bg, vols$e1, vols$e2, zlevels = 99L, draw = FALSE),
+    "`zlevels`"
   )
   expect_error(
     neuroim2::plot_edge_overlay(vols$bg, vols$e1, vols$e2, zlevels = 2L, ncol = 0L),

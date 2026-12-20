@@ -180,6 +180,7 @@ plot_overlay <- function(
   overlay <- apply_enhance_arg(overlay, enhance)
   ov_thresh <- check_overlay_args(ov_thresh, ov_alpha)
   check_count(n_slices, "n_slices")
+  check_ncol(ncol)
   unit_hint(zlevels, unit_missing, bgvol)
   ov_all <- as.numeric(as.array(overlay))
 

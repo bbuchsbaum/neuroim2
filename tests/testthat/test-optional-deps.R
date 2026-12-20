@@ -174,3 +174,34 @@ test_that("assembled figures stop with the patchwork install message", {
   # The single-volume plot() method is plain ggplot2.
   expect_s3_class(plot(bg), "ggplot")
 })
+
+test_that("ncol is validated whether or not the figure is assembled", {
+  bg <- read_vol(anat_file)
+  stat <- bg
+  stat[] <- (bg[] > stats::quantile(bg[], 0.7)) * 3
+  hide("patchwork")
+  for (bad in list(0L, 2.5, -1, NA_real_, c(2, 3), "2")) {
+    expect_error(plot_overlay(bg, stat, ov_thresh = 1, ncol = bad, assemble = FALSE),
+                 "`ncol`", info = format(bad))
+    expect_error(plot_checkerboard(bg, bg, ncol = bad, assemble = FALSE),
+                 "`ncol`", info = format(bad))
+    expect_error(plot_edge_overlay(bg, bg, bg, compute_edges = TRUE, ncol = bad,
+                                   assemble = FALSE), "`ncol`", info = format(bad))
+    # Checked before the patchwork requirement, as without the package.
+    expect_error(plot_overlay(bg, stat, ov_thresh = 1, ncol = bad), "`ncol`",
+                 class = "rlang_error", info = format(bad))
+  }
+  expect_length(plot_overlay(bg, stat, ov_thresh = 1, zlevels = 20:23, ncol = 2,
+                             assemble = FALSE), 4L)
+})
+
+test_that("plot() of two volumes points to plot_overlay when patchwork is missing", {
+  bg <- read_vol(anat_file)
+  stat <- bg
+  stat[] <- (bg[] > stats::quantile(bg[], 0.7)) * 3
+  hide("patchwork")
+  err <- expect_missing_pkg(plot(bg, stat), "patchwork")
+  msg <- conditionMessage(err)
+  expect_match(msg, "plot_overlay", fixed = TRUE)
+  expect_no_match(msg, "Pass `assemble = FALSE`", fixed = TRUE)
+})

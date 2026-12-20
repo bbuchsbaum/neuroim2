@@ -105,6 +105,7 @@ plot_edge_overlay <- function(
                             call = NULL)
   }
   check_count(n_slices, "n_slices")
+  check_ncol(ncol)
   unit_hint(zlevels, unit_missing, bgvol)
   zlevels <- resolve_slice_levels(zlevels, bgvol, along, unit = unit, n = n_slices)
   panel_args <- validate_slice_panel_args(zlevels, along, dim(bgvol), 1L)
