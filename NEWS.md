@@ -231,9 +231,11 @@
 
 ## Faster, with the same results
 
-From the 2026-12-20 performance audit. Results are unchanged (identical, or
-within 1e-12 where only the summation order differs). Times are CPU on an
-optimised build.
+From the 2026-12-20 performance audit. Times are CPU on an optimised build.
+Results are identical to before, except `centroid()` of a `NeuroSpace` and
+`grid_to_coord()` / `coord_to_grid()` on oblique affines, which are equal to
+within floating-point rounding (about 1e-15 relative), because the
+arithmetic is grouped differently.
 
 * `conn_comp()` with its default `local_maxima = TRUE` no longer compares
   every voxel of a plateau (a binary mask, a label image) with every voxel
