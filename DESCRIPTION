@@ -98,7 +98,6 @@ Imports:
   Rcpp,
   RcppParallel,
   RNifti,
-  stringr,
   methods,
   bigstatsr,
   RNiftyReg,
