@@ -18,33 +18,38 @@ using namespace RcppParallel;
 
 namespace {
 
+// Offsets of the cubic window, kept as three components. (They were once
+// packed into one linear offset and unpacked with `/` and `%`; C++ integer
+// division truncates toward zero, so any offset with components of mixed sign
+// unpacked to the wrong voxel.)
 struct SpatialKernel {
-  std::vector<int> offsets;
+  std::vector<int> dx, dy, dz;
   std::vector<double> weights;
-  int nx, ny, nz;
-  int slice_xy;
   explicit SpatialKernel(int window,
                          double sigma_s,
                          const NumericVector& spacing,
-                         int nx_,
-                         int ny_,
-                         int nz_)
-      : nx(nx_), ny(ny_), nz(nz_), slice_xy(nx * ny) {
-    int w = window;
-    for (int dz = -w; dz <= w; ++dz) {
-      for (int dy = -w; dy <= w; ++dy) {
-        for (int dx = -w; dx <= w; ++dx) {
-          int off = dx + dy * nx + dz * slice_xy;
-          offsets.push_back(off);
-          double dd = (dx * spacing[0]) * (dx * spacing[0]) +
-                      (dy * spacing[1]) * (dy * spacing[1]) +
-                      (dz * spacing[2]) * (dz * spacing[2]);
-          double ws = std::exp(-(dd) / (2.0 * sigma_s * sigma_s));
-          weights.push_back(ws);
+                         int nx,
+                         int ny,
+                         int nz) {
+    // An offset longer than the axis can never land inside the volume.
+    int wx = std::min(window, std::max(nx - 1, 0));
+    int wy = std::min(window, std::max(ny - 1, 0));
+    int wz = std::min(window, std::max(nz - 1, 0));
+    for (int oz = -wz; oz <= wz; ++oz) {
+      for (int oy = -wy; oy <= wy; ++oy) {
+        for (int ox = -wx; ox <= wx; ++ox) {
+          dx.push_back(ox);
+          dy.push_back(oy);
+          dz.push_back(oz);
+          double dd = (ox * spacing[0]) * (ox * spacing[0]) +
+                      (oy * spacing[1]) * (oy * spacing[1]) +
+                      (oz * spacing[2]) * (oz * spacing[2]);
+          weights.push_back(std::exp(-(dd) / (2.0 * sigma_s * sigma_s)));
         }
       }
     }
   }
+  size_t size() const { return weights.size(); }
 };
 
 inline double clip_r(double r) {
@@ -101,6 +106,60 @@ inline double dot_self(const double* ptr, int len) {
   return acc;
 }
 
+// Number of voxels in a volume, refusing sizes whose 4D linear index would
+// not fit the `int` arithmetic used below.
+inline int checked_volume_size(const IntegerVector& dims) {
+  double nvox = 1.0;
+  for (int a = 0; a < 3; ++a) {
+    if (dims[a] == NA_INTEGER || dims[a] < 0) stop("array dimensions must be non-negative");
+    nvox *= dims[a];
+  }
+  double nt = (dims.size() == 4) ? dims[3] : 1.0;
+  if (nt < 0) stop("array dimensions must be non-negative");
+  if (nvox * std::max(nt, 1.0) > 2147483647.0) {
+    stop("array has more than 2^31 - 1 elements, which the CGB routines do not support");
+  }
+  return static_cast<int>(nvox);
+}
+
+// 1-based voxel indices must lie inside the volume. NA_INTEGER is negative.
+inline void check_mask_idx(const IntegerVector& mask_idx, int nvox) {
+  for (R_xlen_t i = 0; i < mask_idx.size(); ++i) {
+    int v = mask_idx[i];
+    if (v < 1 || v > nvox) {
+      stop("mask_idx must hold voxel indices between 1 and %d; element %d is out of range",
+           nvox, static_cast<int>(i + 1));
+    }
+  }
+}
+
+// Arguments both graph builders read without further bounds checks.
+inline void check_builder_inputs(const IntegerVector& mask_idx,
+                                 const IntegerVector& run_ends,
+                                 int window,
+                                 double spatial_sigma,
+                                 const NumericVector& spacing,
+                                 int nvox,
+                                 int nt) {
+  check_mask_idx(mask_idx, nvox);
+  if (run_ends.size() < 1) stop("run_ends must have length >= 1");
+  int prev = 0;
+  for (R_xlen_t k = 0; k < run_ends.size(); ++k) {
+    int e = run_ends[k];
+    if (e == NA_INTEGER || e < prev || e > nt) {
+      stop("run_ends must be non-decreasing time indices between 0 and %d", nt);
+    }
+    prev = e;
+  }
+  if (prev != nt) stop("run_ends do not sum to total timepoints");
+  if (window == NA_INTEGER || window < 0) stop("window must be a non-negative integer");
+  if (!R_finite(spatial_sigma)) stop("spatial_sigma must be a finite number");
+  if (spacing.size() < 3) stop("spacing must have three elements");
+  for (int a = 0; a < 3; ++a) {
+    if (!R_finite(spacing[a])) stop("spacing must be finite");
+  }
+}
+
 } // namespace
 
 // ------------------------------------------------------------------
@@ -120,14 +179,18 @@ List build_cgb_graph_cpp(NumericVector arr,
                          int leave_out_run,
                          NumericVector run_weights,
                          bool add_self) {
+  if (!arr.hasAttribute("dim")) {
+    stop("arr must be 4D [nx, ny, nz, nt]");
+  }
   IntegerVector dims = arr.attr("dim");
   if (dims.size() != 4) {
     stop("arr must be 4D [nx, ny, nz, nt]");
   }
   int nx = dims[0], ny = dims[1], nz = dims[2], nt = dims[3];
+  int slice_xyz = checked_volume_size(dims);
   int slice_xy = nx * ny;
-  int slice_xyz = slice_xy * nz;
   int N = mask_idx.size();
+  check_builder_inputs(mask_idx, run_ends, window, spatial_sigma, spacing, slice_xyz, nt);
 
   std::vector<uint8_t> in_mask(slice_xyz, 0);
   for (int i = 0; i < N; ++i) {
@@ -175,13 +238,11 @@ List build_cgb_graph_cpp(NumericVector arr,
     int cx = rem % nx;
 
     std::vector<std::pair<double, int>> neigh;
-    neigh.reserve(kernel.offsets.size());
-    for (size_t m = 0; m < kernel.offsets.size(); ++m) {
-      int off = kernel.offsets[m];
-      int nz_ = cz + (off / slice_xy);
-      int rem2 = off % slice_xy;
-      int ny_ = cy + (rem2 / nx);
-      int nx_ = cx + (rem2 % nx);
+    neigh.reserve(kernel.size());
+    for (size_t m = 0; m < kernel.size(); ++m) {
+      int nx_ = cx + kernel.dx[m];
+      int ny_ = cy + kernel.dy[m];
+      int nz_ = cz + kernel.dz[m];
       if (nx_ < 0 || nx_ >= nx || ny_ < 0 || ny_ >= ny || nz_ < 0 || nz_ >= nz) continue;
       int n_lin = nx_ + ny_ * nx + nz_ * slice_xy;
       if (!in_mask[n_lin]) continue;
@@ -265,13 +326,11 @@ List build_cgb_graph_cpp(NumericVector arr,
     int cx = rem % nx;
 
     std::vector<std::pair<double,int>> neigh;
-    neigh.reserve(kernel.offsets.size());
-    for (size_t m = 0; m < kernel.offsets.size(); ++m) {
-      int off = kernel.offsets[m];
-      int nz_ = cz + (off / slice_xy);
-      int rem2 = off % slice_xy;
-      int ny_ = cy + (rem2 / nx);
-      int nx_ = cx + (rem2 % nx);
+    neigh.reserve(kernel.size());
+    for (size_t m = 0; m < kernel.size(); ++m) {
+      int nx_ = cx + kernel.dx[m];
+      int ny_ = cy + kernel.dy[m];
+      int nz_ = cz + kernel.dz[m];
       if (nx_ < 0 || nx_ >= nx || ny_ < 0 || ny_ >= ny || nz_ < 0 || nz_ >= nz) continue;
       int n_lin = nx_ + ny_ * nx + nz_ * slice_xy;
       if (!in_mask[n_lin]) continue;
@@ -390,14 +449,18 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
                               List Q_list,
                               List sqrtw_list,
                               bool add_self) {
+  if (!arr.hasAttribute("dim")) {
+    stop("arr must be 4D [nx, ny, nz, nt]");
+  }
   IntegerVector dims = arr.attr("dim");
   if (dims.size() != 4) {
     stop("arr must be 4D [nx, ny, nz, nt]");
   }
   int nx = dims[0], ny = dims[1], nz = dims[2], nt = dims[3];
+  int slice_xyz = checked_volume_size(dims);
   int slice_xy = nx * ny;
-  int slice_xyz = slice_xy * nz;
   int N = mask_idx.size();
+  check_builder_inputs(mask_idx, run_ends, window, spatial_sigma, spacing, slice_xyz, nt);
 
   std::vector<int> row_of(slice_xyz, -1);
   for (int i = 0; i < N; ++i) {
@@ -430,12 +493,27 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     }
   }
 
+  if (Q_list.size() != 0 && Q_list.size() != K) {
+    stop("Q_list must be empty or have one entry per run");
+  }
+  if (sqrtw_list.size() != 0 && sqrtw_list.size() != K) {
+    stop("sqrtw_list must be empty or have one entry per run");
+  }
   std::vector<bool> has_proj(K, false);
   std::vector<int> pcols(K, 0);
   for (int k = 0; k < K; ++k) {
     if (Q_list.size() == K && sqrtw_list.size() == K &&
         Q_list[k] != R_NilValue && sqrtw_list[k] != R_NilValue) {
       NumericMatrix Qk(Q_list[k]);
+      NumericVector Swk(sqrtw_list[k]);
+      // Both are indexed by time point within the run.
+      int run_len = r_end[k] - r_start[k];
+      if (Qk.nrow() != run_len) {
+        stop("Q_list[[%d]] must have one row per time point of its run (%d)", k + 1, run_len);
+      }
+      if (Swk.size() != run_len) {
+        stop("sqrtw_list[[%d]] must have one weight per time point of its run (%d)", k + 1, run_len);
+      }
       pcols[k] = Qk.ncol();
       has_proj[k] = true;
     }
@@ -516,14 +594,12 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     int cx = rem % nx;
 
     std::vector<std::pair<double,int>> neigh;
-    neigh.reserve(kernel.offsets.size());
+    neigh.reserve(kernel.size());
 
-    for (size_t m = 0; m < kernel.offsets.size(); ++m) {
-      int off = kernel.offsets[m];
-      int nz_ = cz + (off / slice_xy);
-      int rem2 = off % slice_xy;
-      int ny_ = cy + (rem2 / nx);
-      int nx_ = cx + (rem2 % nx);
+    for (size_t m = 0; m < kernel.size(); ++m) {
+      int nx_ = cx + kernel.dx[m];
+      int ny_ = cy + kernel.dy[m];
+      int nz_ = cz + kernel.dz[m];
       if (nx_ < 0 || nx_ >= nx || ny_ < 0 || ny_ >= ny || nz_ < 0 || nz_ >= nz) continue;
       int n_lin = nx_ + ny_ * nx + nz_ * slice_xy;
       int mj = (n_lin >= 0 && n_lin < slice_xyz) ? row_of[n_lin] : -1;
@@ -634,18 +710,19 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     int cx = rem % nx;
 
     std::vector<std::pair<double,int>> neigh;
-    neigh.reserve(kernel.offsets.size());
+    neigh.reserve(kernel.size());
 
-    for (size_t m = 0; m < kernel.offsets.size(); ++m) {
-      int off = kernel.offsets[m];
-      int nz_ = cz + (off / slice_xy);
-      int rem2 = off % slice_xy;
-      int ny_ = cy + (rem2 / nx);
-      int nx_ = cx + (rem2 % nx);
+    for (size_t m = 0; m < kernel.size(); ++m) {
+      int nx_ = cx + kernel.dx[m];
+      int ny_ = cy + kernel.dy[m];
+      int nz_ = cz + kernel.dz[m];
       if (nx_ < 0 || nx_ >= nx || ny_ < 0 || ny_ >= ny || nz_ < 0 || nz_ >= nz) continue;
       int n_lin = nx_ + ny_ * nx + nz_ * slice_xy;
       int mj = (n_lin >= 0 && n_lin < slice_xyz) ? row_of[n_lin] : -1;
       if (mj < 0) continue;
+      // Same rule as the counting pass and the baseline builder: with a self
+      // edge the centre is not also a candidate neighbour.
+      if (add_self && n_lin == lin) continue;
 
       long double z_acc = 0.0L;
       long double w_acc = 0.0L;
@@ -779,16 +856,43 @@ NumericVector apply_cgb_graph_cpp(NumericVector arr,
                                   IntegerVector mask_idx,
                                   int passes = 1,
                                   double lambda = 1.0) {
+  if (!arr.hasAttribute("dim")) {
+    stop("arr must be 3D or 4D");
+  }
   IntegerVector dims = arr.attr("dim");
   if (dims.size() < 3 || dims.size() > 4) {
     stop("arr must be 3D or 4D");
   }
-  int nx = dims[0], ny = dims[1], nz = dims[2];
   bool has_t = (dims.size() == 4);
   int nt = has_t ? dims[3] : 1;
-  int slice_xy = nx * ny;
-  int slice_xyz = slice_xy * nz;
+  int slice_xyz = checked_volume_size(dims);
   int N = mask_idx.size();
+
+  // The loops below index `arr` through the graph without bounds checks, so a
+  // graph that does not fit this image must be refused here.
+  check_mask_idx(mask_idx, slice_xyz);
+  if (row_ptr.size() != static_cast<R_xlen_t>(N) + 1) {
+    stop("row_ptr must have length(mask_idx) + 1 entries");
+  }
+  if (val.size() != col_ind.size()) {
+    stop("val and col_ind must have the same length");
+  }
+  if (row_ptr[0] != 0) stop("row_ptr must start at 0");
+  for (int i = 0; i < N; ++i) {
+    if (row_ptr[i + 1] == NA_INTEGER || row_ptr[i + 1] < row_ptr[i]) {
+      stop("row_ptr must be non-decreasing");
+    }
+  }
+  if (row_ptr[N] != col_ind.size()) {
+    stop("row_ptr must end at length(col_ind)");
+  }
+  for (R_xlen_t p = 0; p < col_ind.size(); ++p) {
+    int j = col_ind[p];
+    if (j < 0 || j >= slice_xyz) {
+      stop("col_ind must hold 0-based voxel indices below %d; element %d is out of range",
+           slice_xyz, static_cast<int>(p + 1));
+    }
+  }
 
   NumericVector cur = clone(arr);
   NumericVector tmp(arr.size());

@@ -164,6 +164,29 @@ earlier versions returned.
   where the source or the target affine has shear. Results for axis-aligned
   grids are bit-identical to before; for rotated orthogonal grids they change
   at the level of single-precision rounding (about 1e-5 of the data range).
+* `cgb_make_graph()` and `cgb_filter()` now use the whole cubic window that
+  the documentation describes. Window offsets were packed into one number and
+  unpacked wrongly, which dropped every offset whose components have mixed
+  signs (12 of the 26 neighbours for `window = 1`, 72 of 124 for
+  `window = 2`) and, for voxels on a face of the volume, linked them to
+  voxels on the opposite face. Smoothing was therefore lopsided along the
+  diagonals and mixed signal across the volume boundary. Affected: every
+  graph and every `cgb_filter()` / `cgb_smooth()` result from earlier
+  versions; rebuild graphs that were saved.
+* `cgb_make_graph()` and `cgb_filter()` with `time_weights`, `confounds` or
+  `robust` no longer treat each voxel as its own neighbour. On that code path
+  the centre voxel entered as a full-weight neighbour with correlation 1, so
+  it kept about 40% of its own value (up to nearly all of it), took the place
+  of a real neighbour when `topk` was set, and could appear twice in its row.
+  Unit time weights now give the same graph as no weights. Affected: every
+  result that used any of the three arguments; smoothing is stronger than
+  before and no longer depends on whether those arguments are supplied.
+* `cgb_smooth()` and `cgb_smooth_loro()` now stop with an error when the
+  graph was built for a grid of a different shape from the image, or when
+  its index arrays do not fit the image. Such a call used to write outside
+  the image and could return garbage or end the R session. The compiled
+  graph builders also reject out-of-range mask indices, run boundaries and
+  projector sizes instead of reading outside the data.
 
 # neuroim2 0.19.1
 
