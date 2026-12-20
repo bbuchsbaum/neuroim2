@@ -38,7 +38,8 @@ bilateral_filter_4d(
   or
   [`NeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroVol-class.md)
   specifying the spatial region to process. If omitted, the entire
-  spatial extent is processed.
+  spatial extent is processed. It must be in the spatial space of `vec`
+  (same dimensions and affine).
 
 - spatial_sigma:
 

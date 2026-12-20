@@ -66,7 +66,9 @@ Only in-mask, in-bounds neighbors contribute to each local weighted average.</p>
 
 
 <dt id="arg-mask">mask<a class="anchor" aria-label="anchor" href="#arg-mask"></a></dt>
-<dd><p>An optional <code><a href="LogicalNeuroVol-class.html">LogicalNeuroVol</a></code> object representing the image mask that defines the region where the filtering is applied. If not provided, the entire volume is considered.</p></dd>
+<dd><p>An optional <code><a href="LogicalNeuroVol-class.html">LogicalNeuroVol</a></code> object representing the image mask that defines the region where the filtering is applied. If not provided, the entire volume is considered.
+It must be in the same space as <code>vol</code> (same dimensions and affine); the
+result keeps the space of <code>vol</code>.</p></dd>
 
 
 <dt id="arg-spatial-sigma">spatial_sigma<a class="anchor" aria-label="anchor" href="#arg-spatial-sigma"></a></dt>
@@ -101,6 +103,10 @@ For batch or group workflows, choose one positive finite <code>range_scale</code
 from a reference or pooled in-mask intensity distribution and reuse it, along
 with the same <code>intensity_sigma</code>, for every map in comparable intensity
 units. The effective bandwidth is <code>intensity_sigma * range_scale</code>.</p>
+<p>Non-finite values (<code>NA</code>, <code>NaN</code>, <code>Inf</code>) inside the mask are
+returned unchanged and are left out of every neighbour average and of the
+estimated range scale, as in <code><a href="bilateral_filter_4d.html">bilateral_filter_4d</a></code>. Voxels outside
+<code>mask</code> are neither read nor filtered and are 0 in the result.</p>
     </div>
 
     <div class="section level2">

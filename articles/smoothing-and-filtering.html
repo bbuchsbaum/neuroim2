@@ -223,7 +223,7 @@ removal.</p>
 <span><span class="co">#&gt;                 sd removed distortion  ratio</span></span>
 <span><span class="co">#&gt; original  1350.807   0.000      0.000    NaN</span></span>
 <span><span class="co">#&gt; gaussian   559.053   0.829      0.282  2.941</span></span>
-<span><span class="co">#&gt; guided    1291.002   0.087      0.027  3.231</span></span>
+<span><span class="co">#&gt; guided    1214.997   0.191      0.017 11.412</span></span>
 <span><span class="co">#&gt; bilateral 1080.394   0.360      0.029 12.299</span></span></code></pre></div>
 <p>Use the table to compare variance reduction and correlation with the
 input at these settings. The ratio is descriptive and can be unstable
@@ -323,7 +323,7 @@ support is truncated and neighbours are trivially correlated:</p>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>raw <span class="op">=</span> <span class="fu">noise</span><span class="op">(</span><span class="va">bold</span><span class="op">)</span>, bilateral_4d <span class="op">=</span> <span class="fu">noise</span><span class="op">(</span><span class="va">bf4d</span><span class="op">)</span>, cgb <span class="op">=</span> <span class="fu">noise</span><span class="op">(</span><span class="va">out</span><span class="op">$</span><span class="va">result</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;          raw bilateral_4d          cgb </span></span>
-<span><span class="co">#&gt;    1.1665227    0.8299609    0.7860965</span></span></code></pre></div>
+<span><span class="co">#&gt;    1.1665227    0.8299609    0.7783625</span></span></code></pre></div>
 <p><code>return_graph = TRUE</code> kept the graph, so further passes
 cost nothing to set up:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
@@ -333,7 +333,7 @@ cost nothing to set up:</p>
 <span>  pass_2 <span class="op">=</span> <span class="fu">noise</span><span class="op">(</span><span class="fu"><a href="../reference/cgb_smooth.html">cgb_smooth</a></span><span class="op">(</span><span class="va">bold</span>, <span class="va">out</span><span class="op">$</span><span class="va">graph</span>, passes <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;       raw    pass_1    pass_2 </span></span>
-<span><span class="co">#&gt; 1.1665227 0.7860965 0.6383422</span></span></code></pre></div>
+<span><span class="co">#&gt; 1.1665227 0.7783625 0.6309298</span></span></code></pre></div>
 <p>Building the graph is the expensive part of
 <code><a href="../reference/cgb_filter.html">cgb_filter()</a></code>; <code><a href="../reference/cgb_smooth.html">cgb_smooth()</a></code> reuses it, which is
 how you explore <code>passes</code> and <code>lambda</code> without

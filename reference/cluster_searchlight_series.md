@@ -30,7 +30,9 @@ cluster_searchlight_series(x, cvol = NULL, k = 10L, radius = NULL, label = "")
 - radius:
 
   Numeric distance in mm. If given, use all clusters within this radius
-  instead of k-nearest neighbors. Cannot be used together with `k`.
+  (inclusive, with a relative tolerance of 1e-6 for the rounding of the
+  affine) instead of k-nearest neighbors. Cannot be used together with
+  `k`.
 
 - label:
 
@@ -47,10 +49,11 @@ A list of `ROIVec` objects, one per cluster, where each ROIVec contains:
 
 - coords:
 
-  The centroid coordinates of the neighboring clusters
+  The centroid coordinates of the neighboring clusters, in voxel (grid)
+  units
 
 The seed cluster's time-series is always the first column in each
-ROIVec.
+ROIVec, and the other clusters follow in order of increasing distance.
 
 ## Details
 
@@ -60,6 +63,10 @@ selecting either:
 - The k nearest clusters (when `k` is specified)
 
 - All clusters within a given radius (when `radius` is specified)
+
+Distances are measured between cluster centroids in mm, through the
+affine of the cluster volume's space, so voxel size and anisotropy are
+taken into account.
 
 This is particularly useful for cluster-level connectivity analyses or
 when working with parcellated data where voxel-level searchlights would

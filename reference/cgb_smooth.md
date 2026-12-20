@@ -22,6 +22,8 @@ cgb_smooth(x, graph, passes = 1L, lambda = 1)
 
   Graph list returned by
   [`cgb_make_graph`](https://bbuchsbaum.github.io/neuroim2/reference/cgb_make_graph.md).
+  It must have been built on the spatial grid of `x`; a graph for a grid
+  of another shape is an error.
 
 - passes:
 

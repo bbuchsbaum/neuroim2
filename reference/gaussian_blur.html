@@ -66,7 +66,8 @@ The blurring is performed within a specified image mask, with customizable kerne
 <dt id="arg-mask">mask<a class="anchor" aria-label="anchor" href="#arg-mask"></a></dt>
 <dd><p>An optional <code><a href="LogicalNeuroVol-class.html">LogicalNeuroVol</a></code> object representing the image mask.
 This mask defines the region where the blurring is applied. If not provided, the entire volume is processed.
-It must have the same dimensions as <code>vol</code>.</p></dd>
+It must be in the same space as <code>vol</code> (same dimensions and affine);
+the result keeps the space of <code>vol</code>.</p></dd>
 
 
 <dt id="arg-sigma">sigma<a class="anchor" aria-label="anchor" href="#arg-sigma"></a></dt>

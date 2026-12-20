@@ -56,6 +56,24 @@ downsample(x, spacing = NULL, factor = NULL, outdim = NULL, method = "box")
 An object of the same class as `x`, downsampled according to the
 specified parameters.
 
+## Details
+
+The `"box"` method divides the grid along each axis into `new_n` equal
+blocks of `old_n / new_n` input voxels and returns the mean of each
+block. A voxel that straddles two blocks contributes to both in
+proportion to its overlap. Non-finite values are left out of a dense
+block mean; for a `SparseNeuroVec` the mean is taken over the in-mask
+voxels of the block only, and an output voxel is in the mask when at
+least one in-mask voxel overlaps its block. Unlike the dense methods,
+the sparse method does not skip non-finite values: an `NA` or `NaN`
+in-mask voxel makes every block it overlaps `NA`.
+
+The affine of the result places each output voxel at the centre of the
+block it averages, so the image keeps its position in world coordinates
+and its outer faces stay where they were. This is not the grid that
+[`rescale_affine`](https://bbuchsbaum.github.io/neuroim2/reference/affine_utils.md)
+gives, which holds the centre voxel fixed.
+
 ## Examples
 
 ``` r

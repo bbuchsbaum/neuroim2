@@ -68,6 +68,13 @@
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A Kernel object with the specified dimensions, voxel dimensions, and kernel function.</p>
     </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>Each weight is <code>FUN</code> evaluated at the Euclidean distance, in the units
+of <code>vdim</code>, between the centre of that voxel and the centre of the
+kernel; the weights are then scaled to sum to 1. An even entry of
+<code>kerndim</code> is reduced by one, so the kernel always has a centre voxel.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>

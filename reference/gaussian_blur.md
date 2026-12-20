@@ -32,7 +32,8 @@ gaussian_blur(
   [`LogicalNeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md)
   object representing the image mask. This mask defines the region where
   the blurring is applied. If not provided, the entire volume is
-  processed. It must have the same dimensions as `vol`.
+  processed. It must be in the same space as `vol` (same dimensions and
+  affine); the result keeps the space of `vol`.
 
 - sigma:
 

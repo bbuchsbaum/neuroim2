@@ -78,14 +78,25 @@ cgb_make_graph(
 
 - add_self:
 
-  Logical; always inject a tiny self-edge before normalization.
+  Logical; always inject a tiny self-edge (weight `1e-12` before
+  normalization), so that a voxel with no usable neighbor keeps its own
+  value. With `TRUE` the center voxel is not otherwise a candidate
+  neighbor. With `FALSE` no self-edge is added and the center voxel
+  instead competes as an ordinary neighbor with correlation 1, so it
+  receives a large weight.
 
 - time_weights:
 
   Optional list (or single vector) of per-run time weights \\w_t \in
   \[0,1\]\\ applied before correlation estimation. An intercept is
   always included so correlations are computed on weighted, demeaned
-  series.
+  series. A frame with weight 0 is left out entirely, so censoring a
+  frame gives the same correlations as deleting it, even if the frame
+  holds `NA`. With or without weights, a non-finite value in a frame
+  that is used drops that frame from the correlation of every pair
+  involving that voxel; a pair with fewer than 3 usable frames, or a
+  series with no variance left after the projection (such as a constant
+  voxel), has correlation 0 in that run.
 
 - confounds:
 

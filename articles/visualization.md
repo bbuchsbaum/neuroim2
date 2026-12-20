@@ -172,7 +172,7 @@ round(rbind(
 ), 3)
 #>            peak above_3 quiet_sd
 #> raw      12.421    2043    1.030
-#> enhanced 16.073    4521    1.631
+#> enhanced 16.751    5541    1.887
 ```
 
 Read that table carefully, because it is the reason this is a display

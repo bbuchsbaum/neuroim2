@@ -73,7 +73,9 @@
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>An object representing the embedded kernel in the specified space.</p>
+    <p>An object representing the embedded kernel in the specified space.
+  Kernel voxels that fall outside the space are left out, so the weights of
+  a kernel placed near a face sum to less than <code>weight</code>.</p>
     </div>
 
     <div class="section level2">

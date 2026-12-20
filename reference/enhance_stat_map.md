@@ -41,7 +41,8 @@ enhance_stat_map(
   /
   [`LogicalNeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md)
   restricting the region processed. If omitted, all non-zero, finite
-  voxels of `vol` are used.
+  voxels of `vol` are used. It must be in the same space as `vol` (same
+  dimensions and affine); the result keeps the space of `vol`.
 
 - despike:
 

@@ -77,7 +77,8 @@ Only in-mask, in-bounds spatial neighbors contribute to each local weighted aver
 <dt id="arg-mask">mask<a class="anchor" aria-label="anchor" href="#arg-mask"></a></dt>
 <dd><p>An optional <code><a href="LogicalNeuroVol-class.html">LogicalNeuroVol</a></code> or <code><a href="NeuroVol-class.html">NeuroVol</a></code>
 specifying the spatial region to process. If omitted, the entire spatial
-extent is processed.</p></dd>
+extent is processed. It must be in the spatial space of <code>vec</code> (same
+dimensions and affine).</p></dd>
 
 
 <dt id="arg-spatial-sigma">spatial_sigma<a class="anchor" aria-label="anchor" href="#arg-spatial-sigma"></a></dt>

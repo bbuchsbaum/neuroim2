@@ -8,7 +8,7 @@ noise reduction and structural preservation.
 ## Usage
 
 ``` r
-guided_filter(vol, radius = 4, epsilon = 0.7^2)
+guided_filter(vol, radius = 4, epsilon = 0.7^2, mask = NULL)
 ```
 
 ## Arguments
@@ -29,6 +29,15 @@ guided_filter(vol, radius = 4, epsilon = 0.7^2)
   the degree of smoothing and edge preservation. Default is 0.49
   (0.7^2).
 
+- mask:
+
+  Optional
+  [`NeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/NeuroVol-class.md)
+  in the same space as `vol` (same dimensions and affine). Non-zero
+  voxels are filtered; the others are neither read nor filtered and are
+  0 in the result. If `NULL` (the default) every voxel is filtered, and
+  voxels whose value is 0 are treated as data.
+
 ## Value
 
 A
@@ -43,8 +52,14 @@ implementation) and the output. The 'radius' parameter determines the
 size of the local neighborhood, while 'epsilon' controls the smoothness
 of the filter.
 
-The implementation uses box blur operations for efficiency, which
-approximates the behavior of the original guided filter algorithm.
+This is Algorithm 1 of He, Sun and Tang (2013) with the image as its own
+guide. Each box mean is taken over the voxels of the \\(2r+1)^3\\ box
+that lie inside the image and inside `mask`, so a constant region is
+returned unchanged up to the volume faces and the mask edge. To keep a
+zero background (for example around a skull-stripped brain) from
+entering the local models of the voxels next to it, pass the brain as
+`mask`. Non-finite values in the filtered region spread to every voxel
+within `2 * radius` of them.
 
 ## References
 

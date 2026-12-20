@@ -197,7 +197,7 @@ round(rbind(
 #>                 sd removed distortion  ratio
 #> original  1350.807   0.000      0.000    NaN
 #> gaussian   559.053   0.829      0.282  2.941
-#> guided    1291.002   0.087      0.027  3.231
+#> guided    1214.997   0.191      0.017 11.412
 #> bilateral 1080.394   0.360      0.029 12.299
 ```
 
@@ -323,7 +323,7 @@ noise <- function(x) mean(apply(as.matrix(x)[sample_idx, ], 1, sd))
 
 c(raw = noise(bold), bilateral_4d = noise(bf4d), cgb = noise(out$result))
 #>          raw bilateral_4d          cgb 
-#>    1.1665227    0.8299609    0.7860965
+#>    1.1665227    0.8299609    0.7783625
 ```
 
 `return_graph = TRUE` kept the graph, so further passes cost nothing to
@@ -337,7 +337,7 @@ c(
   pass_2 = noise(cgb_smooth(bold, out$graph, passes = 2))
 )
 #>       raw    pass_1    pass_2 
-#> 1.1665227 0.7860965 0.6383422
+#> 1.1665227 0.7783625 0.6309298
 ```
 
 Building the graph is the expensive part of

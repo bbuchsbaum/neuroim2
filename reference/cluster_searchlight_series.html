@@ -69,6 +69,7 @@ Will be capped at the total number of clusters if specified value exceeds it.</p
 
 <dt id="arg-radius">radius<a class="anchor" aria-label="anchor" href="#arg-radius"></a></dt>
 <dd><p>Numeric distance in mm. If given, use all clusters within this radius
+(inclusive, with a relative tolerance of 1e-6 for the rounding of the affine)
 instead of k-nearest neighbors. Cannot be used together with <code>k</code>.</p></dd>
 
 
@@ -83,16 +84,21 @@ instead of k-nearest neighbors. Cannot be used together with <code>k</code>.</p>
     of neighboring clusters (including the seed itself)</p></dd>
 
   <dt>coords</dt>
-<dd><p>The centroid coordinates of the neighboring clusters</p></dd>
+<dd><p>The centroid coordinates of the neighboring clusters, in
+    voxel (grid) units</p></dd>
 
 
-</dl><p>The seed cluster's time-series is always the first column in each ROIVec.</p>
+</dl><p>The seed cluster's time-series is always the first column in each ROIVec,
+and the other clusters follow in order of increasing distance.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The function creates a searchlight around each cluster's centroid, selecting either:</p><ul><li><p>The k nearest clusters (when <code>k</code> is specified)</p></li>
 <li><p>All clusters within a given radius (when <code>radius</code> is specified)</p></li>
-</ul><p>This is particularly useful for cluster-level connectivity analyses or when
+</ul><p>Distances are measured between cluster centroids in mm, through the affine of
+the cluster volume's space, so voxel size and anisotropy are taken into
+account.</p>
+<p>This is particularly useful for cluster-level connectivity analyses or when
 working with parcellated data where voxel-level searchlights would be redundant.</p>
     </div>
     <div class="section level2">

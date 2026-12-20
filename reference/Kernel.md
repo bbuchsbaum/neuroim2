@@ -35,6 +35,13 @@ Kernel(kerndim, vdim, FUN = dnorm, ...)
 A Kernel object with the specified dimensions, voxel dimensions, and
 kernel function.
 
+## Details
+
+Each weight is `FUN` evaluated at the Euclidean distance, in the units
+of `vdim`, between the centre of that voxel and the centre of the
+kernel; the weights are then scaled to sum to 1. An even entry of
+`kerndim` is reduced by one, so the kernel always has a centre voxel.
+
 ## Examples
 
 ``` r

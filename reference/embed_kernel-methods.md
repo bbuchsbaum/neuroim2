@@ -36,6 +36,8 @@ embed_kernel(x, sp, center_voxel, weight = 1)
 ## Value
 
 An object representing the embedded kernel in the specified space.
+Kernel voxels that fall outside the space are left out, so the weights
+of a kernel placed near a face sum to less than `weight`.
 
 ## Examples
 

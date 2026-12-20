@@ -32,7 +32,8 @@ bilateral_filter(
   [`LogicalNeuroVol`](https://bbuchsbaum.github.io/neuroim2/reference/LogicalNeuroVol-class.md)
   object representing the image mask that defines the region where the
   filtering is applied. If not provided, the entire volume is
-  considered.
+  considered. It must be in the same space as `vol` (same dimensions and
+  affine); the result keeps the space of `vol`.
 
 - spatial_sigma:
 
@@ -72,6 +73,13 @@ finite `range_scale` from a reference or pooled in-mask intensity
 distribution and reuse it, along with the same `intensity_sigma`, for
 every map in comparable intensity units. The effective bandwidth is
 `intensity_sigma * range_scale`.
+
+Non-finite values (`NA`, `NaN`, `Inf`) inside the mask are returned
+unchanged and are left out of every neighbour average and of the
+estimated range scale, as in
+[`bilateral_filter_4d`](https://bbuchsbaum.github.io/neuroim2/reference/bilateral_filter_4d.md).
+Voxels outside `mask` are neither read nor filtered and are 0 in the
+result.
 
 ## Examples
 
