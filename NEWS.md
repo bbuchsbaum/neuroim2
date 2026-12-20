@@ -1,5 +1,28 @@
 # neuroim2 0.19.2.9000
 
+* `split_reduce(<NeuroVec>, fac)` with one factor element per volume
+  (grouping time points) always failed with "x must be same length as split
+  variable". It now returns one row per level and one column per voxel, the
+  summary of that voxel's time points in the group. Grouping by voxel is
+  unchanged.
+* `grid_to_grid(<matrix>, vox)` offset a flipped axis by the size of the
+  transform matrix (always 5 for a 4 x 4 matrix) instead of the image, so any
+  flip gave wrong voxel coordinates. The matrix method gains a `dims`
+  argument, the input grid dimensions, which it requires when the transform
+  flips an axis; the offset now comes from the input axis that feeds each
+  flipped output axis, so permuted flips are correct. It also now refuses a
+  matrix that is not a signed permutation of the axes. The `NeuroSpace`
+  method is unchanged.
+* `read_vol_list()` given volumes of different dimensions now gives its
+  intended "list of volumes must all have same dimensions" error instead of
+  an internal coercion error.
+* The internal NIML reader dropped every attribute of an element (so data
+  blocks could not be read) and printed attribute structure to the console;
+  attributes are now kept and the reader is quiet. Labels of elements with no
+  attributes no longer keep a trailing `>`.
+* `matchAnatomy3D()` failed while building its own error message; the error
+  now names the axes.
+
 * Every 4-D class now supports what `DenseNeuroVec` did (audit of
   2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
   `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and with
