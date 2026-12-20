@@ -321,7 +321,7 @@ setMethod(f="which_dim", signature=signature(x = "NeuroSpace", axis="NamedAxis")
             } else if (all(abs(x@axes@k@direction) == dir)) {
               3
             } else {
-              stop(paste("cannot find matching axis of: ", axis))
+              stop(paste0("cannot find matching axis of: ", axis@axis))
             }
 
             dnum

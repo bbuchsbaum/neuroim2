@@ -20,8 +20,10 @@
   blocks could not be read) and printed attribute structure to the console;
   attributes are now kept and the reader is quiet. Labels of elements with no
   attributes no longer keep a trailing `>`.
-* `matchAnatomy3D()` failed while building its own error message; the error
-  now names the axes.
+* `matchAnatomy3D()`, `which_dim()` (axis not in the space) and
+  `strip_extension()` (file not matching the format) failed while building
+  their own error messages ("no method for coercing this S4 class to a
+  vector"); the errors now name the axes or the format.
 
 * Every 4-D class now supports what `DenseNeuroVec` did (audit of
   2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
