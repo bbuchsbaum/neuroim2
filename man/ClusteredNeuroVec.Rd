@@ -25,7 +25,9 @@ A \code{ClusteredNeuroVec} object containing:
 \describe{
   \item{cvol}{The input ClusteredNeuroVol defining cluster structure}
   \item{ts}{A TxK matrix of cluster time-series (T=timepoints, K=clusters)}
-  \item{cl_map}{Integer vector mapping linear voxel indices to cluster IDs}
+  \item{cl_map}{Integer vector giving, for each voxel, the column of \code{ts}
+    that holds its cluster (0 outside the mask). Columns are the clusters in
+    increasing id order.}
   \item{label}{Character label for the object}
 }
 }

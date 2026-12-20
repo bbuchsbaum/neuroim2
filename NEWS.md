@@ -129,6 +129,19 @@
   coordinates of anything returned by `series_roi()` and the searchlight
   series functions. On a bare `ROICoords()`, which has no image space, it now
   says so instead of failing with "non-conformable arguments".
+* `ClusteredNeuroVec` now returns the right cluster's series for any set of
+  cluster ids. Its voxel-to-column map held the raw ids, so `series()`,
+  `x[i, j, k, t]` and `x[,,,t]` were correct only when the ids were exactly
+  `1..K`: with a gap or no id 1 (ids `2, 3, 4`) they silently returned a
+  neighbouring cluster's series, and with atlas-style ids (`10, 20, 30`) they
+  failed with "subscript out of bounds". A second `sub_clusters()` on a
+  `ClusteredNeuroVec` unmapped every voxel (all `NA`). Objects built from a
+  parcellation whose ids are not `1..K` should be rebuilt. A matrix passed
+  to `ClusteredNeuroVec()` must now have one column per cluster.
+* `space(<ClusteredNeuroVec>)` returns the object's own space. It rebuilt one
+  from the dimensions and spacing, dropping the origin and the affine, so
+  world coordinates taken from it were wrong for any image with a non-zero
+  origin or a non-RAS orientation.
 
 ## Documentation
 

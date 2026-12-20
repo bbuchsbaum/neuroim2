@@ -1701,7 +1701,10 @@ setClass("ColumnReader", representation=
 #'
 #' @slot cvol A \code{\linkS4class{ClusteredNeuroVol}} object defining cluster assignments
 #' @slot ts A numeric matrix of dimensions T x K (time points x clusters)
-#' @slot cl_map An integer vector mapping each voxel to its cluster ID (0 for outside mask)
+#' @slot cl_map An integer vector giving, for each voxel, the column of \code{ts}
+#'   that holds its cluster's series (0 for outside mask). Columns are the
+#'   clusters in increasing id order, so this equals the cluster id only when
+#'   the ids are exactly 1..K.
 #' @slot label A character string label for the object
 #'
 #' @name ClusteredNeuroVec-class
@@ -1720,5 +1723,9 @@ setClass("ClusteredNeuroVec",
                  is.integer(object@cl_map) &&
                  length(object@cl_map) == prod(dim(sp3))
            if (!ok) return("Invalid ts/cl_map dimensions.")
+           if (anyNA(object@cl_map) || any(object@cl_map < 0L) ||
+               any(object@cl_map > ncol(object@ts))) {
+             return("cl_map must hold column positions of ts (0 outside the mask).")
+           }
            TRUE
          })
