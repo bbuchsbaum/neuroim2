@@ -4,7 +4,11 @@
   (grouping time points) always failed with "x must be same length as split
   variable". It now returns one row per level and one column per voxel, the
   summary of that voxel's time points in the group. Grouping by voxel is
-  unchanged.
+  unchanged. When the number of voxels equals the number of volumes the
+  factor length is ambiguous: voxel grouping still takes precedence, now with
+  a warning. The default mean (no `FUN`) is computed from group sums, about
+  150 times faster on a 64 x 64 x 40 x 200 image grouped by time, with the
+  same values.
 * `grid_to_grid(<matrix>, vox)` offset a flipped axis by the size of the
   transform matrix (always 5 for a 4 x 4 matrix) instead of the image, so any
   flip gave wrong voxel coordinates. The matrix method gains a `dims`

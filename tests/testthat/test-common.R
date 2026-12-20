@@ -318,3 +318,42 @@ test_that("split_reduce(NeuroVec) errors when fac length is wrong", {
   fac <- factor(rep("x", 10))
   expect_error(split_reduce(vec, fac, mean))
 })
+
+test_that("split_reduce warns when the factor length fits both voxels and volumes", {
+  # 2 x 2 x 2 voxels and 8 volumes: the voxel grouping takes precedence
+  set.seed(5)
+  dat <- array(rnorm(64), c(2, 2, 2, 8))
+  vec <- DenseNeuroVec(dat, NeuroSpace(c(2L, 2L, 2L, 8L)))
+  fac <- factor(rep(c("p", "q"), 4))
+  vm <- matrix(dat, nrow = 8L)                       # voxels x time
+  by_voxel <- rbind(p = colMeans(vm[fac == "p", ]), q = colMeans(vm[fac == "q", ]))
+
+  expect_warning(out <- split_reduce(vec, fac), "ambiguous.*voxel")
+  expect_equal(out, by_voxel)
+  expect_warning(out2 <- split_reduce(vec, fac, mean), "ambiguous.*voxel")
+  expect_equal(out2, by_voxel)
+})
+
+test_that("split_reduce default mean matches per-group column means, NA and empty levels included", {
+  m <- matrix(c(1, NA, 3, NaN, 7,
+                Inf, -Inf, 5, 6, 2,
+                1L, 2L, 3L, 4L, 5L), nrow = 5)
+  colnames(m) <- c("u", "v", "w")
+  fac <- factor(c("a", "a", "b", NA, "b"), levels = c("a", "b", "c"))
+  ref <- t(vapply(levels(fac), function(l) {
+    apply(m[which(fac == l), , drop = FALSE], 2, mean)
+  }, numeric(3)))
+  out <- split_reduce(m, fac)
+  expect_identical(is.na(out), is.na(ref))
+  expect_identical(is.nan(out), is.nan(ref))
+  expect_equal(out, ref, tolerance = 1e-12)
+  expect_equal(rownames(out), levels(fac))
+  expect_equal(colnames(out), colnames(m))
+
+  set.seed(6)
+  big <- matrix(rnorm(40 * 30), 40)
+  f2 <- factor(sample(letters[1:4], 40, replace = TRUE))
+  ref2 <- t(vapply(levels(f2), function(l) colMeans(big[f2 == l, , drop = FALSE]),
+                   numeric(30)))
+  expect_equal(split_reduce(big, f2), ref2, tolerance = 1e-12)
+})
