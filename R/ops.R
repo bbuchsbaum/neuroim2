@@ -29,6 +29,13 @@ checkDim <- function(e1,e2) {
 #' @noRd
 .sparse_summary <- function(values, total_length, generic, ..., na.rm = FALSE) {
   structural_zero <- total_length > length(values)
+  if (generic == "prod" && structural_zero) {
+    # The product contains a zero. Multiplying the stored values first can
+    # overflow to Inf, and Inf * 0 is NaN; the dense array gives 0 unless a
+    # stored value is itself NA, NaN or infinite.
+    kept <- if (na.rm) values[!is.na(values)] else values
+    if (all(is.finite(kept))) return(0)
+  }
   if (generic %in% c("min", "max", "range", "prod", "any", "all") &&
       structural_zero) {
     values <- c(values, 0)
@@ -119,7 +126,10 @@ setMethod(f="Arith", signature=signature(e1="SparseNeuroVol", e2="SparseNeuroVol
             checkDim(e1,e2)
             ret <- callGeneric(e1@data,e2@data)
             if (is.numeric(ret)) {
-              SparseNeuroVol(ret, space(e1), indices=which(ret!=0))
+              # An operator with 0 op 0 != 0 (/, ^, %%, %/%) gives a full-length
+              # vector: keep every voxel that is not zero, NaN and NA included.
+              nz <- which(ret != 0 | is.na(ret))
+              SparseNeuroVol(ret[nz], space(e1), indices=nz)
             } else {
               SparseNeuroVol(ret@x, space(e1), indices=ret@i)
             }
@@ -433,7 +443,7 @@ setMethod(f="Compare", signature=signature(e1="NeuroVec", e2="NeuroVec"),
               dim(out) <- dim(e1)
               out
             }
-            ret
+            .as_vec_result(e1, ret)
           })
 
 
@@ -628,3 +638,313 @@ setMethod(f="!", signature=signature(x="SparseNeuroVol"),
           def=function(x) {
             LogicalNeuroVol(array(!as.vector(x@data), dim(x)), space(x))
           })
+
+
+# ---- NeuroVec with a scalar, unary operators, Math, Summary ------------------
+#
+# Rule for every NeuroVec class: the result is a NeuroVec on the same space.
+# A DenseNeuroVec stays dense. A SparseNeuroVec stays sparse (same mask) when
+# the operation maps 0 to 0, so the values outside the mask are unchanged;
+# otherwise, and for every other class (memory-mapped, file-backed, big,
+# sequence, clustered), the data are read into a DenseNeuroVec. Comparisons
+# return a DenseNeuroVec holding logical values.
+
+#' @keywords internal
+#' @noRd
+.as_vec_result <- function(x, data) {
+  DenseNeuroVec(data, space(x), label = x@label, volume_labels = x@volume_labels)
+}
+
+#' @keywords internal
+#' @noRd
+.maps_zero_to_zero <- function(z) {
+  length(z) == 1L && !is.na(z) && z == 0
+}
+
+#' @details
+#' \strong{NeuroVec with a number:} \code{vec op x} and \code{x op vec}
+#' return a \code{NeuroVec} on the same space for every \code{NeuroVec}
+#' class. A \code{DenseNeuroVec} stays dense; a \code{SparseNeuroVec} stays
+#' sparse, with the same mask, when \code{0 op x} is \code{0} (as for
+#' \code{vec * 2}), and is returned as a \code{DenseNeuroVec} otherwise
+#' (as for \code{vec + 1}); every other class is read into a
+#' \code{DenseNeuroVec}. Unary \code{-} and \code{+} follow the same rule.
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="DenseNeuroVec", e2="numeric"),
+          def=function(e1, e2) {
+            .as_vec_result(e1, callGeneric(e1@.Data, e2))
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="numeric", e2="DenseNeuroVec"),
+          def=function(e1, e2) {
+            .as_vec_result(e2, callGeneric(e1, e2@.Data))
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="SparseNeuroVec", e2="numeric"),
+          def=function(e1, e2) {
+            if (.maps_zero_to_zero(callGeneric(0, e2))) {
+              e1@data <- callGeneric(e1@data, e2)
+              return(e1)
+            }
+            callGeneric(as.dense(e1), e2)
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="numeric", e2="SparseNeuroVec"),
+          def=function(e1, e2) {
+            if (.maps_zero_to_zero(callGeneric(e1, 0))) {
+              e2@data <- callGeneric(e1, e2@data)
+              return(e2)
+            }
+            callGeneric(e1, as.dense(e2))
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="NeuroVec", e2="numeric"),
+          def=function(e1, e2) {
+            callGeneric(as.dense(e1), e2)
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="numeric", e2="NeuroVec"),
+          def=function(e1, e2) {
+            callGeneric(e1, as.dense(e2))
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="NeuroVec", e2="missing"),
+          def=function(e1, e2) {
+            # unary minus or plus: 0 - x and 0 + x
+            callGeneric(0, e1)
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="SparseNeuroVol", e2="missing"),
+          def=function(e1, e2) {
+            if (.Generic == "-") {
+              e1@data@x <- -e1@data@x
+            }
+            e1
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="SparseNeuroVol", e2="ClusteredNeuroVol"),
+          def=function(e1, e2) {
+            warning("Arithmetic on ClusteredNeuroVol: cluster structure is not preserved")
+            callGeneric(as.dense(e1), as.dense(e2))
+          })
+
+#' @rdname Arith-methods
+#' @export
+setMethod(f="Arith", signature=signature(e1="ClusteredNeuroVol", e2="SparseNeuroVol"),
+          def=function(e1, e2) {
+            warning("Arithmetic on ClusteredNeuroVol: cluster structure is not preserved")
+            callGeneric(as.dense(e1), as.dense(e2))
+          })
+
+#' @details
+#' \strong{NeuroVec comparisons} (with a number or with another
+#' \code{NeuroVec}) return a \code{DenseNeuroVec} holding logical values, on
+#' the space of the first image operand.
+#' @rdname Compare-methods
+#' @export
+setMethod(f="Compare", signature=signature(e1="DenseNeuroVec", e2="numeric"),
+          def=function(e1, e2) {
+            .as_vec_result(e1, callGeneric(e1@.Data, e2))
+          })
+
+#' @rdname Compare-methods
+#' @export
+setMethod(f="Compare", signature=signature(e1="numeric", e2="DenseNeuroVec"),
+          def=function(e1, e2) {
+            .as_vec_result(e2, callGeneric(e1, e2@.Data))
+          })
+
+#' @rdname Compare-methods
+#' @export
+setMethod(f="Compare", signature=signature(e1="NeuroVec", e2="numeric"),
+          def=function(e1, e2) {
+            callGeneric(as.dense(e1), e2)
+          })
+
+#' @rdname Compare-methods
+#' @export
+setMethod(f="Compare", signature=signature(e1="numeric", e2="NeuroVec"),
+          def=function(e1, e2) {
+            callGeneric(e1, as.dense(e2))
+          })
+
+#' @details
+#' \strong{Volumes of different classes} (sparse with dense, sparse with
+#' sparse, clustered) are compared through their dense form and return a
+#' \code{LogicalNeuroVol}.
+#' @rdname Compare-methods
+#' @export
+setMethod(f="Compare", signature=signature(e1="NeuroVol", e2="NeuroVol"),
+          def=function(e1, e2) {
+            checkDim(e1, e2)
+            callGeneric(as.dense(e1), as.dense(e2))
+          })
+
+
+#' Mathematical functions on neuroimaging objects
+#'
+#' Methods for the \code{Math} and \code{Math2} group generics
+#' (\code{abs}, \code{sqrt}, \code{exp}, \code{log}, \code{round},
+#' \code{signif}, ...).
+#'
+#' The result is an image on the same space. A dense image stays dense. A
+#' sparse image (\code{SparseNeuroVec}, \code{SparseNeuroVol}) stays sparse
+#' when the function maps 0 to 0 (\code{abs}, \code{sqrt}, \code{round}) and
+#' is returned dense otherwise (\code{exp}, \code{cos}). Memory-mapped,
+#' file-backed, big and sequence vectors are read into a
+#' \code{DenseNeuroVec}. The cumulative functions (\code{cumsum},
+#' \code{cumprod}, \code{cummax}, \code{cummin}) return a plain vector in
+#' array order, as they do for a base array.
+#'
+#' @param x A \code{NeuroVec} or \code{SparseNeuroVol}.
+#' @param digits Number of digits for \code{round} and \code{signif}.
+#' @return An image of the same space (see Details), or a plain vector for the
+#'   cumulative functions.
+#' @name Math-methods
+#' @aliases Math,NeuroVec-method Math,SparseNeuroVec-method
+#'   Math,SparseNeuroVol-method Math2,NeuroVec-method
+#'   Math2,SparseNeuroVec-method Math2,SparseNeuroVol-method
+#' @examples
+#' sp <- NeuroSpace(c(2L, 2L, 2L, 3L), c(1, 1, 1))
+#' vec <- DenseNeuroVec(array(-11:12, c(2, 2, 2, 3)), sp)
+#' abs(vec)
+#' round(vec / 3, 1)
+#' @rdname Math-methods
+#' @export
+setMethod(f="Math", signature=signature(x="NeuroVec"),
+          def=function(x) {
+            if (startsWith(.Generic, "cum")) {
+              return(callGeneric(as.vector(x)))
+            }
+            .as_vec_result(x, callGeneric(as.array(x)))
+          })
+
+#' @rdname Math-methods
+#' @export
+setMethod(f="Math", signature=signature(x="SparseNeuroVec"),
+          def=function(x) {
+            if (!startsWith(.Generic, "cum") && .maps_zero_to_zero(callGeneric(0))) {
+              x@data <- callGeneric(x@data)
+              return(x)
+            }
+            callGeneric(as.dense(x))
+          })
+
+#' @rdname Math-methods
+#' @export
+setMethod(f="Math", signature=signature(x="SparseNeuroVol"),
+          def=function(x) {
+            if (startsWith(.Generic, "cum")) {
+              return(callGeneric(as.vector(x)))
+            }
+            if (.maps_zero_to_zero(callGeneric(0))) {
+              x@data@x <- callGeneric(x@data@x)
+              return(x)
+            }
+            DenseNeuroVol(callGeneric(as.array(x)), space(x))
+          })
+
+#' @rdname Math-methods
+#' @export
+setMethod(f="Math2", signature=signature(x="NeuroVec"),
+          def=function(x, digits) {
+            .as_vec_result(x, callGeneric(as.array(x), digits))
+          })
+
+#' @rdname Math-methods
+#' @export
+setMethod(f="Math2", signature=signature(x="SparseNeuroVec"),
+          def=function(x, digits) {
+            x@data <- callGeneric(x@data, digits)
+            x
+          })
+
+#' @rdname Math-methods
+#' @export
+setMethod(f="Math2", signature=signature(x="SparseNeuroVol"),
+          def=function(x, digits) {
+            x@data@x <- callGeneric(x@data@x, digits)
+            x
+          })
+
+#' @details \code{Summary} on any other \code{NeuroVec} (memory-mapped,
+#'   file-backed, big, sequence) works on all voxel values, zero outside any
+#'   mask, as on the dense array.
+#' @rdname Summary-methods
+#' @export
+setMethod(f="Summary", signature=signature(x="NeuroVec"),
+          def=function(x, ..., na.rm = FALSE) {
+            callGeneric(as.vector(x), ..., na.rm = na.rm)
+          })
+
+#' @rdname Summary-methods
+#' @export
+setMethod(f="Summary", signature=signature(x="DenseNeuroVec"),
+          def=function(x, ..., na.rm = FALSE) {
+            callGeneric(x@.Data, ..., na.rm = na.rm)
+          })
+
+#' @details \code{!} on a \code{NeuroVec} returns a \code{DenseNeuroVec}
+#'   holding logical values.
+#' @rdname not-methods
+#' @export
+setMethod(f="!", signature=signature(x="NeuroVec"),
+          def=function(x) {
+            .as_vec_result(x, !as.array(x))
+          })
+
+#' Missing values in neuroimaging objects
+#'
+#' \code{is.na()} on any \code{NeuroVec} or \code{SparseNeuroVol} returns a
+#' plain logical array of the image's dimensions, as it does for a
+#' \code{DenseNeuroVol}.
+#'
+#' @param x A \code{NeuroVec} or \code{SparseNeuroVol}.
+#' @return A logical array with \code{dim(x)}.
+#' @name is.na-methods
+#' @aliases is.na,NeuroVec-method is.na,SparseNeuroVol-method
+#' @rdname is.na-methods
+#' @export
+setMethod(f="is.na", signature=signature(x="NeuroVec"),
+          def=function(x) is.na(as.array(x)))
+
+#' @rdname is.na-methods
+#' @export
+setMethod(f="is.na", signature=signature(x="SparseNeuroVol"),
+          def=function(x) is.na(as.array(x)))
+
+#' @details \code{mean()} on a \code{SparseNeuroVol} is the mean over all
+#'   voxels of the grid, zero outside the stored voxels, as for the dense
+#'   volume.
+#' @rdname mean-methods
+#' @export
+setMethod("mean", signature(x = "SparseNeuroVol"), function(x, ..., na.rm = FALSE) {
+  mean(as.vector(x), na.rm = na.rm)
+})
+
+#' Number of voxels in a SparseNeuroVol
+#'
+#' @param x A \code{SparseNeuroVol}.
+#' @return \code{prod(dim(x))}, as \code{length()} of the dense volume.
+#' @rdname length-methods
+#' @export
+setMethod("length", signature(x = "SparseNeuroVol"), function(x) {
+  as.integer(prod(dim(x)))
+})

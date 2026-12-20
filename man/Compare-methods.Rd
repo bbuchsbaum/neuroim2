@@ -8,6 +8,11 @@
 \alias{Compare,SparseNeuroVol,numeric-method}
 \alias{Compare,numeric,SparseNeuroVol-method}
 \alias{Compare,NeuroVec,NeuroVec-method}
+\alias{Compare,DenseNeuroVec,numeric-method}
+\alias{Compare,numeric,DenseNeuroVec-method}
+\alias{Compare,NeuroVec,numeric-method}
+\alias{Compare,numeric,NeuroVec-method}
+\alias{Compare,NeuroVol,NeuroVol-method}
 \title{Comparison Operations}
 \usage{
 \S4method{Compare}{DenseNeuroVol,DenseNeuroVol}(e1, e2)
@@ -21,6 +26,16 @@
 \S4method{Compare}{numeric,SparseNeuroVol}(e1, e2)
 
 \S4method{Compare}{NeuroVec,NeuroVec}(e1, e2)
+
+\S4method{Compare}{DenseNeuroVec,numeric}(e1, e2)
+
+\S4method{Compare}{numeric,DenseNeuroVec}(e1, e2)
+
+\S4method{Compare}{NeuroVec,numeric}(e1, e2)
+
+\S4method{Compare}{numeric,NeuroVec}(e1, e2)
+
+\S4method{Compare}{NeuroVol,NeuroVol}(e1, e2)
 }
 \arguments{
 \item{e1, e2}{Neuroimaging objects or numeric values.}
@@ -32,4 +47,13 @@ A \code{\linkS4class{LogicalNeuroVol}} for volume comparisons.
 Methods for comparing neuroimaging objects.
   All volume comparisons return \code{\linkS4class{LogicalNeuroVol}} objects
   that preserve spatial metadata.
+}
+\details{
+\strong{NeuroVec comparisons} (with a number or with another
+\code{NeuroVec}) return a \code{DenseNeuroVec} holding logical values, on
+the space of the first image operand.
+
+\strong{Volumes of different classes} (sparse with dense, sparse with
+sparse, clustered) are compared through their dense form and return a
+\code{LogicalNeuroVol}.
 }

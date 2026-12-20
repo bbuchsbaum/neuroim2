@@ -21,6 +21,16 @@
 \alias{Arith,numeric,ClusteredNeuroVol-method}
 \alias{Arith,ClusteredNeuroVol,NeuroVol-method}
 \alias{Arith,NeuroVol,ClusteredNeuroVol-method}
+\alias{Arith,DenseNeuroVec,numeric-method}
+\alias{Arith,numeric,DenseNeuroVec-method}
+\alias{Arith,SparseNeuroVec,numeric-method}
+\alias{Arith,numeric,SparseNeuroVec-method}
+\alias{Arith,NeuroVec,numeric-method}
+\alias{Arith,numeric,NeuroVec-method}
+\alias{Arith,NeuroVec,missing-method}
+\alias{Arith,SparseNeuroVol,missing-method}
+\alias{Arith,SparseNeuroVol,ClusteredNeuroVol-method}
+\alias{Arith,ClusteredNeuroVol,SparseNeuroVol-method}
 \title{Arithmetic Operations}
 \usage{
 \S4method{Arith}{SparseNeuroVol,SparseNeuroVol}(e1, e2)
@@ -60,6 +70,26 @@
 \S4method{Arith}{ClusteredNeuroVol,NeuroVol}(e1, e2)
 
 \S4method{Arith}{NeuroVol,ClusteredNeuroVol}(e1, e2)
+
+\S4method{Arith}{DenseNeuroVec,numeric}(e1, e2)
+
+\S4method{Arith}{numeric,DenseNeuroVec}(e1, e2)
+
+\S4method{Arith}{SparseNeuroVec,numeric}(e1, e2)
+
+\S4method{Arith}{numeric,SparseNeuroVec}(e1, e2)
+
+\S4method{Arith}{NeuroVec,numeric}(e1, e2)
+
+\S4method{Arith}{numeric,NeuroVec}(e1, e2)
+
+\S4method{Arith}{NeuroVec,missing}(e1, e2)
+
+\S4method{Arith}{SparseNeuroVol,missing}(e1, e2)
+
+\S4method{Arith}{SparseNeuroVol,ClusteredNeuroVol}(e1, e2)
+
+\S4method{Arith}{ClusteredNeuroVol,SparseNeuroVol}(e1, e2)
 }
 \arguments{
 \item{e1, e2}{Neuroimaging operands or numeric values.}
@@ -117,4 +147,12 @@ support. Both operands must share the same \code{NeuroSpace} and the same set
 of voxel coordinates (order may differ). Missing voxels are not treated as
 zero, and the result does not grow to the union of the two ROIs. Values are
 aligned by linear voxel index before the operation.
+
+\strong{NeuroVec with a number:} \code{vec op x} and \code{x op vec}
+return a \code{NeuroVec} on the same space for every \code{NeuroVec}
+class. A \code{DenseNeuroVec} stays dense; a \code{SparseNeuroVec} stays
+sparse, with the same mask, when \code{0 op x} is \code{0} (as for
+\code{vec * 2}), and is returned as a \code{DenseNeuroVec} otherwise
+(as for \code{vec + 1}); every other class is read into a
+\code{DenseNeuroVec}. Unary \code{-} and \code{+} follow the same rule.
 }

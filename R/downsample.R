@@ -306,11 +306,11 @@ setMethod(f = "downsample", signature = signature(x = "SparseNeuroVec"),
 #' @export
 setMethod(f="downsample", signature=signature("NeuroVec"),
           def=function(x, spacing=NULL, factor=NULL, outdim=NULL, method="box") {
-            # For generic NeuroVec, try to convert to DenseNeuroVec first
-            if (is(x, "SparseNeuroVec")) {
-              stop("Downsampling of SparseNeuroVec not yet implemented. Convert to DenseNeuroVec first.")
-            }
-            callGeneric(x, spacing, factor, outdim, method)
+            # Memory-mapped, file-backed, big and sequence vectors: read the
+            # data into a DenseNeuroVec and downsample that. Calling the
+            # generic on `x` itself re-entered this method until the C stack
+            # ran out. (SparseNeuroVec has its own method.)
+            callGeneric(as.dense(x), spacing, factor, outdim, method)
           })
 
 #' Calculate new dimensions for 3D downsampling
@@ -455,9 +455,11 @@ setMethod(f="downsample", signature=signature("DenseNeuroVol"),
 #' @export
 setMethod(f="downsample", signature=signature("NeuroVol"),
           def=function(x, spacing=NULL, factor=NULL, outdim=NULL, method="box") {
-            # For generic NeuroVol, try to convert to DenseNeuroVol first
-            if (is(x, "SparseNeuroVol")) {
-              stop("Downsampling of SparseNeuroVol not yet implemented. Convert to DenseNeuroVol first.")
+            # Any other volume class (sparse, clustered, ROI): downsample its
+            # dense form. Calling the generic on `x` itself recursed forever.
+            dense <- as.dense(x)
+            if (!is(dense, "DenseNeuroVol")) {
+              stop("downsample() needs a volume that can be converted with as.dense().")
             }
-            callGeneric(x, spacing, factor, outdim, method)
+            callGeneric(dense, spacing, factor, outdim, method)
           })

@@ -574,7 +574,8 @@ setMethod(f="as.dense", signature=signature(x="SparseNeuroVec"),
 
             # Reshape back to 4D array and construct DenseNeuroVec
             arr <- array(mat, dim = dims)
-            DenseNeuroVec(arr, x@space)
+            DenseNeuroVec(arr, x@space, label = x@label,
+                          volume_labels = x@volume_labels)
           })
 
 
@@ -822,10 +823,7 @@ setAs(from="AbstractSparseNeuroVec", to="matrix",
 
 # Coerce SparseNeuroVec to DenseNeuroVec.
 setAs(from="SparseNeuroVec", to="DenseNeuroVec",
-      function(from) {
-        mat <- as(from, "matrix")
-        DenseNeuroVec(mat, space(from))
-      })
+      function(from) as.dense(from))
 
 
 #' @export

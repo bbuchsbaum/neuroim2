@@ -1,0 +1,196 @@
+# Container parity (audit 2026-12-20): every NeuroVec class must give the
+# answer the plain R array gives. Findings VEC-7, VEC-8, VEC-11, HEALTH-6,
+# HEALTH-7, IO-6, FILTER-8, RESAMPLE-7, RESAMPLE-11.
+
+.audit_fixture <- function() {
+  set.seed(20261220)
+  D <- c(4L, 3L, 3L, 5L)
+  aff <- diag(c(2, 3, 4, 1))
+  aff[1:3, 4] <- c(-10, 20, 5)
+  sp4 <- NeuroSpace(D, spacing = c(2, 3, 4), origin = c(-10, 20, 5), trans = aff)
+  sp3 <- drop_dim(sp4)
+  mask_arr <- array(runif(prod(D[1:3])) > 0.4, D[1:3])
+  mask <- LogicalNeuroVol(mask_arr, sp3)
+  ref <- array(round(rnorm(prod(D)), 3) + 2, D) * as.vector(mask_arr)
+  fn <- tempfile(fileext = ".nii")
+  dense <- DenseNeuroVec(ref, sp4, label = "lab",
+                         volume_labels = paste0("v", seq_len(D[4])))
+  write_vec(dense, fn, data_type = "DOUBLE")
+  M <- matrix(ref, prod(D[1:3]), D[4])[which(mask_arr), , drop = FALSE]
+  reps <- list(
+    dense = dense,
+    sparse = SparseNeuroVec(M, sp4, mask, orientation = "voxels_x_time"),
+    mapped = MappedNeuroVec(fn),
+    fbacked = FileBackedNeuroVec(fn),
+    big = BigNeuroVec(t(M), sp4, mask),
+    seq = NeuroVecSeq(sub_vector(dense, 1:2), sub_vector(dense, 3:5))
+  )
+  list(ref = ref, reps = reps, sp4 = sp4, sp3 = sp3, mask = mask,
+       mask_arr = mask_arr, file = fn)
+}
+
+# plain array of any NeuroVec result, without S4 attributes
+.plain <- function(x) {
+  a <- as.array(x)
+  attributes(a) <- list(dim = dim(a))
+  a
+}
+
+test_that("as.array, as.vector and as.dense agree with the array for every NeuroVec class", {
+  fx <- .audit_fixture()
+  for (nm in names(fx$reps)) {
+    x <- fx$reps[[nm]]
+    expect_equal(.plain(x), fx$ref, info = nm)
+    expect_equal(as.vector(x), as.vector(fx$ref), info = nm)
+    d <- as.dense(x)
+    expect_s4_class(d, "DenseNeuroVec")
+    expect_equal(d@.Data, fx$ref, ignore_attr = TRUE, info = nm)
+    expect_equal(trans(space(d)), trans(fx$sp4), info = nm)
+    expect_equal(as(x, "DenseNeuroVec")@.Data, fx$ref, ignore_attr = TRUE, info = nm)
+  }
+  # labels survive densification of a sparse vector (VEC-18 f)
+  sv <- fx$reps$sparse
+  sv@volume_labels <- paste0("t", 1:5)
+  expect_equal(volume_labels(as.dense(sv)), paste0("t", 1:5))
+  expect_equal(volume_labels(as(sv, "DenseNeuroVec")), paste0("t", 1:5))
+})
+
+test_that("NeuroVec op scalar returns a NeuroVec on the same space for every class", {
+  fx <- .audit_fixture()
+  ops <- list(
+    times = list(function(x) x * 2, function(a) a * 2),
+    plus = list(function(x) x + 1, function(a) a + 1),
+    rtimes = list(function(x) 2 * x, function(a) 2 * a),
+    rminus = list(function(x) 1 - x, function(a) 1 - a),
+    div = list(function(x) x / 4, function(a) a / 4),
+    pow = list(function(x) x^2, function(a) a^2),
+    neg = list(function(x) -x, function(a) -a),
+    pos = list(function(x) +x, function(a) +a)
+  )
+  for (nm in names(fx$reps)) {
+    for (op in names(ops)) {
+      res <- ops[[op]][[1]](fx$reps[[nm]])
+      info <- paste(nm, op)
+      expect_true(is(res, "NeuroVec"), info = info)
+      expect_equal(dim(res), dim(fx$ref), info = info)
+      expect_equal(trans(space(res)), trans(fx$sp4), info = info)
+      expect_equal(.plain(res), ops[[op]][[2]](fx$ref), info = info)
+    }
+  }
+  # result class rule: dense stays dense; sparse stays sparse when 0 op x == 0
+  expect_s4_class(fx$reps$dense * 2, "DenseNeuroVec")
+  expect_s4_class(fx$reps$sparse * 2, "SparseNeuroVec")
+  expect_s4_class(-fx$reps$sparse, "SparseNeuroVec")
+  expect_s4_class(fx$reps$sparse + 1, "DenseNeuroVec")
+  expect_s4_class(fx$reps$mapped * 2, "DenseNeuroVec")
+  # labels kept
+  expect_equal(volume_labels(fx$reps$dense * 2), paste0("v", 1:5))
+  expect_equal((fx$reps$dense * 2)@label, "lab")
+  # the temporal mean of a scaled vector is still a volume
+  expect_s4_class(mean(fx$reps$dense * 2), "NeuroVol")
+})
+
+test_that("NeuroVec comparisons and ! return a logical DenseNeuroVec for every class", {
+  fx <- .audit_fixture()
+  for (nm in names(fx$reps)) {
+    x <- fx$reps[[nm]]
+    for (res_ref in list(list(x > 2, fx$ref > 2), list(2 >= x, 2 >= fx$ref),
+                         list(x == 0, fx$ref == 0), list(!x, !fx$ref))) {
+      expect_s4_class(res_ref[[1]], "DenseNeuroVec")
+      expect_true(is.logical(res_ref[[1]]@.Data), info = nm)
+      expect_equal(trans(space(res_ref[[1]])), trans(fx$sp4), info = nm)
+      expect_equal(.plain(res_ref[[1]]), res_ref[[2]], info = nm)
+    }
+  }
+  # vec op vec keeps working, now with its space
+  r <- fx$reps$sparse > fx$reps$dense - 1
+  expect_s4_class(r, "DenseNeuroVec")
+  expect_equal(.plain(r), fx$ref > fx$ref - 1)
+})
+
+test_that("Math, Math2, Summary and is.na on every NeuroVec class match the array", {
+  fx <- .audit_fixture()
+  ref <- fx$ref
+  for (nm in names(fx$reps)) {
+    x <- fx$reps[[nm]]
+    expect_equal(.plain(sqrt(abs(x))), sqrt(abs(ref)), info = nm)
+    expect_equal(.plain(exp(x)), exp(ref), info = nm)
+    expect_equal(.plain(round(x / 3, 1)), round(ref / 3, 1), info = nm)
+    expect_equal(.plain(signif(x, 2)), signif(ref, 2), info = nm)
+    expect_equal(cumsum(x), cumsum(as.vector(ref)), info = nm)
+    expect_equal(sum(x), sum(ref), info = nm)
+    expect_equal(max(x), max(ref), info = nm)
+    expect_equal(min(x), min(ref), info = nm)
+    expect_equal(range(x), range(ref), info = nm)
+    expect_equal(prod(x), prod(ref), info = nm)
+    expect_equal(.plain(is.na(x)), is.na(ref), info = nm)
+    expect_equal(trans(space(exp(x))), trans(fx$sp4), info = nm)
+  }
+  expect_s4_class(abs(fx$reps$sparse), "SparseNeuroVec")
+  expect_s4_class(exp(fx$reps$sparse), "DenseNeuroVec")
+})
+
+test_that("prod() of a sparse vector with a structural zero is 0, as for the array (VEC-18 l)", {
+  sp4 <- NeuroSpace(c(4L, 4L, 4L, 2L), c(1, 1, 1))
+  # Every other voxel is in the mask, so the array's own product reaches a
+  # zero long before 80 factors of 1e10 could overflow.
+  mask <- array(c(TRUE, FALSE), c(4, 4, 4))
+  dat <- matrix(1e10, nrow = 2, ncol = 32)
+  sv <- SparseNeuroVec(dat, sp4, mask = mask)
+  expect_identical(prod(as.array(sv)), 0)
+  expect_identical(prod(sv), 0)
+  dat[1, 1] <- NA
+  sv2 <- SparseNeuroVec(dat, sp4, mask = mask)
+  expect_equal(prod(sv2, na.rm = TRUE), 0)
+})
+
+test_that("write_vec and as_nifti work for every NeuroVec class (VEC-8, HEALTH-7, IO-6)", {
+  fx <- .audit_fixture()
+  for (nm in names(fx$reps)) {
+    f <- tempfile(fileext = ".nii")
+    write_vec(fx$reps[[nm]], f, data_type = "DOUBLE")
+    back <- read_vec(f)
+    expect_equal(back@.Data, fx$ref, ignore_attr = TRUE, info = nm)
+    expect_equal(trans(space(back)), trans(fx$sp4), tolerance = 1e-6, info = nm)
+    rn <- RNifti::readNifti(f)
+    expect_equal(as.vector(rn), as.vector(fx$ref), info = nm)
+    ni <- as_nifti(fx$reps[[nm]])
+    expect_equal(as.vector(ni), as.vector(fx$ref), info = nm)
+    expect_equal(dim(ni), dim(fx$ref), info = nm)
+  }
+})
+
+test_that("downsample() works on every NeuroVec class (VEC-11, RESAMPLE-7)", {
+  fx <- .audit_fixture()
+  want <- downsample(fx$reps$dense, factor = 0.5)
+  # SparseNeuroVec has its own method that averages over in-mask voxels only
+  for (nm in setdiff(names(fx$reps), c("dense", "sparse"))) {
+    got <- downsample(fx$reps[[nm]], factor = 0.5)
+    expect_equal(dim(got), dim(want), info = nm)
+    expect_equal(.plain(got), .plain(want), info = nm)
+    expect_equal(trans(space(got)), trans(space(want)), info = nm)
+  }
+  # a clustered volume goes through its dense form instead of recursing
+  cv <- ClusteredNeuroVol(fx$mask, rep(1:2, length.out = sum(fx$mask_arr)))
+  expect_equal(.plain(downsample(cv, factor = 0.5)),
+               .plain(downsample(as.dense(cv), factor = 0.5)))
+})
+
+test_that("gaussian_blur, bilateral_filter_4d and cgb accept every NeuroVec class (FILTER-8, RESAMPLE-11)", {
+  fx <- .audit_fixture()
+  want_g <- gaussian_blur(fx$reps$dense, fx$mask, sigma = 2, window = 1)
+  want_b <- bilateral_filter_4d(fx$reps$dense, fx$mask, spatial_window = 1,
+                                temporal_window = 1)
+  g <- cgb_make_graph(fx$reps$dense, mask = fx$mask, window = 1L)
+  want_c <- cgb_smooth(fx$reps$dense, g)
+  for (nm in c("mapped", "fbacked", "big", "seq")) {
+    x <- fx$reps[[nm]]
+    expect_equal(.plain(gaussian_blur(x, fx$mask, sigma = 2, window = 1)),
+                 .plain(want_g), info = nm)
+    expect_equal(.plain(bilateral_filter_4d(x, fx$mask, spatial_window = 1,
+                                            temporal_window = 1)),
+                 .plain(want_b), info = nm)
+    expect_equal(.plain(cgb_smooth(x, cgb_make_graph(x, mask = fx$mask, window = 1L))),
+                 .plain(want_c), info = nm)
+  }
+})

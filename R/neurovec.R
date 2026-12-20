@@ -1804,6 +1804,50 @@ setMethod("as.matrix", "DenseNeuroVec",
 #' @export
 setMethod("as.array", signature(x = "DenseNeuroVec"), function(x, ...) x@.Data)
 
+#' @details For a \code{NeuroVec} that does not hold its data in memory
+#'   (\code{MappedNeuroVec}, \code{FileBackedNeuroVec}, \code{BigNeuroVec},
+#'   \code{NeuroVecSeq}, \code{ClusteredNeuroVec}), \code{as.array()} reads
+#'   the whole image into a plain 4D array, zero outside any mask.
+#' @rdname as.array-methods
+#' @export
+setMethod("as.array", signature(x = "NeuroVec"), function(x, ...) {
+  m <- as.matrix(x)
+  dim(m) <- dim(x)
+  m
+})
+
+#' Convert a NeuroVec to a plain vector
+#'
+#' Flattens any \code{NeuroVec} to its voxel values in array order (x fastest,
+#' then y, z and time), as \code{as.vector(as.array(x))} would.
+#'
+#' @param x A \code{NeuroVec}.
+#' @param mode Coercion mode, see \code{\link[base]{as.vector}}.
+#' @return A vector of length \code{prod(dim(x))}.
+#' @rdname as.vector-methods
+#' @export
+setMethod("as.vector", signature(x = "NeuroVec"), function(x, mode = "any") {
+  as.vector(as.matrix(x), mode = mode)
+})
+
+#' @rdname as.dense-methods
+#' @export
+setMethod(f = "as.dense", signature = signature(x = "DenseNeuroVec"),
+          def = function(x) x)
+
+#' @details \code{as.dense()} on any other \code{NeuroVec} reads the data into
+#'   a \code{DenseNeuroVec} on the same space, keeping the label and volume
+#'   labels.
+#' @rdname as.dense-methods
+#' @export
+setMethod(f = "as.dense", signature = signature(x = "NeuroVec"),
+          def = function(x) {
+            DenseNeuroVec(as.array(x), space(x), label = x@label,
+                          volume_labels = x@volume_labels)
+          })
+
+setAs(from = "NeuroVec", to = "DenseNeuroVec", def = function(from) as.dense(from))
+
 #' @rdname mask-methods
 #' @export
 setMethod("mask", "DenseNeuroVec",

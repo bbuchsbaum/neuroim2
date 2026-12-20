@@ -5,6 +5,7 @@
 \alias{mean,DenseNeuroVec-method}
 \alias{mean,SparseNeuroVec-method}
 \alias{mean,NeuroVec-method}
+\alias{mean,SparseNeuroVol-method}
 \title{Temporal Mean of a NeuroVec}
 \usage{
 \S4method{mean}{DenseNeuroVec}(x, ..., na.rm = FALSE)
@@ -12,6 +13,8 @@
 \S4method{mean}{SparseNeuroVec}(x, ..., na.rm = FALSE)
 
 \S4method{mean}{NeuroVec}(x, ..., na.rm = FALSE)
+
+\S4method{mean}{SparseNeuroVol}(x, ..., na.rm = FALSE)
 }
 \arguments{
 \item{x}{A \code{\linkS4class{NeuroVec}} object.}
@@ -28,6 +31,11 @@ A \code{\linkS4class{NeuroVol}} containing the temporal mean at
 \description{
 Computes the voxel-wise mean across the 4th dimension (time), returning
 a 3D \code{\linkS4class{DenseNeuroVol}} or \code{\linkS4class{SparseNeuroVol}}.
+}
+\details{
+\code{mean()} on a \code{SparseNeuroVol} is the mean over all
+  voxels of the grid, zero outside the stored voxels, as for the dense
+  volume.
 }
 \examples{
 bspace <- NeuroSpace(c(10, 10, 10, 20), c(1, 1, 1))
