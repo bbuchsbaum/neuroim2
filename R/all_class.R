@@ -1138,7 +1138,6 @@ setValidity("DenseNeuroVec", function(object) {
 #' subset <- mapped_vec[,,, 1:2]
 #'
 #'
-#' @importFrom mmap mmap
 #' @export
 #' @rdname MappedNeuroVec-class
 setClass("MappedNeuroVec",
@@ -1274,14 +1273,22 @@ setClass("SparseNeuroVec",
 #' \code{\link{NeuroVec-class}} for the base 4D brain image class.
 #' \code{\link[bigstatsr]{FBM}} for details on File-Backed Big Matrix objects.
 #'
-#' @importFrom bigstatsr FBM
 #' @export
 #' @rdname BigNeuroVec-class
 setClass("BigNeuroVec",
          slots = c(
-           data = "FBM"
+           # "ANY" rather than "FBM" so the class can be defined without the
+           # optional bigstatsr package; the validity method requires an FBM.
+           data = "ANY"
          ),
-         contains = c("NeuroVec", "AbstractSparseNeuroVec", "ArrayLike4D"))
+         contains = c("NeuroVec", "AbstractSparseNeuroVec", "ArrayLike4D"),
+         validity = function(object) {
+           if (!inherits(object@data, "FBM")) {
+             "the 'data' slot must be a bigstatsr FBM (file-backed big matrix)"
+           } else {
+             TRUE
+           }
+         })
 
 #' FileBackedNeuroVec Class
 #'

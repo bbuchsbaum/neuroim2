@@ -1207,6 +1207,8 @@ setMethod("as_mmap", signature(x = "NeuroVec"),
             if (inherits(x, "MappedNeuroVec")) {
               return(x)
             }
+            # Check before writing a file that could not be mapped.
+            .require_mmap()
 
             if (is.null(file)) {
               file <- tempfile(fileext = ".nii")
@@ -1433,6 +1435,7 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
 	  lapply(file_name, function(fn) load_data(get_source(fn, indices, mask)))
 	  #load_data(src)
   } else if (mode == "mmap") {
+    .require_mmap()
     if (!is.null(indices)) {
       stop("read_vec: memory mapped mode does not currently support volume 'indices'")
     }
@@ -1480,6 +1483,7 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
     if (is.null(mask)) {
       stop("read_vec: 'bigvec' mode requires a mask")
     }
+    .require_bigstatsr()
 
     out <- vector(length(file_name), mode="list")
 

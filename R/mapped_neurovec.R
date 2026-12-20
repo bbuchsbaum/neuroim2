@@ -162,12 +162,12 @@ MappedNeuroVecSource <- function(file_name) {
 #
 #' \code{\link[mmap]{mmap}} for memory mapping details
 #'
-#' @importFrom mmap mmap mmapFlags
 #' @importFrom methods new
 #'
 #' @export
 #' @rdname MappedNeuroVec-class
 MappedNeuroVec <- function(file_name, label = basename(file_name)) {
+  .require_mmap()
   if (!is.character(file_name) || length(file_name) != 1) {
     cli::cli_abort("{.arg file_name} must be a single character string.")
   }
@@ -421,6 +421,7 @@ setMethod("as_mmap", signature(x = "MappedNeuroVec"),
 #' @rdname as_mmap
 setMethod("as_mmap", signature(x = "FileBackedNeuroVec"),
           function(x, file = NULL, ...) {
+            .require_mmap()
             fn <- x@meta@data_file
             if (endsWith(fn, ".gz")) {
               stop("as_mmap: cannot memory-map gzipped file; re-save as uncompressed NIfTI with write_vec().")

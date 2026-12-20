@@ -49,10 +49,7 @@ BigNeuroVec <- function(data, space, mask, label = "", volume_labels = character
   orientation <- match.arg(orientation)
   stopifnot(inherits(space, "NeuroSpace"))
 
-  if (!requireNamespace("bigstatsr", quietly = TRUE)) {
-    stop("Package 'bigstatsr' is needed for this function to work. Please install it.",
-         call. = FALSE)
-  }
+  .require_bigstatsr()
 
   p <- prep_sparsenvec(data, space, mask, orientation = orientation)
   volume_labels <- .normalize_volume_labels(volume_labels, dim(p$space)[4])
