@@ -194,3 +194,46 @@ test_that("gaussian_blur, bilateral_filter_4d and cgb accept every NeuroVec clas
                  .plain(want_c), info = nm)
   }
 })
+
+test_that("SparseNeuroVol arithmetic, comparison, Math and summaries match the dense array (U12, VOL-11, HEALTH-8)", {
+  sp <- NeuroSpace(c(3L, 4L, 2L), c(2, 2, 2))
+  a <- array(0, c(3, 4, 2)); b <- array(0, c(3, 4, 2))
+  a[c(1, 5, 9, 13, 20)] <- c(2, -3, 4.5, NA, 7)
+  b[c(1, 6, 9, 13, 24)] <- c(4, 2, -1.5, 3, NaN)
+  sa <- SparseNeuroVol(a[a != 0 | is.na(a)], sp, indices = which(a != 0 | is.na(a)))
+  sb <- SparseNeuroVol(b[b != 0 | is.na(b)], sp, indices = which(b != 0 | is.na(b)))
+  da <- DenseNeuroVol(a, sp)
+  db <- DenseNeuroVol(b, sp)
+  plain <- function(v) { r <- as.array(v); attributes(r) <- list(dim = dim(r)); r }
+
+  arith <- list(`+` = `+`, `-` = `-`, `*` = `*`, `/` = `/`, `^` = `^`,
+                `%%` = `%%`, `%/%` = `%/%`)
+  for (op in names(arith)) {
+    f <- arith[[op]]
+    res <- f(sa, sb)
+    expect_true(is(res, "NeuroVol"), info = op)
+    expect_equal(plain(res), f(a, b), info = op)
+    expect_equal(plain(f(sa, db)), f(a, b), info = op)
+    expect_equal(plain(f(da, sb)), f(a, b), info = op)
+  }
+  comp <- list(`>` = `>`, `<` = `<`, `==` = `==`, `!=` = `!=`, `>=` = `>=`, `<=` = `<=`)
+  for (op in names(comp)) {
+    f <- comp[[op]]
+    for (res in list(f(sa, sb), f(sa, db), f(da, sb))) {
+      expect_s4_class(res, "LogicalNeuroVol")
+      expect_equal(plain(res), f(a, b), info = op)
+    }
+  }
+  expect_equal(plain(-sa), -a)
+  expect_s4_class(-sa, "SparseNeuroVol")
+  expect_equal(plain(abs(sa)), abs(a))
+  expect_s4_class(abs(sa), "SparseNeuroVol")
+  expect_equal(plain(sqrt(abs(sa))), sqrt(abs(a)))
+  expect_equal(plain(exp(sa)), exp(a))
+  expect_equal(plain(round(sa / 7, 2)), round(a / 7, 2))
+  expect_equal(mean(sa), mean(a))
+  expect_equal(mean(sa, na.rm = TRUE), mean(a, na.rm = TRUE))
+  expect_equal(length(sa), length(a))
+  expect_equal(length(sa), length(da))
+  expect_equal(plain(is.na(sa)), is.na(a))
+})
