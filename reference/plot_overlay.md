@@ -125,7 +125,8 @@ plot_overlay(
 - ov_symmetric:
 
   Logical or `NULL`. `NULL` (default) uses symmetric limits around zero
-  when the overlay has both signs.
+  when the overlay has both signs, or only negative values (which then
+  take the cold arm of the two-sided palette).
 
 - alpha_gamma:
 
@@ -259,9 +260,11 @@ the device it is drawn on) when `assemble = TRUE` or a list of ggplots
 default palette is two-sided and the limits symmetric, so negative
 values are as visible as positive ones. With a threshold, the colour
 ramp starts at a saturated colour at \\\pm\\threshold and brightens
-toward the cap; the colorbar shows the sub-threshold band in a neutral
-tone and ticks the threshold and cap. When the data exceed the cap, the
-end tick reads \\\ge\\ cap.
+toward the cap. The colorbar ticks the threshold and cap; the
+sub-threshold interval, where no voxel is drawn, is shown as a short
+empty gap between the two arms, and an arm with no supra-threshold
+voxels is left off the bar. When the data exceed the cap, the end tick
+reads \\\ge\\ cap.
 
 **Soft opacity.** In `ov_alpha_mode = "soft"` the resolved curve is
 recorded in `attr(result, "soft_alpha")` for either return form; pass it

@@ -13,6 +13,23 @@
   [`read_image()`](https://bbuchsbaum.github.io/neuroim2/reference/read_image.md)
   recognizes CIFTI before volumetric dispatch. CIFTI metadata requires
   the suggested xml2 package.
+- Plot polish across
+  [`plot_montage()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_montage.md),
+  [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md)
+  and
+  [`plot_ortho()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_ortho.md).
+  Outer margins scale with the device and the crop around the head is
+  tighter, so brains fill more of small strips. Oriented anatomy is
+  drawn with display-only cubic upsampling; layer data stay on the voxel
+  grid and overlays are never smoothed. The colorbar no longer draws a
+  grey stick between its arms: the sub-threshold range is a short gap,
+  and an arm with no voxels past the threshold is left off.
+  Negative-only maps now use the cold arm of the diverging scale (they
+  were drawn in one warm colour). Automatic slices are evenly spaced,
+  L/R letters sit in the lower corners of the first tile, and the
+  [`plot_ortho()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_ortho.md)
+  edge fade no longer darkens overlay blobs. `scales` is now an imported
+  package (already a ggplot2 dependency).
 - Slice labels in
   [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md)
   and

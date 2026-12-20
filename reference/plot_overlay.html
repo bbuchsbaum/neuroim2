@@ -168,7 +168,8 @@ matches the picture.</p></dd>
 
 <dt id="arg-ov-symmetric">ov_symmetric<a class="anchor" aria-label="anchor" href="#arg-ov-symmetric"></a></dt>
 <dd><p>Logical or <code>NULL</code>. <code>NULL</code> (default) uses
-symmetric limits around zero when the overlay has both signs.</p></dd>
+symmetric limits around zero when the overlay has both signs, or only
+negative values (which then take the cold arm of the two-sided palette).</p></dd>
 
 
 <dt id="arg-alpha-gamma">alpha_gamma<a class="anchor" aria-label="anchor" href="#arg-alpha-gamma"></a></dt>
@@ -303,10 +304,11 @@ scale it with the figure. Default <code>3.1</code>.</p></dd>
     <p><strong>Signed maps.</strong> For overlays with both signs (t/z/contrast maps), the
 default palette is two-sided and the limits symmetric, so negative values
 are as visible as positive ones. With a threshold, the colour ramp starts at
-a saturated colour at \(\pm\)threshold and brightens toward the cap; the
-colorbar shows the sub-threshold band in a neutral tone and ticks the
-threshold and cap. When the data exceed the cap, the end tick reads
-\(\ge\) cap.</p>
+a saturated colour at \(\pm\)threshold and brightens toward the cap. The
+colorbar ticks the threshold and cap; the sub-threshold interval, where no
+voxel is drawn, is shown as a short empty gap between the two arms, and an
+arm with no supra-threshold voxels is left off the bar. When the data
+exceed the cap, the end tick reads \(\ge\) cap.</p>
 <p><strong>Soft opacity.</strong> In <code>ov_alpha_mode = "soft"</code> the resolved
 curve is recorded in <code>attr(result, "soft_alpha")</code> for either return
 form; pass it back through <code>alpha_knee</code>, <code>alpha_cap</code>,
