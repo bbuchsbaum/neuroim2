@@ -63,13 +63,13 @@
   lim <- .dtype_limits(data_type)
   if (is.null(lim)) return(list(slope = 1, intercept = 0))
 
-  finite <- vals[is.finite(vals)]
-  if (length(finite) == 0L) return(list(slope = 1, intercept = 0))
+  sc <- .scan_values(vals)
+  if (sc$n_finite == 0) return(list(slope = 1, intercept = 0))
 
-  mn <- min(finite); mx <- max(finite)
+  mn <- sc$min; mx <- sc$max
   # Exactly representable already? Then do not scale -- masks, label volumes
   # and integer atlases must stay byte-for-byte what they were.
-  if (mn >= lim[1] && mx <= lim[2] && all(finite == trunc(finite))) {
+  if (mn >= lim[1] && mx <= lim[2] && sc$all_integer) {
     return(list(slope = 1, intercept = 0))
   }
   if (mx == mn) return(list(slope = 1, intercept = mn))
@@ -79,6 +79,22 @@
   intercept <- mn - slope * lim[1]
   if (!is.finite(intercept)) return(list(slope = 1, intercept = 0))
   list(slope = slope, intercept = intercept)
+}
+
+#' One compiled read-only pass over the values to be written.
+#'
+#' Returns the count of values and of finite values, the finite range, whether
+#' the finite values are all whole numbers, and whether every value is finite
+#' and stored exactly as an integer in `lim` under `(x - inter) / slope`. It
+#' replaces five to seven payload-sized R temporaries (`is.finite`, the
+#' filtered copy, the stored values, `round()` and three comparisons): writing
+#' an int16 run took 1.75 GB of allocation for a 250 MB payload.
+#' @keywords internal
+#' @noRd
+.scan_values <- function(vals, slope = 1, inter = 0, lim = c(-Inf, Inf)) {
+  if (!is.double(vals)) vals <- as.numeric(vals)
+  nifti_scan_values_cpp(vals, as.numeric(slope), as.numeric(inter),
+                        as.numeric(lim[1]), as.numeric(lim[2]))
 }
 
 #' Does the source file's own scaling still represent these values exactly?
@@ -94,11 +110,9 @@
 
   # An integer type has no code for NA, NaN or an infinity: the writer stores
   # them as 0, which reads back as the intercept. Such values are therefore
-  # not exactly representable, and the default plan must promote to FLOAT.
-  if (!all(is.finite(vals))) return(FALSE)
-  if (length(vals) == 0L) return(TRUE)
-  stored <- (vals - inter) / slope
-  all(stored >= lim[1]) && all(stored <= lim[2]) && all(stored == round(stored))
+  # not exactly representable (stored_exact is FALSE for any non-finite
+  # value), and the default plan must promote to FLOAT.
+  .scan_values(vals, slope, inter, lim)$stored_exact
 }
 
 #' Are all these values exactly representable as float32?
@@ -157,7 +171,8 @@
   } else {
     data_type <- toupper(data_type)
     if (.is_integer_dtype(data_type)) {
-      n_bad <- sum(!is.finite(vals))
+      sc <- .scan_values(vals)
+      n_bad <- sc$n - sc$n_finite
       if (n_bad > 0L) {
         cli::cli_warn(c(
           "{n_bad} non-finite value{?s} (NA, NaN or Inf) cannot be stored as {.val {data_type}}.",
@@ -213,12 +228,32 @@
   as.array(x)
 }
 
+#' Check an output file name; return TRUE when it asks for gzip.
+#'
+#' Only single-file NIfTI is written. A `.hdr`/`.img` name used to receive a
+#' single-file stream that nothing could read back, and `.NII.GZ` was written
+#' uncompressed because the gzip test was case-sensitive.
+#' @keywords internal
+#' @noRd
+.check_nifti_output_name <- function(file_name) {
+  lower <- tolower(file_name)
+  if (grepl("\\.(hdr|img)(\\.gz)?$", lower)) {
+    cli::cli_abort(c(
+      "Cannot write {.path {file_name}}: neuroim2 writes single-file NIfTI only,
+       not ANALYZE/NIfTI {.file .hdr}/{.file .img} pairs.",
+      "i" = "Use a name ending in {.file .nii} or {.file .nii.gz}."
+    ))
+  }
+  endsWith(lower, ".gz")
+}
+
 #' Header bytes plus payload, in one compiled pass.
 #' @keywords internal
 #' @noRd
 .write_nifti_file <- function(hdr, file_name, vals, data_type) {
+  gzipped <- .check_nifti_output_name(file_name)
   raw_header <- .nifti_header_raw(hdr)
-  gzipped <- endsWith(file_name, ".gz")
+  if (!is.double(vals)) vals <- as.numeric(vals)
   n <- nifti_write_data_cpp(file_name, raw_header, vals,
                             .getDataCode(data_type),
                             hdr$scl_slope, hdr$scl_intercept,

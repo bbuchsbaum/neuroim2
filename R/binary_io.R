@@ -3,60 +3,133 @@
 #' @include all_generic.R
 {}
 
-## Helper Functions for enforcing seekability
+## -------------------------------------------------------------------------
+## Memory mapping
+##
+## There used to be a session-wide cache of mmap handles keyed on the file
+## name. Nothing ever invalidated it, so a read after the file was rewritten
+## or replaced used the old mapping (stale values, or an out-of-bounds error
+## when the file had grown), and every file read kept a descriptor open until
+## the session ended. Mapping is cheap -- mmap() plus munmap() of a 59 MB file
+## measured 0.18 ms, against 66 ms to gather 6 million of its elements -- so
+## each read now maps, reads and unmaps.
+## -------------------------------------------------------------------------
 
-.mmap_cache <- new.env(parent = emptyenv())
-
+#' Why an image cannot be memory mapped, or NULL when it can.
 #' @keywords internal
 #' @noRd
-.mmap_cache_key <- function(meta) {
-  paste(
-    normalizePath(meta@data_file, winslash = "/", mustWork = FALSE),
-    meta@data_type,
-    sep = "|"
-  )
+.mmap_unavailable_reason <- function(meta) {
+  dt <- toupper(meta@data_type)
+  if (.meta_is_gzipped(meta)) {
+    "the file is gzip-compressed, and a compressed stream cannot be mapped"
+  } else if (.meta_needs_swap(meta)) {
+    paste0("its byte order (", meta@endian, "-endian) differs from this ",
+           "machine's (", .Platform$endian, "-endian)")
+  } else if (!dt %in% .MMAP_TYPES) {
+    paste0("memory mapping is not available for ", dt, " data")
+  } else {
+    NULL
+  }
 }
 
+#' Data types the mmap package can serve without loss.
 #' @keywords internal
 #' @noRd
-.mmap_cache_size <- function() {
-  length(ls(.mmap_cache, all.names = TRUE))
+.MMAP_TYPES <- c("BYTE", "UBYTE", "SHORT", "USHORT", "INT", "FLOAT", "DOUBLE")
+
+#' Abort unless `meta` can be memory mapped, naming the reason.
+#' @keywords internal
+#' @noRd
+.assert_mmap_ok <- function(meta, what = "This image") {
+  reason <- .mmap_unavailable_reason(meta)
+  if (!is.null(reason)) {
+    cli::cli_abort(c(
+      "{what} cannot be memory mapped: {reason}.",
+      "i" = "File: {.path {meta@data_file}}.",
+      "i" = "Read it with {.code read_vec(mode = \"normal\")} or
+             {.code read_vec(mode = \"filebacked\")}, which decode every
+             NIfTI data type, byte order and compression."
+    ))
+  }
+  invisible(meta)
 }
 
+#' Map the payload of an image.
+#'
+#' Returns `list(map, offset)`: element `i` of the image is `map[i + offset]`.
+#' When the data offset is a multiple of the element size the file is mapped
+#' from byte 0 and `offset` counts the elements before the data. Otherwise no
+#' element offset can express it (vox_offset 356 with 8-byte data, say), so
+#' the map starts at the data itself and `offset` is 0. mmap() rounds that
+#' start down to a page boundary and serves elements from the remainder on,
+#' but sizes the mapping as if it had not rounded, which leaves the last
+#' partial page of the file unmapped; the length passed here covers it.
 #' @keywords internal
 #' @noRd
-.clear_mmap_cache <- function() {
-  keys <- ls(.mmap_cache, all.names = TRUE)
-  for (key in keys) {
-    handle <- get(key, envir = .mmap_cache, inherits = FALSE)
-    if (inherits(handle, "mmap")) {
-      try(mmap::munmap(handle), silent = TRUE)
-    }
+.mmap_open <- function(meta) {
+  .assert_mmap_ok(meta)
+  path <- normalizePath(path.expand(meta@data_file), mustWork = TRUE)
+  mode <- .getMMapMode(meta@data_type)
+  prot <- mmap::mmapFlags("PROT_READ")
+  width <- .getDataSize(meta@data_type)
+  off <- as.numeric(meta@data_offset)
+  need <- prod(as.numeric(meta@dims))
+  have <- floor((file.size(path) - off) / width)
+  if (!is.finite(have) || have < need) {
+    cli::cli_abort(c(
+      "{.path {meta@data_file}} is truncated.",
+      "x" = "The header describes {need} element{?s} from byte {off} on, but
+             the file holds {max(have, 0)}."
+    ))
   }
-  if (length(keys) > 0) {
-    rm(list = keys, envir = .mmap_cache)
+  if (off %% width == 0) {
+    return(list(map = mmap::mmap(path, mode = mode, prot = prot),
+                offset = off / width))
   }
-  invisible(NULL)
+  probe <- mmap::mmap(path, mode = mmap::uint8(), prot = prot)
+  page <- get("pagesize", envir = probe, inherits = FALSE)
+  mmap::munmap(probe)
+  map <- mmap::mmap(path, mode = mode, prot = prot, off = as.integer(off),
+                    len = file.size(path) - off + off %% page)
+  list(map = map, offset = 0)
 }
 
+#' Delete `path` when the mmap handle `handle` is garbage collected or R exits.
 #' @keywords internal
 #' @noRd
-.get_mmap_handle <- function(meta) {
-  if (.Platform$endian != meta@endian) {
-    stop(".read_mmap: swapped endian data not supported.")
-  }
+.remove_with_handle <- function(handle, path) {
+  force(path)
+  reg.finalizer(handle, function(e) {
+    try(mmap::munmap(e), silent = TRUE)
+    unlink(path)
+  }, onexit = TRUE)
+  invisible(handle)
+}
 
-  key <- .mmap_cache_key(meta)
-  if (!exists(key, envir = .mmap_cache, inherits = FALSE)) {
-    handle <- mmap::mmap(
-      meta@data_file,
-      mode = .getMMapMode(meta@data_type),
-      prot = mmap::mmapFlags("PROT_READ")
-    )
-    assign(key, handle, envir = .mmap_cache)
-  }
+#' Is this mmap handle still mapped? A handle restored by readRDS() or sent to
+#' another process keeps its fields but has a NULL pointer.
+#' @keywords internal
+#' @noRd
+.mmap_is_live <- function(handle) {
+  p <- tryCatch(get("data", envir = handle, inherits = FALSE),
+                error = function(e) NULL)
+  inherits(p, "externalptr") && !identical(p, methods::new("externalptr"))
+}
 
-  get(key, envir = .mmap_cache, inherits = FALSE)
+#' Inflate a gzip file to `dest` with base R, in bounded chunks.
+#' @keywords internal
+#' @noRd
+.gunzip_to <- function(src, dest) {
+  inp <- gzfile(path.expand(src), "rb")
+  on.exit(close(inp), add = TRUE)
+  out <- file(dest, "wb")
+  on.exit(close(out), add = TRUE)
+  repeat {
+    chunk <- readBin(inp, what = "raw", n = 16777216L)
+    if (length(chunk) == 0L) break
+    writeBin(chunk, out)
+  }
+  invisible(dest)
 }
 
 #' Ensure that the input connection for BinaryReader is seekable
@@ -114,10 +187,23 @@ ensure_writer_seekable <- function(con, byte_offset) {
 #' @keywords internal
 #' @noRd
 .read_mmap <- function(meta, idx) {
-  ret <- .get_mmap_handle(meta)
-  offset <- meta@data_offset/.getDataSize(meta@data_type)
-  idx_off <- idx + offset
-  ret[idx_off]
+  m <- .mmap_open(meta)
+  on.exit(mmap::munmap(m$map), add = TRUE)
+  .mmap_as_double(if (m$offset == 0) m$map[idx] else m$map[idx + m$offset])
+}
+
+#' Mapped values as double.
+#'
+#' The mmap package returns R integers for the integer modes, and R's integer
+#' NA is the bit pattern of INT_MIN. Only an int32 map can produce it, and an
+#' int32 voxel has no NA, so NA here is a stored -2147483648.
+#' @keywords internal
+#' @noRd
+.mmap_as_double <- function(vals) {
+  if (!is.integer(vals)) return(as.numeric(vals))
+  out <- as.numeric(vals)
+  if (anyNA(vals)) out[is.na(vals)] <- -2147483648
+  out
 }
 
 ## -------------------------------------------------------------------------

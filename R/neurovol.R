@@ -423,13 +423,23 @@ NeuroVolSource <- function(input, index=1) {
 	stopifnot(is.character(input))
 
 	if (!file.exists(input)) {
-		candidates <- Sys.glob(paste(input, "*", sep=""))
-		if (length(candidates) > 0) {
-			input <- candidates[1]
+		# Complete a missing image extension, but only an exact one: globbing
+		# on the prefix read sub-10_T1w.nii when asked for "sub-1".
+		exts <- c(".nii", ".nii.gz", ".hdr", ".hdr.gz", ".HEAD")
+		candidates <- paste0(input, exts)
+		candidates <- candidates[file.exists(candidates)]
+		if (length(candidates) == 1L) {
+			input <- candidates
+		} else if (length(candidates) > 1L) {
+			cli::cli_abort(c(
+				"{.path {input}} does not exist, and more than one image has that name
+				 with an extension added.",
+				"i" = "Candidates: {.path {candidates}}. Give the full file name."
+			))
+		} else {
+			cli::cli_abort("File {.path {input}} does not exist.")
 		}
 	}
-
-	stopifnot(file.exists(input))
 
 	meta_info <- .read_volume_header(input)
 

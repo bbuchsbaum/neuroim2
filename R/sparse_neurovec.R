@@ -175,61 +175,62 @@ setMethod(f="load_data", signature=c("SparseNeuroVecSource"),
 				nels <- prod(dim(meta)[1:3])
 
 				ind <- as.integer(x@indices)
-				M <- x@mask > 0
-				mask_idx <- which(M)
+				mask_idx <- which(x@mask@.Data)
 
-				is_gzip <- identical(meta@descriptor@data_encoding, "gzip") || endsWith(meta@data_file, ".gz")
-				mmap_ok <- !is_gzip && identical(.Platform$endian, meta@endian)
-
-				arr <- if (mmap_ok) {
-				  # Read only masked voxels for requested volumes via mmap.
-				  idx_set <- unlist(lapply(ind, function(v) mask_idx + (as.integer(v) - 1L) * nels), use.names = FALSE)
-				  ret <- .read_mmap(meta, idx_set)
-				  # Keep [voxels x time] to avoid ambiguity when n_time == n_voxels.
-				  mat <- matrix(ret, nrow = length(mask_idx), ncol = length(ind))
-				  for (j in seq_along(ind)) {
-				    pars <- .data_scale_params(meta, index = ind[[j]])
-				    mat[, j] <- as.numeric(mat[, j]) * pars$slope + pars$intercept
-				  }
-				  mat
-				} else {
-				  # Stream volumes sequentially (works for gzipped inputs too).
-				  reader <- data_reader(meta, offset = 0)
-				  on.exit(close(reader), add = TRUE)
-
-				  pos <- split(seq_along(ind), ind)
-				  out <- matrix(0, nrow = length(mask_idx), ncol = length(ind))
-				  max_vol <- max(ind)
-
-				  for (t in seq_len(max_vol)) {
-				    vol_dat <- read_elements(reader, nels)
-				    rows <- pos[[as.character(t)]]
-				    if (!is.null(rows)) {
-				      pars <- .data_scale_params(meta, index = t)
-				      scaled <- as.numeric(vol_dat[mask_idx]) * pars$slope + pars$intercept
-				      out[, rows] <- matrix(scaled, nrow = length(mask_idx), ncol = length(rows))
-				    }
-				  }
-				  out
-				}
+				# One compiled pass over the requested volumes in file order,
+				# keeping only the masked voxels, straight into the time x voxel
+				# matrix SparseNeuroVec stores. It decodes every NIfTI datatype in
+				# either byte order, plain or gzipped, in double: the earlier mmap
+				# and readBin branches refused USHORT/UINT/LONG/ULONG, wrapped
+				# UINT above 2^31, narrowed LONG to int and turned INT_MIN into NA,
+				# and were 5-11x slower than reading the whole image.
+				arr <- nifti_read_volumes_masked_cpp(
+				  meta@data_file, as.numeric(meta@data_offset), as.numeric(nels),
+				  as.numeric(ind), as.integer(mask_idx),
+				  .getDataCode(meta@data_type), .meta_needs_swap(meta),
+				  .meta_is_gzipped(meta))
+				arr <- .scale_volume_rows(arr, meta, ind)
 
 				bspace <- NeuroSpace(c(dim(meta)[1:3], length(ind)), meta@spacing,
 				                     meta@origin, meta@spatial_axes, trans=trans(meta))
 
-				SparseNeuroVec(
+				out <- SparseNeuroVec(
           arr,
           bspace,
           x@mask,
           label = meta@data_file,
-          orientation = "voxels_x_time",
+          orientation = "time_x_voxels",
           volume_labels = nifti_volume_labels(
             meta@header,
             expected_length = length(ind),
             indices = ind
           )
         )
+				# keep TR, units, sform_code etc. for a later write
+				.attach_header(out, meta)
 
 			})
+
+#' Apply per-volume source scaling to a time x voxel matrix.
+#'
+#' Row r of `mat` holds volume `ind[r]`. A no-op for unscaled files; one
+#' whole-matrix pass when every volume shares the same scaling.
+#' @keywords internal
+#' @noRd
+.scale_volume_rows <- function(mat, meta, ind) {
+  if (length(ind) == 0L || ncol(mat) == 0L) return(mat)
+  pars <- lapply(ind, function(v) .data_scale_params(meta, index = v))
+  slopes <- vapply(pars, `[[`, numeric(1), "slope")
+  inters <- vapply(pars, `[[`, numeric(1), "intercept")
+  if (all(slopes == 1) && all(inters == 0)) return(mat)
+  if (length(unique(slopes)) == 1L && length(unique(inters)) == 1L) {
+    return(mat * slopes[1] + inters[1])
+  }
+  for (r in seq_along(ind)) {
+    mat[r, ] <- mat[r, ] * slopes[r] + inters[r]
+  }
+  mat
+}
 
 
 #' @rdname indices-methods
@@ -790,7 +791,8 @@ setMethod(f="sub_vector", signature=signature(x="AbstractSparseNeuroVec", i="num
             # Create new SparseNeuroVec with subset of data
             new("SparseNeuroVec", space=bspace, mask=x@mask,
                 map=x@map, data=res, label=x@label,
-                volume_labels = .subset_volume_labels(volume_labels(x), i))
+                volume_labels = .subset_volume_labels(volume_labels(x), i),
+                header = x@header)
           })
 
 #' [[
@@ -808,7 +810,9 @@ setMethod(f="[[", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
             dat <- dat[1, , drop = TRUE]
             newdim <- dim(xs)[1:3]
             bspace <- NeuroSpace(newdim, spacing=spacing(xs), origin=origin(xs), axes(xs), trans(xs))
-            SparseNeuroVol(dat, bspace, indices=indices(x))
+            out <- SparseNeuroVol(dat, bspace, indices=indices(x))
+            out@header <- x@header
+            out
           })
 
 

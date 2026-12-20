@@ -386,7 +386,13 @@ test_that("can write and read back an image vector as a filebacked neurovec", {
   fname <- paste(tempfile(), ".nii", sep="")
   write_vec(maskvec, fname)
 
-  vec2 <- read_vec(fname, mask=mask, mode="filebacked")
+  # mode = "filebacked" used to accept `mask` and silently ignore it, and this
+  # test relied on that. It now refuses an argument it cannot honour (audit
+  # 2026-12-20, VEC-16), so the masked call is checked for the error and the
+  # comparison below uses the unmasked file-backed vector, which is what the
+  # test always compared.
+  expect_error(read_vec(fname, mask=mask, mode="filebacked"), "cannot apply")
+  vec2 <- read_vec(fname, mode="filebacked")
 
   v1 <- series(maskvec, which(mask > 0))
   v2 <- series(vec2, which(mask > 0))

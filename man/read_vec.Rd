@@ -106,7 +106,17 @@ contributes 1 time point, a 4D file contributes \code{dim(file)[4]}); all spatia
 dimensions must match.
 }
 \note{
-* Memory-mapping (.mmap mode) is not supported for gzipped files
+* Memory-mapping (\code{mode = "mmap"}) a gzipped file first inflates it to
+  a new temporary file in \code{tempdir()}, which needs as much free space
+  as the uncompressed image; the file is deleted when the returned object is
+  garbage collected, or when R exits. A file whose byte order differs from the machine's,
+  or whose data type is 64-bit integer or unsigned 32-bit, cannot be mapped
+  and is refused with an error; read it with \code{"normal"} or
+  \code{"filebacked"}.
+* \code{"mmap"} and \code{"filebacked"} serve the whole file: they refuse
+  \code{mask} (and \code{"filebacked"} refuses \code{indices}) rather than
+  ignore it.
+* A \code{mask} with dimensions must have the image's spatial dimensions.
 * The bigvec mode requires a mask to be specified
 * When loading multiple files, they must have compatible dimensions
 }

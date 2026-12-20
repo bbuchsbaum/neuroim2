@@ -373,14 +373,14 @@ BEGIN_RCPP
 END_RCPP
 }
 // nifti_write_data_cpp
-double nifti_write_data_cpp(std::string path, RawVector header, NumericVector data, int dtype_code, double slope, double inter, bool swap, bool gzipped);
+double nifti_write_data_cpp(std::string path, RawVector header, SEXP data, int dtype_code, double slope, double inter, bool swap, bool gzipped);
 RcppExport SEXP _neuroim2_nifti_write_data_cpp(SEXP pathSEXP, SEXP headerSEXP, SEXP dataSEXP, SEXP dtype_codeSEXP, SEXP slopeSEXP, SEXP interSEXP, SEXP swapSEXP, SEXP gzippedSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
     Rcpp::traits::input_parameter< std::string >::type path(pathSEXP);
     Rcpp::traits::input_parameter< RawVector >::type header(headerSEXP);
-    Rcpp::traits::input_parameter< NumericVector >::type data(dataSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type data(dataSEXP);
     Rcpp::traits::input_parameter< int >::type dtype_code(dtype_codeSEXP);
     Rcpp::traits::input_parameter< double >::type slope(slopeSEXP);
     Rcpp::traits::input_parameter< double >::type inter(interSEXP);
@@ -404,6 +404,55 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< bool >::type swap(swapSEXP);
     Rcpp::traits::input_parameter< bool >::type gzipped(gzippedSEXP);
     rcpp_result_gen = Rcpp::wrap(nifti_read_volumes_cpp(path, offset, nels, vols, dtype_code, swap, gzipped));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nifti_read_volumes_masked_cpp
+NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, double nels, NumericVector vols, IntegerVector rows, int dtype_code, bool swap, bool gzipped);
+RcppExport SEXP _neuroim2_nifti_read_volumes_masked_cpp(SEXP pathSEXP, SEXP offsetSEXP, SEXP nelsSEXP, SEXP volsSEXP, SEXP rowsSEXP, SEXP dtype_codeSEXP, SEXP swapSEXP, SEXP gzippedSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::string >::type path(pathSEXP);
+    Rcpp::traits::input_parameter< double >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< double >::type nels(nelsSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type vols(volsSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type rows(rowsSEXP);
+    Rcpp::traits::input_parameter< int >::type dtype_code(dtype_codeSEXP);
+    Rcpp::traits::input_parameter< bool >::type swap(swapSEXP);
+    Rcpp::traits::input_parameter< bool >::type gzipped(gzippedSEXP);
+    rcpp_result_gen = Rcpp::wrap(nifti_read_volumes_masked_cpp(path, offset, nels, vols, rows, dtype_code, swap, gzipped));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nifti_read_elements_cpp
+NumericVector nifti_read_elements_cpp(std::string path, double offset, NumericVector elems, int dtype_code, bool swap, bool gzipped);
+RcppExport SEXP _neuroim2_nifti_read_elements_cpp(SEXP pathSEXP, SEXP offsetSEXP, SEXP elemsSEXP, SEXP dtype_codeSEXP, SEXP swapSEXP, SEXP gzippedSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::string >::type path(pathSEXP);
+    Rcpp::traits::input_parameter< double >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type elems(elemsSEXP);
+    Rcpp::traits::input_parameter< int >::type dtype_code(dtype_codeSEXP);
+    Rcpp::traits::input_parameter< bool >::type swap(swapSEXP);
+    Rcpp::traits::input_parameter< bool >::type gzipped(gzippedSEXP);
+    rcpp_result_gen = Rcpp::wrap(nifti_read_elements_cpp(path, offset, elems, dtype_code, swap, gzipped));
+    return rcpp_result_gen;
+END_RCPP
+}
+// nifti_scan_values_cpp
+List nifti_scan_values_cpp(SEXP data, double slope, double inter, double lo, double hi);
+RcppExport SEXP _neuroim2_nifti_scan_values_cpp(SEXP dataSEXP, SEXP slopeSEXP, SEXP interSEXP, SEXP loSEXP, SEXP hiSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type data(dataSEXP);
+    Rcpp::traits::input_parameter< double >::type slope(slopeSEXP);
+    Rcpp::traits::input_parameter< double >::type inter(interSEXP);
+    Rcpp::traits::input_parameter< double >::type lo(loSEXP);
+    Rcpp::traits::input_parameter< double >::type hi(hiSEXP);
+    rcpp_result_gen = Rcpp::wrap(nifti_scan_values_cpp(data, slope, inter, lo, hi));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -557,6 +606,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"_neuroim2_nifti_read_data_cpp", (DL_FUNC) &_neuroim2_nifti_read_data_cpp, 6},
     {"_neuroim2_nifti_write_data_cpp", (DL_FUNC) &_neuroim2_nifti_write_data_cpp, 8},
     {"_neuroim2_nifti_read_volumes_cpp", (DL_FUNC) &_neuroim2_nifti_read_volumes_cpp, 7},
+    {"_neuroim2_nifti_read_volumes_masked_cpp", (DL_FUNC) &_neuroim2_nifti_read_volumes_masked_cpp, 8},
+    {"_neuroim2_nifti_read_elements_cpp", (DL_FUNC) &_neuroim2_nifti_read_elements_cpp, 6},
+    {"_neuroim2_nifti_scan_values_cpp", (DL_FUNC) &_neuroim2_nifti_scan_values_cpp, 5},
     {"_neuroim2_representative_volume_cpp", (DL_FUNC) &_neuroim2_representative_volume_cpp, 2},
     {"_neuroim2_sphere_coords_cpp", (DL_FUNC) &_neuroim2_sphere_coords_cpp, 5},
     {"_neuroim2_sphere_coords_batch_cpp", (DL_FUNC) &_neuroim2_sphere_coords_batch_cpp, 5},
