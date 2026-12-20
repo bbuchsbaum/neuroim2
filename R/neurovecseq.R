@@ -105,11 +105,16 @@ NULL
 #' @export
 NeuroVecSeq <- function(...) {
   vecs <- list(...)
+  if (length(vecs) == 0L) {
+    cli::cli_abort("{.fn NeuroVecSeq} needs at least one {.cls NeuroVec}.")
+  }
   if (!all(map_lgl(vecs, ~ inherits(., "NeuroVec")))) {
     cli::cli_abort("All inputs must be {.cls NeuroVec} objects.")
   }
 
-  # Validate spatial compatibility
+  # Validate spatial compatibility: same dims, spacing and affine (VEC-18 h;
+  # components on different grids were accepted when only dims and spacing
+  # were compared).
   sp <- space(vecs[[1]])
   base_dims <- dim(sp)[1:3]
   if (!all(map_lgl(vecs, function(x) {
@@ -117,6 +122,7 @@ NeuroVecSeq <- function(...) {
   }))) {
     cli::cli_abort("All {.cls NeuroVec} objects must have the same spatial dimensions.")
   }
+  .check_same_grid(vecs, what = "combine")
 
   # Calculate lengths and create combined space
   lens <- map_dbl(vecs, function(x) dim(x)[4])
@@ -154,9 +160,7 @@ setMethod("length", signature=c("NeuroVecSeq"),
 #' @export
 setMethod(f="[[", signature=signature(x="NeuroVecSeq", i="numeric"),
           def = function(x, i) {
-            if (length(i) != 1 || i <= 0 || i > dim(x)[4]) {
-              cli::cli_abort("{.arg i} must be a single positive integer within bounds [1, {dim(x)[4]}].")
-            }
+            i <- .check_one_volume_index(i, dim(x)[4])
 
             # Calculate cumulative offsets
             offsets <- cumsum(c(1, x@lens))[1:(length(x@lens))]

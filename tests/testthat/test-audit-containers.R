@@ -384,3 +384,42 @@ test_that("small container defects: vectors(<matrix>), split_blocks, drop_dim, B
   expect_equal(as.array(mm), m1 | m2, check.attributes = FALSE)
   expect_true(all(as.array(mask(NeuroVecSeq(dv, dv)))))
 })
+
+test_that("[[ refuses 0, negative, NA and past-the-end volume numbers on every class (VEC-18 a)", {
+  fx <- .audit_fixture()
+  for (nm in names(fx$reps)) {
+    x <- fx$reps[[nm]]
+    for (bad in list(0, -1, NA_real_, 6)) {
+      expect_error(x[[bad]], "volume ind", info = paste(nm, bad))
+    }
+    expect_equal(as.array(x[[2]]), fx$ref[, , , 2], check.attributes = FALSE, info = nm)
+    expect_equal(as.array(x[[2.5]]), fx$ref[, , , 2], check.attributes = FALSE, info = nm)
+  }
+})
+
+test_that("NeuroVecSeq() checks the grid and needs an argument (VEC-18 h)", {
+  sp_a <- NeuroSpace(c(2L, 2L, 2L, 2L), c(1, 1, 1))
+  sp_b <- NeuroSpace(c(2L, 2L, 2L, 2L), c(1, 1, 1), origin = c(5, 5, 5))
+  a <- DenseNeuroVec(array(1, c(2, 2, 2, 2)), sp_a)
+  b <- DenseNeuroVec(array(2, c(2, 2, 2, 2)), sp_b)
+  expect_error(NeuroVecSeq(a, b), "different voxel grids")
+  expect_error(NeuroVecSeq(), "at least one")
+  expect_equal(dim(NeuroVecSeq(a, a)), c(2, 2, 2, 4))
+
+})
+
+test_that("NeuroSlice(indices =) builds the full slice; ROIVol() refuses coordinates outside the space (VOL-14 1, 3)", {
+  sp <- NeuroSpace(c(4L, 3L), c(1, 1))
+  sl <- NeuroSlice(c(5, 9), sp, indices = c(2, 7))
+  want <- matrix(0, 4, 3); want[c(2, 7)] <- c(5, 9)
+  expect_equal(as.array(sl), want, check.attributes = FALSE)
+  expect_equal(sl[3, 2], 9)
+  expect_equal(sum(sl), 14)
+  expect_error(NeuroSlice(1, sp, indices = 13), "between 1 and 12")
+
+  sp3 <- NeuroSpace(c(5L, 5L, 5L), c(1, 1, 1))
+  expect_error(ROIVol(sp3, matrix(c(6, 1, 1), 1), 1), "inside the space")
+  expect_error(ROIVol(sp3, matrix(c(0, 2, 1), 1), 1), "inside the space")
+  ok <- ROIVol(sp3, matrix(c(5, 5, 5), 1), 3)
+  expect_equal(indices(ok), 125)
+})

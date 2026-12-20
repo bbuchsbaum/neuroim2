@@ -808,7 +808,7 @@ setMethod(f="sub_vector", signature=signature(x="AbstractSparseNeuroVec", i="num
 #' @export
 setMethod(f="[[", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
           def = function(x, i) {
-            stopifnot(length(i) == 1)
+            i <- .check_one_volume_index(i, dim(x)[4])
             xs <- space(x)
             dat <- temporal_access(x, i)
             dat <- dat[1, , drop = TRUE]

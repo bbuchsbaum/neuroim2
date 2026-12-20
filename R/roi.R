@@ -337,6 +337,13 @@ ROIVol <- function(space, coords, data) {
   if (length(data) != nrow(coords)) {
     cli::cli_abort("Length of {.arg data} ({length(data)}) must match number of coordinates ({nrow(coords)}).")
   }
+  # Coordinates outside the grid wrapped to other voxels in indices() and
+  # as.dense() (VOL-14 item 3).
+  d <- dim(space)[1:3]
+  if (nrow(coords) > 0L &&
+      (anyNA(coords) || any(coords < 1) || any(sweep(coords, 2, d, ">")))) {
+    cli::cli_abort("{.arg coords} must lie inside the space ({.val {d}}).")
+  }
   new("ROIVol", data, space=space, coords=coords)
 }
 

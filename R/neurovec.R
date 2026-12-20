@@ -880,7 +880,7 @@ setMethod("series", signature(x="NeuroVec", i="numeric"),
 #' @export
 setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
           def=function(x, i, j, k, drop=TRUE) {
-            mat <- if (missing(j) && missing(k)) {
+            if (missing(j) && missing(k)) {
               vdim <- dim(x)[1:3]
               vox <- arrayInd(i, vdim)
               callGeneric(x, vox)
@@ -890,12 +890,12 @@ setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
               if (length(i) != 1 || length(j) != 1 || length(k) != 1) {
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
+              # Returns the bare series, not an ROIVec (VEC-18 j); pinned by
+              # test-neurovec-regressions.R ("series_roi accepts j/k with drop
+              # flag") and left for the maintainer to decide.
               ret <- x[i,j,k,]
               if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
-
             }
-
-
           })
 
 
@@ -1691,12 +1691,23 @@ setMethod(f = "sub_vector", signature = signature(x = "NeuroVec", i = "character
 #' @return a DenseNeuroVol object
 #' @rdname extract-methods
 #' @export
+#' One volume number for `[[`: a single index in 1..n, truncated to a whole
+#' number as base R does. Dense and sparse vectors used to return an all-NA
+#' volume for 0 or NA and the second volume for -1, while the other classes
+#' refused them.
+#' @keywords internal
+#' @noRd
+.check_one_volume_index <- function(i, n) {
+  if (length(i) != 1L) {
+    cli::cli_abort("{.arg i} must be a single index, not length {length(i)}.")
+  }
+  .check_volume_index(i, n)
+  as.integer(i)
+}
+
 setMethod(f="[[", signature=signature(x="NeuroVec", i="numeric"),
           def = function(x, i) {
-            ## or ... drop(sub_vector(x,i))
-            if (length(i) != 1) {
-              cli::cli_abort("{.arg i} must be a single index, not length {length(i)}.")
-            }
+            i <- .check_one_volume_index(i, dim(x)[4])
             xs <- space(x)
             # Use drop=FALSE to prevent dropping dimensions
             dat <- x[,,,i, drop=FALSE]

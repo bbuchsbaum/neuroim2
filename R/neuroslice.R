@@ -87,7 +87,13 @@ NeuroSlice <- function(data, space, indices = NULL) {
     new("NeuroSlice", .Data=data, space=space)
 
   } else {
-    mdat <- matrix(0, dim(space))
+    # matrix(0, dim(space)) is matrix(0, nrow = c(nr, nc)): an nr x 1
+    # matrix that grew to max(indices) on assignment (VOL-14 item 1).
+    n <- prod(dim(space)[1:2])
+    if (anyNA(indices) || any(indices < 1) || any(indices > n)) {
+      cli::cli_abort("{.arg indices} must lie between 1 and {n}.")
+    }
+    mdat <- matrix(0, dim(space)[1], dim(space)[2])
     mdat[indices] <- data
     new("NeuroSlice", .Data=mdat, space=space)
   }
