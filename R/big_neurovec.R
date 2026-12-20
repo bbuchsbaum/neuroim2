@@ -11,6 +11,11 @@
 #' @param volume_labels Optional character vector of per-volume labels
 #' @param type Storage type, one of "double", "float", or "integer"
 #' @param backingfile Path to the file used for memory mapping (defaults to tempfile())
+#' @param orientation How a matrix \code{data} is laid out: \code{"voxels_x_time"}
+#'   or \code{"time_x_voxels"}. The default \code{"auto"} infers it from the
+#'   dimensions, which is ambiguous when the matrix is square (as many mask
+#'   voxels as time points); pass it explicitly in that case. Same meaning as
+#'   in \code{\link{SparseNeuroVec}}.
 #'
 #' @return A new BigNeuroVec object that provides memory-efficient access to large neuroimaging data through memory mapping.
 #'         The object contains the spatial properties, mask, and memory-mapped data storage.
@@ -38,8 +43,10 @@
 #' @rdname BigNeuroVec-methods
 #' @export
 BigNeuroVec <- function(data, space, mask, label = "", volume_labels = character(),
-                        type = c("double", "float", "integer"), backingfile=tempfile()) {
+                        type = c("double", "float", "integer"), backingfile=tempfile(),
+                        orientation = c("auto", "voxels_x_time", "time_x_voxels")) {
   type <- match.arg(type)
+  orientation <- match.arg(orientation)
   stopifnot(inherits(space, "NeuroSpace"))
 
   if (!requireNamespace("bigstatsr", quietly = TRUE)) {
@@ -47,7 +54,7 @@ BigNeuroVec <- function(data, space, mask, label = "", volume_labels = character
          call. = FALSE)
   }
 
-  p <- prep_sparsenvec(data, space, mask)
+  p <- prep_sparsenvec(data, space, mask, orientation = orientation)
   volume_labels <- .normalize_volume_labels(volume_labels, dim(p$space)[4])
 
   fbm <- bigstatsr::as_FBM(p$data, type=type, backingfile=backingfile)

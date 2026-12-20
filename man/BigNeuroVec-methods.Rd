@@ -11,7 +11,8 @@ BigNeuroVec(
   label = "",
   volume_labels = character(),
   type = c("double", "float", "integer"),
-  backingfile = tempfile()
+  backingfile = tempfile(),
+  orientation = c("auto", "voxels_x_time", "time_x_voxels")
 )
 }
 \arguments{
@@ -28,6 +29,12 @@ BigNeuroVec(
 \item{type}{Storage type, one of "double", "float", or "integer"}
 
 \item{backingfile}{Path to the file used for memory mapping (defaults to tempfile())}
+
+\item{orientation}{How a matrix \code{data} is laid out: \code{"voxels_x_time"}
+or \code{"time_x_voxels"}. The default \code{"auto"} infers it from the
+dimensions, which is ambiguous when the matrix is square (as many mask
+voxels as time points); pass it explicitly in that case. Same meaning as
+in \code{\link{SparseNeuroVec}}.}
 }
 \value{
 A new BigNeuroVec object that provides memory-efficient access to large neuroimaging data through memory mapping.

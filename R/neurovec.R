@@ -1488,8 +1488,10 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
     for (i  in seq_along(file_name)) {
       message("loading ", file_name[i], " as bigvec ")
       v <- load_data(NeuroVecSource(file_name[i], indices, mask))
+      # v@data is time x voxels; say so, or a square matrix is transposed
       out[[i]] <- BigNeuroVec(v@data, space(v), mask,
-                              volume_labels = volume_labels(v))
+                              volume_labels = volume_labels(v),
+                              orientation = "time_x_voxels")
     }
 
     out

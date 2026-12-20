@@ -587,7 +587,10 @@ setMethod(f="split_scale", signature=signature(x = "DenseNeuroVec", f="factor", 
 setMethod(f="split_scale", signature=signature(x = "DenseNeuroVec", f="factor", center="logical", scale="logical"),
           def=function(x, f, center, scale) {
             m <- callGeneric(t(as.matrix(x)), f, center, scale)
-            NeuroVec(m, space(x))
+            # m is time x voxels. Hand the constructor voxels x time: it
+            # only transposes when it can tell from the shape, so a square
+            # matrix (as many voxels as volumes) came back transposed.
+            NeuroVec(t(m), space(x))
           })
 
 
@@ -648,10 +651,14 @@ setMethod(f="scale_series", signature=signature(x="SparseNeuroVec", center="logi
 #' @rdname scale_series-methods
 setMethod(f="scale_series", signature=signature(x="NeuroVec", center="logical", scale="logical"),
           def=function(x, center, scale) {
-            M <- as.matrix(x)
-            Ms <- base::scale(t(M), center, scale)
-            NeuroVec(Ms, space(x))
-
+            # Materialise as a DenseNeuroVec and use its method. Building the
+            # result from a time x voxel matrix left the orientation to the
+            # constructor's guess, which transposed it whenever there were as
+            # many voxels as volumes; and base::scale() turned constant voxels
+            # into NaN where the dense method returns 0.
+            dense <- DenseNeuroVec(as.matrix(x), space(x), label = x@label,
+                                   volume_labels = volume_labels(x))
+            scale_series(dense, center, scale)
           })
 
 

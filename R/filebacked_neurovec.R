@@ -149,8 +149,10 @@ setMethod(f = "as.list",
 setMethod(f = "as.matrix",
           signature = signature(x = "FileBackedNeuroVec"),
           def = function(x, ...) {
-            len <- prod(x@meta@dims[1:3])
-            t(series(x, seq_len(len)))
+            # One decode of every volume, already voxels x time and scaled.
+            # t(series(...)) came back 1 x n for a one-volume file, because
+            # series() drops a single row to a vector.
+            read_mapped_vols(x@meta, seq_len(dim(x)[4]))
           })
 
 setAs(from = "FileBackedNeuroVec", to = "matrix",

@@ -206,6 +206,18 @@
   every other time point became zeros; a voxel that came out zero at every
   time point was dropped too, which made `x - x` an error and broke `concat()`
   with an operand. Results now equal the dense computation on the union mask.
+* Several paths no longer transpose a vector's data when the number of
+  voxels equals the number of volumes. `scale_series()` on a mapped,
+  file-backed or sequence vector and `split_scale()` on a `DenseNeuroVec`
+  handed a time-by-voxel matrix to a constructor that guesses the
+  orientation, and `read_vec(mode = "bigvec")` did the same with the mask
+  voxels and time points; in the square case each voxel received another
+  voxel's (or time point's) values. `scale_series()` on those containers
+  now uses the dense method, so a constant voxel is 0 instead of `NaN`
+  there too. `as.matrix()` of a one-volume `FileBackedNeuroVec` was 1 x n
+  instead of n x 1, which broke `concat()`, `mean()` and arithmetic on it;
+  it is now also a single read of the file. `BigNeuroVec()` gains an
+  `orientation` argument, as `SparseNeuroVec()` has.
 
 ## Documentation
 
