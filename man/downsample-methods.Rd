@@ -47,7 +47,9 @@ the mean of each block. A voxel that straddles two blocks contributes to
 both in proportion to its overlap. Non-finite values are left out of a
 dense block mean; for a \code{SparseNeuroVec} the mean is taken over the
 in-mask voxels of the block only, and an output voxel is in the mask when
-at least one in-mask voxel overlaps its block.
+at least one in-mask voxel overlaps its block. Unlike the dense methods,
+the sparse method does not skip non-finite values: an \code{NA} or
+\code{NaN} in-mask voxel makes every block it overlaps \code{NA}.
 
 The affine of the result places each output voxel at the centre of the
 block it averages, so the image keeps its position in world coordinates

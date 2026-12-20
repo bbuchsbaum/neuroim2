@@ -152,7 +152,9 @@ earlier versions returned.
   multiple of the output dimension the blocks were of unequal size and a
   full-mask sparse image gave different values from the same data held
   densely. Affected: sparse results where some `old_dim / new_dim` is not a
-  whole number; whole-number blocks give the same values as before.
+  whole number; whole-number blocks give the same values as before. Sparse
+  results still differ from dense ones where the data contain `NA` or `NaN`:
+  the sparse method propagates them, the dense methods skip them.
 * `resample()` and `resample_to()` now honour an affine with shear
   (non-orthogonal axes, as in gantry-tilted CT or any 12-parameter affine
   stored in the sform). Only the voxel sizes, a quaternion and the offset
