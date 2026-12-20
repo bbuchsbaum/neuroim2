@@ -240,6 +240,118 @@
 * Shared vignette setup now guards optional font dependencies and respects
   each article's theme parameters.
 
+## Corrected results: geometry, resampling and filters
+
+These fixes come from the 2026-12-20 audit. Each one changes numbers that
+earlier versions returned.
+
+* `downsample()` now returns an affine that says where the averaged data are.
+  Each output voxel is the mean of a block of input voxels, but the affine
+  was taken from `rescale_affine()`, which holds the centre voxel of the grid
+  fixed, so the image was reported 0.5 to 1.5 input voxels away from its true
+  position (1 mm for `factor = 0.5` on 2 mm data, with a sign that depended
+  on whether each dimension was odd or even). The output affine now puts each
+  voxel at the centre of its block, and the outer faces of the field of view
+  do not move. Affected: every `downsample()` result for `DenseNeuroVol`,
+  `DenseNeuroVec` and `SparseNeuroVec` unless input and output dimensions
+  were both odd. The voxel values of dense results are unchanged; redo any
+  overlay, ROI lookup or resampling that used the affine of a downsampled
+  image.
+* `downsample()` of a `SparseNeuroVec` now weights a voxel that straddles two
+  output blocks by its overlap with each, as the dense methods do. It used to
+  assign every voxel to a single block, so with a dimension that is not a
+  multiple of the output dimension the blocks were of unequal size and a
+  full-mask sparse image gave different values from the same data held
+  densely. Affected: sparse results where some `old_dim / new_dim` is not a
+  whole number; whole-number blocks give the same values as before. Sparse
+  results still differ from dense ones where the data contain `NA` or `NaN`:
+  the sparse method propagates them, the dense methods skip them.
+* `resample()` and `resample_to()` now honour an affine with shear
+  (non-orthogonal axes, as in gantry-tilted CT or any 12-parameter affine
+  stored in the sform). Only the voxel sizes, a quaternion and the offset
+  were passed to NiftyReg, and those cannot describe shear, so the source or
+  target grid was silently replaced by the nearest rotation: with a 1 degree
+  shear on a 256 x 256 x 180 grid at 1 mm the sampled positions were off by
+  1.4 mm at the image centre and 2.7 mm at a corner. The whole affine is now
+  passed. Affected: any `resample()`, `resample_to()` or `deoblique()` result
+  where the source or the target affine has shear. Results for axis-aligned
+  grids are bit-identical to before; for rotated orthogonal grids they change
+  at the level of single-precision rounding (about 1e-5 of the data range).
+* `cgb_make_graph()` and `cgb_filter()` now use the whole cubic window that
+  the documentation describes. Window offsets were packed into one number and
+  unpacked wrongly, which dropped every offset whose components have mixed
+  signs (12 of the 26 neighbours for `window = 1`, 72 of 124 for
+  `window = 2`) and, for voxels on a face of the volume, linked them to
+  voxels on the opposite face. Smoothing was therefore lopsided along the
+  diagonals and mixed signal across the volume boundary. Affected: every
+  graph and every `cgb_filter()` / `cgb_smooth()` result from earlier
+  versions; rebuild graphs that were saved.
+* `cgb_make_graph()` and `cgb_filter()` with `time_weights`, `confounds` or
+  `robust` no longer treat each voxel as its own neighbour. On that code path
+  the centre voxel entered as a full-weight neighbour with correlation 1, so
+  it kept about 40% of its own value (up to nearly all of it), took the place
+  of a real neighbour when `topk` was set, and could appear twice in its row.
+  Unit time weights now give the same graph as no weights. Affected: every
+  result that used any of the three arguments; smoothing is stronger than
+  before and no longer depends on whether those arguments are supplied.
+* `cgb_smooth()` and `cgb_smooth_loro()` now stop with an error when the
+  graph was built for a grid of a different shape from the image, or when
+  its index arrays do not fit the image. Such a call used to write outside
+  the image and could return garbage or end the R session. The compiled
+  graph builders also reject out-of-range mask indices, run boundaries and
+  projector sizes instead of reading outside the data.
+* `guided_filter()` is now the published guided filter (He, Sun and Tang
+  2013) all the way to the edges of the image. Its box means were zero-padded
+  sums divided by the full box size, and every voxel equal to 0 was treated as
+  outside the image, so values within `radius` voxels of a volume face or of
+  any zero voxel were pulled toward zero: a constant image came back at
+  17-56% of its value on its faces, the rim of a skull-stripped brain at about
+  half, and an interior voxel that was exactly 0 stayed 0. Box means now
+  average only the voxels of the box that lie in the image. Zeros are data
+  unless the new `mask` argument says otherwise; pass the brain as `mask` to
+  keep a zero background out of the local models (voxels outside the mask are
+  returned as 0). Affected: every `guided_filter()` result; values more than
+  `radius` voxels from every face and from every zero voxel are unchanged.
+* `enhance_stat_map()` uses the same corrected box mean in its despiking,
+  noise estimate, guided base layer and detail stage, averaging over the
+  in-mask voxels of each box. Results change near the faces of the volume and
+  near the edge of the mask (on a 20 x 20 x 20 test map, most voxels moved by
+  more than 1%); maps produced for display should be regenerated.
+* `bilateral_filter()` no longer returns its input unfiltered when the image
+  has a `NaN`, `NA` or infinite value inside the mask. One such value made the
+  estimated range scale `NaN`, every intensity weight 0 and the filter the
+  identity, with no warning; the commonest case was a statistical map with
+  `NaN` outside the brain filtered without a `mask`. Non-finite voxels are now
+  returned unchanged and left out of the neighbour averages and of the range
+  scale, as `bilateral_filter_4d()` already did. Affected: results from images
+  with any non-finite in-mask value (they were the unfiltered input); finite
+  images give the same values as before.
+* `bilateral_filter()` stops with an error when `mask` does not have the
+  dimensions of `vol`, and when `vol` is not a `NeuroVol`. A larger mask
+  wrote past the end of the output and could crash R; a smaller one filtered
+  the wrong voxels.
+* `Kernel()` now evaluates `FUN` at the documented distance, from the centre
+  of each voxel to the centre of the kernel in the units of `vdim`. Every
+  offset used to be pulled 0.5 units toward the centre on each axis whatever
+  the voxel size, so kernels were flatter than their parameters said: with
+  `dnorm(sd = 1)` on 1 mm voxels the centre weight was half the Gaussian's,
+  and on 2 mm voxels the centre-to-face ratio was 3.1 instead of 7.4. The
+  `coords` slot now holds the voxel-centre offsets. Affected: every `Kernel()`
+  and every `mapf()` or `embed_kernel()` result built from one.
+* `embed_kernel()` drops kernel voxels that fall outside the space. A kernel
+  centred within its half-width of a face used to have those weights wrapped
+  onto the opposite face (or the next row) of the volume, or failed for a
+  corner. Affected: kernels embedded near a face.
+* `cluster_searchlight_series()` now measures the distance between cluster
+  centroids in mm, as `radius` is documented. It used voxel units, so on
+  3 mm data a 3 mm radius reached three voxels, and on anisotropic voxels
+  the `k` nearest clusters were the nearest in voxel counts, not in space.
+  The seed cluster is now always the first column (with `radius` the
+  neighbours came back in cluster order, so this held only for cluster 1),
+  and the other clusters follow by increasing distance. Affected: `radius`
+  results on any grid that is not 1 mm isotropic, `k` results on
+  anisotropic grids, and any code that relied on column order with `radius`.
+
 # neuroim2 0.19.1
 
 * Dense `vectors()` iteration now extracts its underlying array once, avoiding

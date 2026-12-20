@@ -45,6 +45,12 @@ For batch or group workflows, choose one positive finite \code{range_scale}
 from a reference or pooled in-mask intensity distribution and reuse it, along
 with the same \code{intensity_sigma}, for every map in comparable intensity
 units. The effective bandwidth is \code{intensity_sigma * range_scale}.
+
+Non-finite values (\code{NA}, \code{NaN}, \code{Inf}) inside the mask are
+returned unchanged and are left out of every neighbour average and of the
+estimated range scale, as in \code{\link{bilateral_filter_4d}}. Voxels outside
+\code{mask} are neither read nor filtered and are 0 in the result.
+\code{mask} must have the same dimensions as \code{vol}.
 }
 \examples{
 brain_mask <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))

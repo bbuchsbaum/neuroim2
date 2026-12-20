@@ -78,29 +78,73 @@ calculate_downsample_dims <- function(current_dims, current_spacing,
   c(new_spatial_dims, time_dim)
 }
 
+#' Affine of a box-downsampled grid
+#'
+#' Output voxel \code{k} (0-based) is the mean of the input interval
+#' \code{[k * f, (k + 1) * f)} along each axis, in units where input voxel
+#' \code{j} occupies \code{[j, j + 1)} and \code{f = old_n / new_n}. The
+#' centre of that block is input voxel coordinate \code{k * f + (f - 1) / 2},
+#' so the output affine is the input affine composed with that scaling and
+#' shift. The outer faces of the field of view stay where they were.
+#'
 #' @keywords internal
 #' @noRd
-.downsample_bin_axis <- function(coord, old_n, new_n) {
-  floor((coord - 1) * new_n / old_n) + 1L
+.downsample_affine <- function(trans, old_dims, new_dims) {
+  f <- old_dims[1:3] / new_dims[1:3]
+  block <- diag(4)
+  diag(block)[1:3] <- f
+  block[1:3, 4] <- (f - 1) / 2
+  trans %*% block
 }
 
+#' NeuroSpace of a box-downsampled image
 #' @keywords internal
 #' @noRd
-.downsample_sparse_coords <- function(coords, old_dims, new_dims) {
-  cbind(
-    .downsample_bin_axis(coords[, 1], old_dims[1], new_dims[1]),
-    .downsample_bin_axis(coords[, 2], old_dims[2], new_dims[2]),
-    .downsample_bin_axis(coords[, 3], old_dims[3], new_dims[3])
+.downsample_space <- function(current_space, new_dims) {
+  current_dims <- dim(current_space)
+  current_spacing <- current_space@spacing
+  new_spacing <- current_spacing[1:3] * (current_dims[1:3] / new_dims[1:3])
+  new_trans <- .downsample_affine(current_space@trans, current_dims, new_dims)
+
+  # keep the spacing of any trailing (time) axis
+  if (length(current_spacing) > 3) {
+    new_spacing <- c(new_spacing, current_spacing[-(1:3)])
+  }
+
+  NeuroSpace(
+    dim = new_dims,
+    spacing = new_spacing,
+    origin = new_trans[1:3, 4],
+    axes = current_space@axes,
+    trans = new_trans
   )
 }
 
+#' Overlap of each input voxel with each output block along one axis
+#'
+#' Returns, for every input voxel that overlaps an output block, the block and
+#' the length of the overlap, with the same block edges as the compiled dense
+#' kernel (\code{downsample_3d_cpp}): block \code{k} covers
+#' \code{[(k - 1) * f, k * f)}.
+#'
 #' @keywords internal
 #' @noRd
-.downsample_linear_index_3d <- function(coords, dims) {
-  1L +
-    (coords[, 1] - 1L) +
-    (coords[, 2] - 1L) * dims[1] +
-    (coords[, 3] - 1L) * dims[1] * dims[2]
+.downsample_axis_overlap <- function(old_n, new_n) {
+  f <- old_n / new_n
+  hi <- seq_len(new_n) * f
+  lo <- hi - f
+  w <- outer(seq_len(old_n), hi, pmin) - outer(seq_len(old_n) - 1, lo, pmax)
+  # A block edge that should fall on a voxel edge can miss it by rounding;
+  # such slivers must not pull a neighbouring voxel into the block.
+  w[w < 1e-9] <- 0
+  ij <- which(w > 0, arr.ind = TRUE)
+  ij <- ij[order(ij[, 1], ij[, 2]), , drop = FALSE]
+  list(
+    block = unname(ij[, 2]),
+    weight = w[ij],
+    first = match(seq_len(old_n), ij[, 1]),
+    count = tabulate(ij[, 1], nbins = old_n)
+  )
 }
 
 #' @keywords internal
@@ -116,56 +160,44 @@ calculate_downsample_dims <- function(current_dims, current_spacing,
     stop("Cannot downsample a SparseNeuroVec with an empty mask.")
   }
 
-  output_coords <- .downsample_sparse_coords(input_coords, spatial_dims, new_dims[1:3])
-  output_keys <- do.call(paste, c(as.data.frame(output_coords), sep = ":"))
-  voxel_groups <- split(seq_len(nrow(output_coords)), output_keys)
-
-  first_members <- vapply(voxel_groups, `[`, integer(1), 1L)
-  kept_coords <- output_coords[first_members, , drop = FALSE]
-  kept_linear_idx <- .downsample_linear_index_3d(kept_coords, new_dims[1:3])
-  order_idx <- order(kept_linear_idx)
-  voxel_groups <- voxel_groups[order_idx]
-  kept_coords <- kept_coords[order_idx, , drop = FALSE]
-  kept_linear_idx <- kept_linear_idx[order_idx]
-
-  out_data <- vapply(
-    voxel_groups,
-    function(idx) {
-      rowMeans(x@data[, idx, drop = FALSE])
-    },
-    numeric(nt)
-  )
-
-  if (!is.matrix(out_data)) {
-    out_data <- matrix(out_data, nrow = nt, ncol = 1L)
+  # Each in-mask voxel contributes to every output block it overlaps, weighted
+  # by the overlap volume: the same fractional box as the dense kernel, taken
+  # over in-mask voxels only.
+  voxel <- seq_len(nrow(input_coords))
+  weight <- rep(1, length(voxel))
+  block <- matrix(0L, nrow = length(voxel), ncol = 3L)
+  for (ax in 1:3) {
+    ov <- .downsample_axis_overlap(spatial_dims[ax], new_dims[ax])
+    coord <- input_coords[voxel, ax]
+    n_rep <- ov$count[coord]
+    expand <- rep(seq_along(voxel), n_rep)
+    pos <- ov$first[coord][expand] + sequence(n_rep) - 1L
+    voxel <- voxel[expand]
+    weight <- weight[expand] * ov$weight[pos]
+    block <- block[expand, , drop = FALSE]
+    block[, ax] <- ov$block[pos]
   }
-  colnames(out_data) <- NULL
+
+  linear_idx <- 1 +
+    (block[, 1] - 1) +
+    (block[, 2] - 1) * new_dims[1] +
+    (block[, 3] - 1) * new_dims[1] * new_dims[2]
+  kept_linear_idx <- sort(unique(linear_idx))
+
+  overlap <- Matrix::sparseMatrix(
+    i = voxel,
+    j = match(linear_idx, kept_linear_idx),
+    x = weight,
+    dims = c(nrow(input_coords), length(kept_linear_idx))
+  )
+  out_data <- as.matrix(x@data %*% overlap)
+  out_data <- out_data / rep(Matrix::colSums(overlap), each = nt)
+  dimnames(out_data) <- NULL
 
   out_mask <- array(FALSE, dim = new_dims[1:3])
   out_mask[kept_linear_idx] <- TRUE
 
-  current_space <- space(x)
-  current_spacing <- current_space@spacing
-  spatial_scale_factors <- current_dims[1:3] / new_dims[1:3]
-  new_spacing <- current_spacing[1:3] * spatial_scale_factors
-  new_trans <- rescale_affine(
-    current_space@trans,
-    shape = current_dims[1:3],
-    zooms = new_spacing,
-    new_shape = new_dims[1:3]
-  )
-
-  if (length(current_spacing) == 4) {
-    new_spacing <- c(new_spacing, current_spacing[4])
-  }
-
-  new_space <- NeuroSpace(
-    dim = new_dims,
-    spacing = new_spacing,
-    origin = new_trans[1:3, 4],
-    axes = current_space@axes,
-    trans = new_trans
-  )
+  new_space <- .downsample_space(space(x), new_dims)
 
   SparseNeuroVec(out_data, new_space, out_mask, label = x@label,
                  orientation = "time_x_voxels")
@@ -229,27 +261,9 @@ setMethod(f="downsample", signature=signature("DenseNeuroVec"),
                                                  as.integer(new_dims),
                                                  as.integer(current_dims))
             
-            # Calculate new spacing
-            spatial_scale_factors <- current_dims[1:3] / new_dims[1:3]
-            new_spacing <- current_spacing[1:3] * spatial_scale_factors
-            new_trans <- rescale_affine(
-              current_space@trans,
-              shape = current_dims[1:3],
-              zooms = new_spacing,
-              new_shape = new_dims[1:3]
-            )
-            
-            # Add back the time spacing if 4D
-            if (length(current_spacing) == 4) {
-              new_spacing <- c(new_spacing, current_spacing[4])
-            }
-            
-            # Create new NeuroSpace with updated dimensions and spacing
-            new_space <- NeuroSpace(dim = new_dims,
-                                  spacing = new_spacing,
-                                  origin = new_trans[1:3, 4],
-                                  axes = current_space@axes,
-                                  trans = new_trans)
+            # New grid: voxel sizes scale with the block size and the origin
+            # moves to the centre of the first block
+            new_space <- .downsample_space(current_space, new_dims)
             
             # Return new DenseNeuroVec
             DenseNeuroVec(downsampled_data, new_space, label=x@label)
@@ -427,22 +441,9 @@ setMethod(f="downsample", signature=signature("DenseNeuroVol"),
                                                  as.integer(new_dims),
                                                  as.integer(current_dims))
             
-            # Calculate new spacing
-            spatial_scale_factors <- current_dims / new_dims
-            new_spacing <- current_spacing * spatial_scale_factors
-            new_trans <- rescale_affine(
-              current_space@trans,
-              shape = current_dims,
-              zooms = new_spacing,
-              new_shape = new_dims
-            )
-            
-            # Create new NeuroSpace with updated dimensions and spacing
-            new_space <- NeuroSpace(dim = new_dims,
-                                  spacing = new_spacing,
-                                  origin = new_trans[1:3, 4],
-                                  axes = current_space@axes,
-                                  trans = new_trans)
+            # New grid: voxel sizes scale with the block size and the origin
+            # moves to the centre of the first block
+            new_space <- .downsample_space(current_space, new_dims)
             
             # Return new DenseNeuroVol
             DenseNeuroVol(downsampled_data, new_space, label=x@label)

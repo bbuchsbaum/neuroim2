@@ -1155,6 +1155,11 @@ setMethod("show", "ROIVec", function(object) {
 #'
 #' This function creates a Kernel object using a kernel function (\code{FUN}) that takes the distance from the center of the kernel as its first argument.
 #'
+#' Each weight is \code{FUN} evaluated at the Euclidean distance, in the units
+#' of \code{vdim}, between the centre of that voxel and the centre of the
+#' kernel; the weights are then scaled to sum to 1. An even entry of
+#' \code{kerndim} is reduced by one, so the kernel always has a centre voxel.
+#'
 #' @param kerndim A numeric vector representing the dimensions in voxels of the kernel.
 #' @param vdim A numeric vector representing the dimensions of the voxels in real units.
 #' @param FUN The kernel function taking its first argument representing the distance from the center of the kernel (default: \code{dnorm}).
@@ -1187,11 +1192,11 @@ Kernel <- function(kerndim, vdim, FUN=dnorm, ...) {
   # compute relative voxel locations (i.e. centered at 0,0,0)
   voxel.ind <- as.matrix(do.call("expand.grid", grid.vec))
 
-  # fractional voxel locations so that the location of a voxel coordinate is centered within the voxel
-  cvoxel.ind <- t(t(voxel.ind) * vdim)
-
-  ## the coordinates ofthe voxels (i.e. after multiplying by pixel dims)
-  coords <- t(apply(cvoxel.ind, 1, function(vals) sign(vals)* ifelse(vals == 0, 0, abs(vals)-.5)))
+  ## offsets of the voxel centres from the kernel centre, in real units. These
+  ## used to be pulled 0.5 units toward the centre on every axis, whatever the
+  ## voxel size, so FUN was not evaluated at the documented distance (audit
+  ## VOL-10 / FILTER-10).
+  coords <- t(t(voxel.ind) * vdim)
 
   ## distance of coordinate from kernel center
   coord.dist <- apply(coords, 1, .distance, c(0,0,0))
@@ -1212,8 +1217,12 @@ Kernel <- function(kerndim, vdim, FUN=dnorm, ...) {
 setMethod("embed_kernel", signature=signature(x="Kernel", sp="NeuroSpace", center_voxel="numeric"),
           function(x,  sp, center_voxel, weight=1) {
             vox <- floor(voxels(x, center_voxel))
-            indices <- grid_to_index(sp, vox)
-            SparseNeuroVol(x@weights * weight, sp, indices=indices)
+            # Taps that fall outside the volume are dropped. grid_to_index()
+            # used to wrap them onto the opposite face (audit VOL-10).
+            d <- dim(sp)[1:3]
+            ok <- rowSums(vox < 1 | sweep(vox, 2, d, ">")) == 0
+            indices <- grid_to_index(sp, vox[ok, , drop = FALSE])
+            SparseNeuroVol(x@weights[ok] * weight, sp, indices=indices)
           })
 
 

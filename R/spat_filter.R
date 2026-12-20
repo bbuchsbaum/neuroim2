@@ -344,6 +344,10 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' @param radius An integer specifying the spatial radius of the filter. Default is 4.
 #' @param epsilon A numeric value specifying the regularization parameter. It controls
 #'   the degree of smoothing and edge preservation. Default is 0.49 (0.7^2).
+#' @param mask Optional \code{\linkS4class{NeuroVol}} with the same dimensions as
+#'   \code{vol}. Non-zero voxels are filtered; the others are neither read nor
+#'   filtered and are 0 in the result. If \code{NULL} (the default) every voxel
+#'   is filtered, and voxels whose value is 0 are treated as data.
 #'
 #' @return A \code{\linkS4class{NeuroVol}} object representing the filtered image.
 #'
@@ -353,8 +357,13 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' The 'radius' parameter determines the size of the local neighborhood, while 'epsilon'
 #' controls the smoothness of the filter.
 #'
-#' The implementation uses box blur operations for efficiency, which approximates
-#' the behavior of the original guided filter algorithm.
+#' This is Algorithm 1 of He, Sun and Tang (2013) with the image as its own
+#' guide. Each box mean is taken over the voxels of the \eqn{(2r+1)^3} box that
+#' lie inside the image and inside \code{mask}, so a constant region is returned
+#' unchanged up to the volume faces and the mask edge. To keep a zero background
+#' (for example around a skull-stripped brain) from entering the local models of
+#' the voxels next to it, pass the brain as \code{mask}. Non-finite values in the
+#' filtered region spread to every voxel within \code{2 * radius} of them.
 #'
 #' @examples
 #' # Load an example brain volume
@@ -379,32 +388,90 @@ gaussian_blur <- function(vol, mask, sigma = 2, window = NULL, normalize = TRUE,
 #' \code{\link{gaussian_blur}}, \code{\link{bilateral_filter}}, \code{\link{NeuroVol-class}}
 #'
 #' @export
-guided_filter <- function(vol, radius = 4, epsilon = 0.7^2) {
+guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
   if (!inherits(vol, "NeuroVol")) {
     cli::cli_abort("{.arg vol} must be a {.cls NeuroVol} object.")
   }
-  if (radius < 1) {
-    cli::cli_abort("{.arg radius} must be >= 1, not {.val {radius}}.")
+  if (!is.numeric(radius) || length(radius) != 1L || !is.finite(radius) || radius < 1) {
+    cli::cli_abort("{.arg radius} must be a single finite number >= 1, not {.val {radius}}.")
   }
-  if (epsilon <= 0) {
-    cli::cli_abort("{.arg epsilon} must be positive, not {.val {epsilon}}.")
+  if (!is.numeric(epsilon) || length(epsilon) != 1L || !is.finite(epsilon) || epsilon <= 0) {
+    cli::cli_abort("{.arg epsilon} must be a single finite positive number, not {.val {epsilon}}.")
   }
+  d <- as.integer(dim(vol)[1:3])
+  if (is.null(mask)) {
+    mask_idx <- seq_len(prod(d))
+  } else {
+    if (!inherits(mask, "NeuroVol")) {
+      cli::cli_abort("{.arg mask} must be {.code NULL} or a {.cls NeuroVol} object.")
+    }
+    if (!identical(as.integer(dim(mask)), d)) {
+      cli::cli_abort(c(
+        "{.arg mask} and {.arg vol} must have the same dimensions.",
+        i = "{.arg vol} is {.val {d}}, {.arg mask} is {.val {dim(mask)}}."
+      ))
+    }
+    mask_idx <- which(as.array(mask) != 0)
+    if (length(mask_idx) == 0L) {
+      cli::cli_abort("{.arg mask} is empty; nothing to filter.")
+    }
+  }
+  # A radius past the largest dimension already covers the whole image.
+  radius <- as.integer(min(round(radius), max(d)))
 
-  mask_idx <- which(vol !=0)
-  mean_I = box_blur(vol, mask_idx, radius)
-  mean_II = box_blur(vol*vol, mask_idx, radius)
-  var_I = mean_II - mean_I * mean_I
-  mean_p = box_blur(vol, mask_idx, radius)
-  mean_Ip = box_blur(vol*vol, mask_idx, radius)
+  # He, Sun & Tang (2013), Algorithm 1 with the image as its own guide. Every
+  # box mean is over the in-image, in-mask voxels of the box (box_blur), so
+  # faces and mask edges are not pulled toward zero.
+  outside <- rep(TRUE, prod(d))
+  outside[mask_idx] <- FALSE
+  I <- .image_array(vol)
+  I[outside] <- 0
+  mean_I <- box_blur(I, mask_idx, radius)
+  var_I <- box_blur(I * I, mask_idx, radius) - mean_I * mean_I
+  var_I[var_I < 0] <- 0
+  a <- var_I / (var_I + epsilon)
+  b <- mean_I - a * mean_I
+  out <- box_blur(a, mask_idx, radius) * I + box_blur(b, mask_idx, radius)
+  out[outside] <- 0
+  NeuroVol(out, space(vol))
+}
 
-  cov_Ip = mean_Ip - mean_I * mean_p
-  a = cov_Ip / (var_I + epsilon)
-  b = mean_p - a * mean_I
-  mean_a = box_blur(a, mask_idx, radius)
-  mean_b = box_blur(b, mask_idx, radius)
-  out = mean_a * vol + mean_b
-  ovol = NeuroVol(out, space(vol))
-  ovol
+#' Argument checks shared by bilateral_filter() and bilateral_filter_vec().
+#' @keywords internal
+#' @noRd
+.check_bilateral_args <- function(window, spatial_sigma, intensity_sigma, range_scale) {
+  if (!is.numeric(window) || length(window) != 1L || !is.finite(window) || window < 1) {
+    cli::cli_abort("{.arg window} must be a single finite number >= 1, not {.val {window}}.")
+  }
+  for (nm in c("spatial_sigma", "intensity_sigma")) {
+    v <- get(nm)
+    if (!is.numeric(v) || length(v) != 1L || !is.finite(v) || v <= 0) {
+      cli::cli_abort("{.arg {nm}} must be a single finite positive number, not {.val {v}}.")
+    }
+  }
+  if (!is.null(range_scale)) {
+    if (!is.numeric(range_scale) || length(range_scale) != 1 || !is.finite(range_scale) || range_scale <= 0) {
+      cli::cli_abort("{.arg range_scale} must be {.code NULL} or a single positive finite number.")
+    }
+  }
+  invisible(NULL)
+}
+
+#' A filter mask must be a NeuroVol on the image's spatial grid; its linear
+#' indices are used as indices into the image (audit FILTER-3).
+#' @keywords internal
+#' @noRd
+.check_filter_mask <- function(mask, spatial_dim) {
+  if (!inherits(mask, "NeuroVol")) {
+    cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
+  }
+  if (!identical(as.integer(dim(mask)), as.integer(spatial_dim))) {
+    cli::cli_abort(c(
+      "{.arg mask} and the image must have the same spatial dimensions.",
+      i = "The image is {.val {spatial_dim}}, {.arg mask} is {.val {dim(mask)}}."
+    ))
+  }
+  invisible(NULL)
 }
 
 #' Apply a bilateral filter to a volumetric image
@@ -432,6 +499,12 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2) {
 #' with the same \code{intensity_sigma}, for every map in comparable intensity
 #' units. The effective bandwidth is \code{intensity_sigma * range_scale}.
 #'
+#' Non-finite values (\code{NA}, \code{NaN}, \code{Inf}) inside the mask are
+#' returned unchanged and are left out of every neighbour average and of the
+#' estimated range scale, as in \code{\link{bilateral_filter_4d}}. Voxels outside
+#' \code{mask} are neither read nor filtered and are 0 in the result.
+#' \code{mask} must have the same dimensions as \code{vol}.
+#'
 #' @return A smoothed image of class \code{\linkS4class{NeuroVol}}.
 #'
 #' @examples
@@ -444,35 +517,24 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2) {
 #' @export
 bilateral_filter <- function(vol, mask, spatial_sigma=2, intensity_sigma=1, window=1,
                              range_scale = NULL) {
-  if (window < 1) {
-    cli::cli_abort("{.arg window} must be >= 1, not {.val {window}}.")
+  if (!inherits(vol, "NeuroVol")) {
+    cli::cli_abort(c("{.arg vol} must be a {.cls NeuroVol} object.",
+                     i = "For a 4-D image use {.fn bilateral_filter_4d}."))
   }
-  if (spatial_sigma <= 0) {
-    cli::cli_abort("{.arg spatial_sigma} must be positive, not {.val {spatial_sigma}}.")
-  }
-  if (intensity_sigma <= 0) {
-    cli::cli_abort("{.arg intensity_sigma} must be positive, not {.val {intensity_sigma}}.")
-  }
-  if (!is.null(range_scale)) {
-    if (!is.numeric(range_scale) || length(range_scale) != 1 || !is.finite(range_scale) || range_scale <= 0) {
-      cli::cli_abort("{.arg range_scale} must be {.code NULL} or a single positive finite number.")
-    }
-  }
-  if (!missing(mask)) {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
-    }
-  }
+  .check_bilateral_args(window, spatial_sigma, intensity_sigma, range_scale)
+  spatial_dim <- as.integer(dim(vol)[1:3])
+  if (!missing(mask)) .check_filter_mask(mask, spatial_dim)
 
   if (missing(mask)) {
-    mask.idx <- seq_len(prod(dim(vol)))
+    mask.idx <- seq_len(prod(spatial_dim))
     target_space <- space(vol)
   } else {
-    mask.idx <- which(mask!=0)
+    mask.idx <- which(as.array(mask) != 0)
     target_space <- space(mask)
   }
 
   arr <- as.array(vol)
+  window <- min(window, max(spatial_dim))
   farr <- bilateral_filter_cpp(arr, as.integer(mask.idx), as.integer(window),
                                spatial_sigma, intensity_sigma, spacing(vol),
                                if (is.null(range_scale)) NA_real_ else range_scale)
@@ -504,29 +566,16 @@ bilateral_filter_vec <- function(vec, mask, spatial_sigma=2, intensity_sigma=1, 
   if (!inherits(vec, "NeuroVec")) {
     cli::cli_abort("{.arg vec} must be a {.cls NeuroVec} object.")
   }
-  if (window < 1) {
-    cli::cli_abort("{.arg window} must be >= 1, not {.val {window}}.")
-  }
-  if (spatial_sigma <= 0) {
-    cli::cli_abort("{.arg spatial_sigma} must be positive, not {.val {spatial_sigma}}.")
-  }
-  if (intensity_sigma <= 0) {
-    cli::cli_abort("{.arg intensity_sigma} must be positive, not {.val {intensity_sigma}}.")
-  }
-  if (!is.null(range_scale)) {
-    if (!is.numeric(range_scale) || length(range_scale) != 1 || !is.finite(range_scale) || range_scale <= 0) {
-      cli::cli_abort("{.arg range_scale} must be {.code NULL} or a single positive finite number.")
-    }
-  }
+  .check_bilateral_args(window, spatial_sigma, intensity_sigma, range_scale)
+  spatial_dim <- as.integer(dim(vec)[1:3])
+  window <- min(window, max(spatial_dim))
 
   if (missing(mask)) {
-    mask.idx <- seq_len(prod(dim(vec)[1:3]))
+    mask.idx <- seq_len(prod(spatial_dim))
     target_space <- space(vec[[1]])
   } else {
-    if (!inherits(mask, "NeuroVol")) {
-      cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
-    }
-    mask.idx <- which(mask!=0)
+    .check_filter_mask(mask, spatial_dim)
+    mask.idx <- which(as.array(mask) != 0)
     target_space <- space(mask)
   }
 

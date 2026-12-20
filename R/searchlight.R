@@ -953,9 +953,11 @@ clustered_searchlight <- function(mask, cvol=NULL, csize=NULL) {
 #' \describe{
 #'   \item{values}{A TxN matrix where T is the number of timepoints and N is the number
 #'     of neighboring clusters (including the seed itself)}
-#'   \item{coords}{The centroid coordinates of the neighboring clusters}
+#'   \item{coords}{The centroid coordinates of the neighboring clusters, in
+#'     voxel (grid) units}
 #' }
-#' The seed cluster's time-series is always the first column in each ROIVec.
+#' The seed cluster's time-series is always the first column in each ROIVec,
+#' and the other clusters follow in order of increasing distance.
 #'
 #' @details
 #' The function creates a searchlight around each cluster's centroid, selecting either:
@@ -963,6 +965,9 @@ clustered_searchlight <- function(mask, cvol=NULL, csize=NULL) {
 #'   \item The k nearest clusters (when \code{k} is specified)
 #'   \item All clusters within a given radius (when \code{radius} is specified)
 #' }
+#' Distances are measured between cluster centroids in mm, through the affine of
+#' the cluster volume's space, so voxel size and anisotropy are taken into
+#' account.
 #' 
 #' This is particularly useful for cluster-level connectivity analyses or when
 #' working with parcellated data where voxel-level searchlights would be redundant.
@@ -1031,16 +1036,23 @@ cluster_searchlight_series <- function(x, cvol = NULL, k = 10L, radius = NULL, l
     paste0("Cluster_", seq_len(ncol(TS)))
   }
   
-  # Calculate pairwise distances between centroids
-  dmat <- as.matrix(stats::dist(ctr))  # K x K
-  
+  # Pairwise distances between centroids in mm. `ctr` is in grid units, so
+  # map it through the linear part of the affine first; distances in voxels
+  # disagreed with the documented mm `radius` on any non-1 mm or anisotropic
+  # grid (audit VOL-6).
+  lin <- trans(space(cvol))[1:3, 1:3, drop = FALSE]
+  ctr_mm <- ctr %*% t(lin)
+  dmat <- as.matrix(stats::dist(ctr_mm))  # K x K
+
   # Function to create one ROIVec window
   make_one <- function(seed) {
-    # Select neighbors based on radius or k-NN
+    # Neighbours by increasing distance, the seed always first.
+    by_dist <- order(dmat[seed, ])
+    by_dist <- c(seed, by_dist[by_dist != seed])
     neigh <- if (!is.null(radius)) {
-      which(dmat[seed, ] <= radius)
+      by_dist[dmat[seed, by_dist] <= radius]
     } else {
-      head(order(dmat[seed, ]), k)
+      head(by_dist, k)
     }
     
     # ROIVec expects: coords = N x 3, data = T x N
