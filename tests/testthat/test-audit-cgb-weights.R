@@ -22,7 +22,11 @@ ref_pair_r <- function(x, y, w, conf) {
   wu <- w[use]
   rx <- sqrt(wu) * stats::lm.wfit(X, x[use], wu)$residuals
   ry <- sqrt(wu) * stats::lm.wfit(X, y[use], wu)$residuals
-  tol <- 1e-10
+  # The package's documented no-variance rule
+  # (1e-18 of the weighted sum of squares). This reference still said 1e-10,
+  # which only mattered for series with sd below ~1e-5 of their mean; the
+  # cases that need it are in the low-variance tests below.
+  tol <- 1e-18
   if (sum(rx^2) <= tol * sum(wu * x[use]^2) || sum(ry^2) <= tol * sum(wu * y[use]^2)) {
     return(0)
   }
@@ -258,4 +262,52 @@ test_that("many deleted frames and a spike confound on a deleted frame match the
   expect_equal(dense_graph(g), ref_graph(arr, idx, nt, w, conf), tolerance = 1e-8)
   g0 <- cgb_make_graph(vec, window = 1L, spatial_sigma = 3, topk = 0L)
   expect_equal(dense_graph(g0), ref_graph(arr, idx, nt, rep(1, nt), NULL), tolerance = 1e-8)
+})
+
+test_that("a voxel constant on the pair's usable frames gets no edge, even with spikes elsewhere", {
+  # Re-review of 809c343c: x is constant except for large finite values on
+  # the frames where its neighbour is NA. On the pair's usable frames x is
+  # constant, so r = 0; the indicator correction left round-off of order
+  # eps * spike^2 that passed the variance test.
+  set.seed(5)
+  bad <- character()
+  for (cval in c(1, 1e4, 3.7e5)) for (spike in c(10, 1e3, 1e6)) for (nt in c(20L, 200L)) {
+    for (ns in c(1L, 3L, 17L)) for (w in c(FALSE, TRUE)) {
+      S <- sample(nt, ns)
+      x <- rep(cval, nt)
+      x[S] <- cval + spike * (1 + runif(ns))
+      y <- rnorm(nt)
+      y[S] <- NA
+      dims <- c(2L, 1L, 1L, nt)
+      run <- DenseNeuroVec(array(c(rbind(x, y)), dims), NeuroSpace(dims))
+      g <- cgb_make_graph(run, topk = 0L, time_weights = if (w) runif(nt, 0.3, 1),
+                          confounds = if (w) cbind(rnorm(nt)))
+      if (length(g$val) != 2L) bad <- c(bad, paste(cval, spike, nt, ns, w))
+    }
+  }
+  expect_equal(bad, character())
+})
+
+test_that("a low-variance series keeps its correlation next to large values on deleted frames", {
+  set.seed(8)
+  nt <- 200L
+  s <- rnorm(nt)
+  y <- s + 0.5 * rnorm(nt)
+  e <- rnorm(nt)
+  S <- c(17L, 90L)
+  yy <- y
+  yy[S] <- NA
+  for (sd in c(1, 1e-2, 1e-4)) for (spike in c(0, 1e3, 1e5)) for (w in c(FALSE, TRUE)) {
+    x <- 100 + sd * (s + 0.5 * e)
+    x[S] <- x[S] + spike
+    wt <- if (w) seq(0.4, 1, length.out = nt)
+    conf <- if (w) cbind(sin(seq_len(nt) / 7)) else matrix(numeric(0), nt, 0)
+    dims <- c(2L, 1L, 1L, nt)
+    run <- DenseNeuroVec(array(c(rbind(x, yy)), dims), NeuroSpace(dims))
+    g <- cgb_make_graph(run, topk = 0L, time_weights = wt, confounds = if (w) conf)
+    self <- g$col_ind[1:2] == 0L
+    got <- sqrt(g$val[1:2][!self] / g$val[1:2][self] * 1e-12 / exp(-1 / 8))
+    ref <- ref_pair_r(x, yy, if (w) wt else rep(1, nt), conf)
+    expect_equal(got, ref, tolerance = 1e-6, info = paste("sd", sd, "spike", spike, "weighted", w))
+  }
 })

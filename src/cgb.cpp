@@ -387,30 +387,50 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     for (int u = 0; u < nD; ++u) ss_res += out[u] * out[u];
   };
 
-  // Per run: the basis on all frames in use, and for each voxel its
-  // weighted series on those frames with non-finite values replaced by the
-  // voxel's weighted mean, projected on that basis. Deleting a set F of
-  // frames from a weighted least-squares fit is the same as adding one
-  // indicator regressor per deleted frame, so the residuals of a pair on its
-  // usable frames follow from these stored residuals by a correction of
-  // size |F| (below). Filling with the mean keeps the stored residuals at
-  // the scale of the data's variation, so the correction does not cancel.
+  // Runs whose model is an intercept with equal weights (the baseline graph,
+  // or unit time weights): the correlation is the Pearson r over the pair's
+  // usable frames and needs no stored residuals; see run_r.
+  std::vector<char> icpt(K, 0);
+  for (int k = 0; k < K; ++k) {
+    if (!has_proj[k] || pcols[k] != 1) continue;
+    const int len = r_end[k] - r_start[k];
+    if (len < 1) continue;
+    const double q0 = Q_ptr[k][0], w0 = Sw_ptr[k][0];
+    if (!(q0 != 0.0) || !(w0 > 0.0)) continue;
+    bool ok = true;
+    for (int t = 0; t < len && ok; ++t) {
+      ok = std::fabs(Q_ptr[k][t] - q0) <= 1e-12 * std::fabs(q0) &&
+           std::fabs(Sw_ptr[k][t] - w0) <= 1e-12 * w0;
+    }
+    icpt[k] = ok ? 1 : 0;
+  }
+
+  // Per run: each voxel's weighted mean over its finite frames in use, and
+  // its non-finite frames (positions in used[k]). For runs with a general
+  // model also the basis on all frames in use, and each voxel's weighted
+  // series on those frames, non-finite values replaced by the mean,
+  // projected on that basis. A pair's residuals on its usable frames follow
+  // from these stored residuals by a downdate of the basis over the frames
+  // the pair deletes (below).
   std::vector<std::vector<double>> B0(K);
   std::vector<int> nb0(K, 0);
-  for (int k = 0; k < K; ++k) nb0[k] = make_basis(k, used[k], B0[k]);
+  for (int k = 0; k < K; ++k) if (!icpt[k]) nb0[k] = make_basis(k, used[k], B0[k]);
 
   std::vector<size_t> res_off(static_cast<size_t>(K) * N + 1, 0);
   for (int k = 0; k < K; ++k) {
     for (int i = 0; i < N; ++i) {
       size_t c = static_cast<size_t>(k) * N + i;
-      res_off[c + 1] = res_off[c] + used[k].size();
+      res_off[c + 1] = res_off[c] + (icpt[k] ? 0 : used[k].size());
     }
   }
-  std::vector<double> res(res_off.back());          // stored residuals
-  std::vector<double> xfill(res_off.back());        // weighted, mean-filled series
+  std::vector<double> res(res_off.back());          // stored residuals (general runs)
+  std::vector<double> vmean(static_cast<size_t>(K) * N, 0.0);
+  // Intercept runs: per voxel, over its finite frames in use, the sum and the
+  // sum of squares of x - mean (asum is ~0 up to round-off).
+  std::vector<double> asum(static_cast<size_t>(K) * N, 0.0);
+  std::vector<double> ass(static_cast<size_t>(K) * N, 0.0);
   std::vector<double> ss_res(static_cast<size_t>(K) * N, 0.0);
   std::vector<double> ss_tot(static_cast<size_t>(K) * N, 0.0);
-  // Non-finite frames of each voxel, as positions in used[k].
   std::vector<std::vector<int>> bad(static_cast<size_t>(K) * N);
   for (int k = 0; k < K; ++k) {
     const int nU = static_cast<int>(used[k].size());
@@ -420,8 +440,6 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     for (int i = 0; i < N; ++i) {
       const size_t c = static_cast<size_t>(k) * N + i;
       const int lin_ = mask_idx[i] - 1;
-      double* xf = xfill.data() + res_off[c];
-      double* r = res.data() + res_off[c];
       double sw_sum = 0.0, wx_sum = 0.0;
       for (int u = 0; u < nU; ++u) {
         double v = value(lin_, k, used[k][u]);
@@ -430,12 +448,25 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
         else bad[c].push_back(u);
       }
       const double m = (sw_sum > 0.0) ? wx_sum / sw_sum : 0.0;
+      vmean[c] = m;
+      if (icpt[k]) {
+        double sa = 0.0, saa = 0.0;
+        for (int u = 0; u < nU; ++u) {
+          double v = value(lin_, k, used[k][u]);
+          if (!R_finite(v)) continue;
+          sa += v - m;
+          saa += (v - m) * (v - m);
+        }
+        asum[c] = sa;
+        ass[c] = saa;
+        continue;
+      }
+      double* r = res.data() + res_off[c];
       double tot = 0.0;
       for (int u = 0; u < nU; ++u) {
         double v = value(lin_, k, used[k][u]);
-        xf[u] = sw_of(k, used[k][u]) * (R_finite(v) ? v : m);
-        r[u] = xf[u];
-        tot += xf[u] * xf[u];
+        r[u] = sw_of(k, used[k][u]) * (R_finite(v) ? v : m);
+        tot += r[u] * r[u];
       }
       for (int pass = 0; pass < 2; ++pass) {
         for (int bcol = 0; bcol < nb0[k]; ++bcol) {
@@ -452,8 +483,29 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     }
   }
 
-  // Above this many deleted frames in a pair, rebuild the basis directly.
-  const int kMaxIndicators = 16;
+  // Smallest Cholesky pivot of the kept-frame Gram matrix of the basis
+  // (whose pivots are at most 1) used before recomputing a pair exactly;
+  // errors in r from the downdate are bounded by ~eps / kPivot.
+  const double kPivot = 1e-4;
+  // A corrected (or one-pass centred) sum of squares below this fraction of
+  // its uncorrected value has lost too many digits to cancellation; the pair
+  // is then recomputed exactly. Errors in r are bounded by ~eps / kCancel.
+  const double kCancel = 1e-6;
+
+  // Exact residual correlation over `frames`, rebuilding the basis.
+  auto rebuild_r = [&](int k, const std::vector<int>& frames, int lin, int n_lin) -> double {
+    std::vector<double> basis;
+    int nb = make_basis(k, frames, basis);
+    const int nD = static_cast<int>(frames.size());
+    std::vector<double> xr(nD), yr(nD);
+    double tx, rx, ty, ry;
+    residualize(k, frames, basis, nb, lin, xr.data(), tx, rx);
+    residualize(k, frames, basis, nb, n_lin, yr.data(), ty, ry);
+    if (rx <= kVarTol * tx || ry <= kVarTol * ty) return 0.0;
+    double rxy = 0.0;
+    for (int u = 0; u < nD; ++u) rxy += xr[u] * yr[u];
+    return clip_r(rxy / std::sqrt(rx * ry));
+  };
 
   // Correlation of voxels mi and mj in run k after the weighted nuisance
   // projection, over the frames in use where both series are finite. Fewer
@@ -462,6 +514,78 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
   auto run_r = [&](int mi, int mj, int lin, int n_lin, int k) -> double {
     const size_t ci = static_cast<size_t>(k) * N + mi;
     const size_t cj = static_cast<size_t>(k) * N + mj;
+
+    if (icpt[k]) {
+      // Pearson r over the usable frames, with x and y shifted by their own
+      // means so the one-pass sums do not cancel. Each voxel's sums over its
+      // own finite frames are stored; the frames where only the other voxel
+      // is non-finite are subtracted. If the centred sums of squares still
+      // lose too many digits (a series nearly constant on these frames, large
+      // values on the deleted ones), centre again in a second pass.
+      const double m1 = vmean[ci], m2 = vmean[cj];
+      const std::vector<int>& bi = bad[ci];
+      const std::vector<int>& bj = bad[cj];
+      const int nU = static_cast<int>(used[k].size());
+      const int* uk = used[k].data();
+      const double* px = data + lin + static_cast<size_t>(r_start[k]) * slice_xyz;
+      const double* py = data + n_lin + static_cast<size_t>(r_start[k]) * slice_xyz;
+      double sx = asum[ci], sy = asum[cj], sxx = ass[ci], syy = ass[cj], sxy = 0.0;
+      int n = nU;
+      if (bi.empty() && bj.empty()) {
+        for (int u = 0; u < nU; ++u) {
+          const size_t off = static_cast<size_t>(uk[u]) * slice_xyz;
+          sxy += (px[off] - m1) * (py[off] - m2);
+        }
+      } else {
+        for (int u = 0; u < nU; ++u) {
+          const size_t off = static_cast<size_t>(uk[u]) * slice_xyz;
+          const double a = px[off] - m1, b = py[off] - m2;
+          if (R_finite(a) && R_finite(b)) sxy += a * b;
+        }
+        // remove x on y's non-finite frames and y on x's non-finite frames
+        size_t p = 0, q = 0;
+        while (p < bi.size() || q < bj.size()) {
+          int u;
+          bool xb, yb;
+          if (q == bj.size() || (p < bi.size() && bi[p] < bj[q])) { u = bi[p++]; xb = true; yb = false; }
+          else if (p == bi.size() || bj[q] < bi[p]) { u = bj[q++]; xb = false; yb = true; }
+          else { u = bi[p]; ++p; ++q; xb = yb = true; }
+          --n;
+          const size_t off = static_cast<size_t>(uk[u]) * slice_xyz;
+          if (!xb) { const double a = px[off] - m1; sx -= a; sxx -= a * a; }
+          if (!yb) { const double b = py[off] - m2; sy -= b; syy -= b * b; }
+        }
+      }
+      if (n < 3) return 0.0;
+      double cxx = sxx - sx * sx / n, cyy = syy - sy * sy / n, cxy = sxy - sx * sy / n;
+      // sums of squares of x and y themselves, for the "no variance" test
+      double tx = sxx + 2.0 * m1 * sx + n * m1 * m1;
+      double ty = syy + 2.0 * m2 * sy + n * m2 * m2;
+      const double sxx0 = ass[ci], syy0 = ass[cj];
+      if (cxx < kCancel * sxx0 || cyy < kCancel * syy0) {
+        double mx = 0.0, my = 0.0;
+        int nn = 0;
+        for (int u = 0; u < nU; ++u) {
+          const size_t off = static_cast<size_t>(uk[u]) * slice_xyz;
+          const double xi = px[off], xj = py[off];
+          if (!R_finite(xi) || !R_finite(xj)) continue;
+          mx += xi; my += xj; ++nn;
+        }
+        mx /= nn; my /= nn;
+        cxx = cyy = cxy = tx = ty = 0.0;
+        for (int u = 0; u < nU; ++u) {
+          const size_t off = static_cast<size_t>(uk[u]) * slice_xyz;
+          const double xi = px[off], xj = py[off];
+          if (!R_finite(xi) || !R_finite(xj)) continue;
+          const double a = xi - mx, b = xj - my;
+          cxx += a * a; cyy += b * b; cxy += a * b;
+          tx += xi * xi; ty += xj * xj;
+        }
+      }
+      if (cxx <= kVarTol * tx || cyy <= kVarTol * ty) return 0.0;
+      return clip_r(cxy / std::sqrt(cxx * cyy));
+    }
+
     const int nU = static_cast<int>(used[k].size());
     // F: frames deleted for this pair (union of the two non-finite sets).
     std::vector<int> F;
@@ -474,7 +598,7 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     const int f = static_cast<int>(F.size());
     if (nU - f < 3) return 0.0;
 
-    if (f > kMaxIndicators) {
+    auto kept_frames = [&]() {
       std::vector<int> frames;
       frames.reserve(nU - f);
       size_t b = 0;
@@ -482,68 +606,75 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
         if (b < F.size() && F[b] == u) { ++b; continue; }
         frames.push_back(used[k][u]);
       }
-      std::vector<double> basis;
-      int nb = make_basis(k, frames, basis);
-      const int nD = static_cast<int>(frames.size());
-      std::vector<double> xr(nD), yr(nD);
-      double tx, rx, ty, ry;
-      residualize(k, frames, basis, nb, lin, xr.data(), tx, rx);
-      residualize(k, frames, basis, nb, n_lin, yr.data(), ty, ry);
-      if (rx <= kVarTol * tx || ry <= kVarTol * ty) return 0.0;
-      double rxy = 0.0;
-      for (int u = 0; u < nD; ++u) rxy += xr[u] * yr[u];
-      return clip_r(rxy / std::sqrt(rx * ry));
-    }
-
+      return frames;
+    };
     const double* ex = res.data() + res_off[ci];
     const double* ey = res.data() + res_off[cj];
     double exx = ss_res[ci], eyy = ss_res[cj], exy = 0.0;
     for (int u = 0; u < nU; ++u) exy += ex[u] * ey[u];
     double tx = ss_tot[ci], ty = ss_tot[cj];
     if (f > 0) {
-      const double* xf = xfill.data() + res_off[ci];
-      const double* yf = xfill.data() + res_off[cj];
-      for (int s2 = 0; s2 < f; ++s2) {
-        tx -= xf[F[s2]] * xf[F[s2]];
-        ty -= yf[F[s2]] * yf[F[s2]];
-      }
-      // G = I - P[F, F] (P = B0 B0'), the Gram matrix of the projected
-      // indicators; their inner products with a stored residual are the
-      // residual's values at F. Cholesky, skipping dependent indicators
-      // (their direction is already removed).
+      // Let B be the basis on all frames in use (orthonormal columns) and e a
+      // stored residual (B'e = 0). On the kept frames K the residual of the
+      // weighted series on span(B_K) is the residual of e_K on span(B_K),
+      // because the two differ by an element of that span. With
+      // h = B_K' e_K = -sum_{t in F} b_t e_t and G = B_K' B_K
+      // = I - sum_{t in F} b_t b_t', its sum of squares is
+      // ||e_K||^2 - h' G^{-1} h, and likewise for the cross product.
       const int nb = nb0[k];
       const double* B = B0[k].data();
-      std::vector<double> L(static_cast<size_t>(f) * f, 0.0);
-      std::vector<char> skip(f, 0);
-      std::vector<double> zx(f, 0.0), zy(f, 0.0);
-      auto G = [&](int a1, int a2) -> double {
-        double pv = 0.0;
-        for (int bcol = 0; bcol < nb; ++bcol)
-          pv += B[static_cast<size_t>(bcol) * nU + F[a1]] * B[static_cast<size_t>(bcol) * nU + F[a2]];
-        return (a1 == a2 ? 1.0 : 0.0) - pv;
-      };
-      for (int j = 0; j < f; ++j) {
-        double d = G(j, j);
-        for (int q = 0; q < j; ++q) if (!skip[q]) d -= L[j * f + q] * L[j * f + q];
-        if (d <= 1e-10) { skip[j] = 1; continue; }
-        double ljj = std::sqrt(d);
-        L[j * f + j] = ljj;
-        for (int i2 = j + 1; i2 < f; ++i2) {
-          double v = G(i2, j);
-          for (int q = 0; q < j; ++q) if (!skip[q]) v -= L[i2 * f + q] * L[j * f + q];
-          L[i2 * f + j] = v / ljj;
+      std::vector<double> G(static_cast<size_t>(nb) * nb, 0.0), hx(nb, 0.0), hy(nb, 0.0);
+      for (int b1 = 0; b1 < nb; ++b1) G[static_cast<size_t>(b1) * nb + b1] = 1.0;
+      for (int s2 = 0; s2 < f; ++s2) {
+        const int u = F[s2];
+        const int t = used[k][u];
+        const double sw = sw_of(k, t);
+        const double vx = value(lin, k, t), vy = value(n_lin, k, t);
+        const double fx = sw * (R_finite(vx) ? vx : vmean[ci]);
+        const double fy = sw * (R_finite(vy) ? vy : vmean[cj]);
+        tx -= fx * fx;
+        ty -= fy * fy;
+        const double rx = ex[u], ry = ey[u];
+        exx -= rx * rx;
+        eyy -= ry * ry;
+        exy -= rx * ry;
+        for (int b1 = 0; b1 < nb; ++b1) {
+          const double q1 = B[static_cast<size_t>(b1) * nU + u];
+          hx[b1] -= q1 * rx;
+          hy[b1] -= q1 * ry;
+          for (int b2 = 0; b2 <= b1; ++b2)
+            G[static_cast<size_t>(b1) * nb + b2] -= q1 * B[static_cast<size_t>(b2) * nU + u];
         }
-        double ax = ex[F[j]], ay = ey[F[j]];
+      }
+      // Cholesky G = L L'. A small pivot means the deleted frames carry most
+      // of a regressor (for example a spike confound on a deleted frame): G is
+      // ill-conditioned, so recompute exactly.
+      for (int j = 0; j < nb; ++j) {
+        double d = G[static_cast<size_t>(j) * nb + j];
+        for (int q = 0; q < j; ++q) d -= G[static_cast<size_t>(j) * nb + q] * G[static_cast<size_t>(j) * nb + q];
+        if (!(d > kPivot)) return rebuild_r(k, kept_frames(), lin, n_lin);
+        const double ljj = std::sqrt(d);
+        G[static_cast<size_t>(j) * nb + j] = ljj;
+        for (int i2 = j + 1; i2 < nb; ++i2) {
+          double v = G[static_cast<size_t>(i2) * nb + j];
+          for (int q = 0; q < j; ++q) v -= G[static_cast<size_t>(i2) * nb + q] * G[static_cast<size_t>(j) * nb + q];
+          G[static_cast<size_t>(i2) * nb + j] = v / ljj;
+        }
+        double ax = hx[j], ay = hy[j];
         for (int q = 0; q < j; ++q) {
-          if (skip[q]) continue;
-          ax -= L[j * f + q] * zx[q];
-          ay -= L[j * f + q] * zy[q];
+          ax -= G[static_cast<size_t>(j) * nb + q] * hx[q];
+          ay -= G[static_cast<size_t>(j) * nb + q] * hy[q];
         }
-        zx[j] = ax / ljj;
-        zy[j] = ay / ljj;
-        exx -= zx[j] * zx[j];
-        eyy -= zy[j] * zy[j];
-        exy -= zx[j] * zy[j];
+        hx[j] = ax / ljj;  // now L^{-1} h
+        hy[j] = ay / ljj;
+        exx -= hx[j] * hx[j];
+        eyy -= hy[j] * hy[j];
+        exy -= hx[j] * hy[j];
+      }
+      // The correction removed most of a residual (large values on the
+      // deleted frames): too few digits are left, so recompute exactly.
+      if (exx < kCancel * ss_res[ci] || eyy < kCancel * ss_res[cj]) {
+        return rebuild_r(k, kept_frames(), lin, n_lin);
       }
     }
     if (exx <= kVarTol * tx || eyy <= kVarTol * ty) return 0.0;

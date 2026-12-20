@@ -199,7 +199,9 @@ earlier versions returned.
   correlations into 0). A non-finite value in a frame with positive weight
   drops that frame from the correlations of pairs involving that voxel, the
   rule the unweighted path already used; before, it made those correlations
-  0. Run pooling still weights each run by its length, zero-weight frames
+  0. Large values on the dropped frames do not leak into the result: a voxel
+  that is constant on a pair's usable frames gets correlation 0 there, even
+  if it has spikes on the frames where its neighbour is `NA`. Run pooling still weights each run by its length, zero-weight frames
   included. Affected: weighted, confound or robust graphs with a constant or
   near-constant voxel, or with any non-finite value in the data.
 * `cgb_smooth()` and `cgb_smooth_loro()` now stop with an error when the
