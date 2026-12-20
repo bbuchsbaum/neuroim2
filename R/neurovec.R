@@ -23,6 +23,32 @@ NULL
   as.character(volume_labels)
 }
 
+#' Check linear voxel indices against the spatial grid of a 4-D object
+#'
+#' A voxel index outside \code{1..prod(dim(x)[1:3])}, or \code{NA}, is an
+#' error: it does not name a voxel, and decoding it anyway returns the series
+#' of a different one.
+#' @keywords internal
+#' @noRd
+.check_voxel_index <- function(i, x) {
+  if (length(i) == 0L) {
+    return(invisible(i))
+  }
+  nvox <- prod(dim(x)[1:3])
+  if (anyNA(i)) {
+    cli::cli_abort("{.arg i} must hold voxel indices between 1 and {nvox}, not {.val {NA}}.")
+  }
+  rng <- range(i)
+  if (rng[1L] < 1 || rng[2L] > nvox) {
+    bad <- i[i < 1 | i > nvox]
+    cli::cli_abort(c(
+      "{.arg i} must hold voxel indices between 1 and {nvox}.",
+      "x" = "Out of range: {.val {utils::head(bad, 5)}}{if (length(bad) > 5) ', ...' else ''}."
+    ))
+  }
+  invisible(i)
+}
+
 #' @keywords internal
 #' @noRd
 .subset_volume_labels <- function(volume_labels, i) {
@@ -727,6 +753,7 @@ setMethod("series_roi", signature(x="NeuroVec", i="LogicalNeuroVol"),
 setMethod(f="series", signature(x="NeuroVec", i="integer"),
           def=function(x,i,j,k, drop=TRUE) {
             if (missing(j) && missing(k)) {
+              .check_voxel_index(i, x)
               nels <- prod(dim(x)[1:3])
               offsets <- seq(0, dim(x)[4]-1) * nels
               idx <- as.vector(outer(offsets, i, "+"))
@@ -795,6 +822,9 @@ setMethod("series", signature(x="DenseNeuroVec", i="matrix"),
 setMethod(f="series", signature=signature(x="DenseNeuroVec", i="integer"),
           def=function(x,i,j,k,drop=TRUE) {
             if (missing(j) && missing(k)) {
+              # indexToGridCpp() decodes modulo the dimensions, so an index
+              # past the last voxel used to return another voxel's series.
+              .check_voxel_index(i, x)
               g <- indexToGridCpp(i, dim(x)[1:3])
               ret <- callGeneric(x,g)
               if (isTRUE(drop)) base::drop(ret) else ret

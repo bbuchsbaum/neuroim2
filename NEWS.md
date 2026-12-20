@@ -160,6 +160,18 @@
   not in run order gave the right volumes in the wrong order, with the volume
   labels reordered the same way. Requests that were already increasing are
   unaffected. An index that is empty, `NA` or below 1 is now an error.
+* A voxel selector that falls outside the image is now an error instead of
+  returning another voxel's data. `series(x, i)` with a linear index past the
+  last voxel decoded it modulo the dimensions and returned the series of some
+  other voxel (dense, sparse, mapped, file-backed and sequence vectors);
+  `series(x, i, j, k)` and `[i, j, k]` on sparse and clustered volumes wrapped
+  `i = dim + 1` to the first voxel of the next row; and `grid_to_index()` /
+  `coord_to_index()` turned a point outside the grid into a wrapped index, 0,
+  a negative number or an index past the end. A world coordinate outside the
+  field of view (a peak table, say) now stops with a message naming the first
+  such point. `grid_to_index()` also truncates each coordinate on its own: a
+  fractional y or z no longer leaks into x. Code that relied on the silent
+  wrap must now drop or clip points outside the image first.
 
 ## Documentation
 

@@ -1255,6 +1255,9 @@ setMethod(f="[", signature=signature(x = "SparseNeuroVol", i = "numeric", j = "n
             if (missing(k)) {
               k <- seq(1, dim(x)[3])
             }
+            # as the dense volume and base arrays do: a subscript past a
+            # dimension is an error, not the voxel the arithmetic wraps to
+            validate_indices(dim(x), list(i, j, k), c("i", "j", "k"))
 
             nel <- length(i) * length(j) * length(k)
             mind <- cbind(rep(i, length.out=nel), rep(j, each=length(i)), rep(k, each=length(i) * length(j)))

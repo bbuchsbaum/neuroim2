@@ -741,7 +741,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 #' .gridToIndex3D
 #' @keywords internal
 #' @noRd
-.gridToIndex3D <- function(dimensions, voxmat) {
+.gridToIndex3D <- function(dimensions, voxmat, world = NULL) {
   if (length(dimensions) != 3) {
     cli::cli_abort("{.arg dimensions} must have length 3, not {length(dimensions)}.")
   }
@@ -766,11 +766,71 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   # 1e-4 of a voxel is four orders of magnitude finer than any spatial intent a
   # caller could have, so genuinely fractional input (2.6) is untouched and
   # still truncates, matching R's own array-indexing behaviour.
-  near <- abs(voxmat - round(voxmat)) < 1e-4
+  # which(): an NA coordinate is left for the range check below to report
+  near <- which(abs(voxmat - round(voxmat)) < 1e-4)
   voxmat[near] <- round(voxmat[near])
 
-  gridToIndex3DCpp(dimensions, voxmat)
+  if (prod(dimensions) > .Machine$integer.max) {
+    cli::cli_abort("A grid of {.val {dimensions}} voxels is too large for integer linear indices.")
+  }
 
+  # The compiled pass truncates each coordinate toward zero, as R's array
+  # indexing does, and returns NA for a row that is not a voxel of the grid.
+  # Such a row used to be turned into a linear index all the same: x = dim + 1
+  # became x = 1 of the next row, and points further out gave 0, a negative
+  # number or an index past the end.
+  out <- gridToIndex3DCpp(as.integer(dimensions), voxmat)
+  if (anyNA(out)) {
+    .abort_grid_outside(voxmat, dimensions, world = world)
+  }
+  out
+}
+
+#' Report grid coordinates that are not voxels of the grid
+#'
+#' @param vmat one point per row, 1-based grid coordinates
+#' @param dimensions the grid dimensions, one per column of \code{vmat}
+#' @param world optional matrix of the world coordinates the caller was
+#'   given, row for row, so that the message can quote the point as supplied
+#' @keywords internal
+#' @noRd
+.abort_grid_outside <- function(vmat, dimensions, world = NULL) {
+  dims <- as.numeric(dimensions)
+  upper <- rep(dims + 1, each = nrow(vmat))
+  ok <- !is.na(vmat) & vmat >= 1 & vmat < upper
+  bad <- which(rowSums(ok) < ncol(vmat))
+  first <- bad[1L]
+  shown <- if (is.null(world)) vmat else world
+  point <- paste(format(as.numeric(shown[first, ]), trim = TRUE), collapse = ", ")
+  what <- if (is.null(world)) "Grid coordinates" else "Coordinates"
+  cli::cli_abort(c(
+    "{what} fall outside the image.",
+    "x" = "{length(bad)} of {nrow(vmat)} point{?s} {?is/are} outside; the first is row {first}: ({point}).",
+    "i" = "The grid is {paste(dimensions, collapse = ' x ')} voxels."
+  ))
+}
+
+#' Check that every grid coordinate names a voxel of the grid
+#'
+#' Coordinates are judged after truncation toward zero, the rule R's own
+#' array indexing follows: 7.9 on a 7-voxel axis is voxel 7, 0.5 is not a
+#' voxel.
+#'
+#' @keywords internal
+#' @noRd
+.check_grid_inside <- function(vmat, dimensions) {
+  for (d in seq_along(dimensions)) {
+    col <- vmat[, d]
+    if (length(col) == 0L) {
+      next
+    }
+    # one range() pass per column rather than a logical matrix
+    rng <- if (anyNA(col)) c(NA_real_, NA_real_) else range(col)
+    if (is.na(rng[1L]) || rng[1L] < 1 || rng[2L] >= dimensions[d] + 1) {
+      .abort_grid_outside(vmat, dimensions)
+    }
+  }
+  invisible(vmat)
 }
 
 #' .gridToIndex
@@ -781,6 +841,8 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   if (length(dimensions) != ncol(vmat)) {
     cli::cli_abort("length(dimensions) not equal to ncol(vmat): {length(dimensions)} != {ncol(vmat)}.")
   }
+  # gridToIndexCpp() does no range check of its own
+  .check_grid_inside(vmat, dimensions)
 
   gridToIndexCpp(as.integer(dimensions), vmat)
 }

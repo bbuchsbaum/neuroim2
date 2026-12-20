@@ -166,7 +166,20 @@ setMethod("series",
           function(x, i, j, k, ...) {
             sp3 <- space(x@cvol)
             dims <- dim(sp3)
-            
+
+            # Same rule as the `[` method below: truncate toward zero, then
+            # require a voxel of the grid. Without the check the arithmetic
+            # wraps, and i = dim + 1 reads the first voxel of the next row.
+            i <- as.integer(i); j <- as.integer(j); k <- as.integer(k)
+            if (anyNA(i) || anyNA(j) || anyNA(k) ||
+                any(i < 1L | i > dims[1]) || any(j < 1L | j > dims[2]) ||
+                any(k < 1L | k > dims[3])) {
+              cli::cli_abort(c(
+                "Voxel coordinates fall outside the volume.",
+                i = "The volume is {.val {dims}}."
+              ))
+            }
+
             # Convert grid coordinates to linear index
             idx <- ((k-1) * dims[1] * dims[2]) + ((j-1) * dims[1]) + i
             
