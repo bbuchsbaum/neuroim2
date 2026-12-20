@@ -484,7 +484,8 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
             if (split_by_voxel) {
               ind <- split(seq_along(fac), fac)
               out <- do.call(rbind, lapply(names(ind), function(lev) {
-                mat <- series(x, ind[[lev]])
+                # drop = FALSE: a level with one voxel is still time x 1
+                mat <- series(x, ind[[lev]], drop = FALSE)
                 apply(mat, 1, FUN)
               }))
 
@@ -512,7 +513,7 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
             if (split_by_voxel) {
               ind <- split(seq_along(fac), fac)
               out <- do.call(rbind, lapply(names(ind), function(lev) {
-                rowMeans(series(x, ind[[lev]]))
+                rowMeans(series(x, ind[[lev]], drop = FALSE))
               }))
 
               row.names(out) <- levels(fac)

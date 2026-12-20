@@ -44,9 +44,9 @@ test_that("as.array, as.vector and as.dense agree with the array for every Neuro
     expect_equal(as.vector(x), as.vector(fx$ref), info = nm)
     d <- as.dense(x)
     expect_s4_class(d, "DenseNeuroVec")
-    expect_equal(d@.Data, fx$ref, ignore_attr = TRUE, info = nm)
+    expect_equal(d@.Data, fx$ref, check.attributes = FALSE, info = nm)
     expect_equal(trans(space(d)), trans(fx$sp4), info = nm)
-    expect_equal(as(x, "DenseNeuroVec")@.Data, fx$ref, ignore_attr = TRUE, info = nm)
+    expect_equal(as(x, "DenseNeuroVec")@.Data, fx$ref, check.attributes = FALSE, info = nm)
   }
   # labels survive densification of a sparse vector (VEC-18 f)
   sv <- fx$reps$sparse
@@ -150,7 +150,7 @@ test_that("write_vec and as_nifti work for every NeuroVec class (VEC-8, HEALTH-7
     f <- tempfile(fileext = ".nii")
     write_vec(fx$reps[[nm]], f, data_type = "DOUBLE")
     back <- read_vec(f)
-    expect_equal(back@.Data, fx$ref, ignore_attr = TRUE, info = nm)
+    expect_equal(back@.Data, fx$ref, check.attributes = FALSE, info = nm)
     expect_equal(trans(space(back)), trans(fx$sp4), tolerance = 1e-6, info = nm)
     rn <- RNifti::readNifti(f)
     expect_equal(as.vector(rn), as.vector(fx$ref), info = nm)
@@ -236,4 +236,51 @@ test_that("SparseNeuroVol arithmetic, comparison, Math and summaries match the d
   expect_equal(length(sa), length(a))
   expect_equal(length(sa), length(da))
   expect_equal(plain(is.na(sa)), is.na(a))
+})
+
+test_that("one-voxel selections give time x 1 for every NeuroVec class (U9, VEC-10, PERF-6)", {
+  fx <- .audit_fixture()
+  M <- matrix(fx$ref, prod(dim(fx$ref)[1:3]), dim(fx$ref)[4])
+  v <- which(fx$mask_arr)[2]
+  g <- arrayInd(v, dim(fx$mask_arr))
+  one <- array(FALSE, dim(fx$mask_arr)); one[v] <- TRUE
+  one <- LogicalNeuroVol(one, fx$sp3)
+  want <- t(M[v, , drop = FALSE])        # time x 1
+  # a factor with a one-voxel level and an unused level
+  fac <- factor(rep("rest", length(fx$mask_arr)), levels = c("solo", "rest", "none"))
+  fac[v] <- "solo"
+  want_mean <- rbind(solo = M[v, ], rest = colMeans(M[-v, , drop = FALSE]),
+                     none = rep(NaN, ncol(M)))
+  want_max <- rbind(solo = M[v, ], rest = apply(M[-v, , drop = FALSE], 2, max),
+                    none = rep(-Inf, ncol(M)))
+  ids <- rep(1:2, length.out = sum(fx$mask_arr))
+  ids[2] <- 3L                           # voxel v alone in cluster 3
+  cv <- ClusteredNeuroVol(fx$mask, ids)
+  for (nm in names(fx$reps)) {
+    x <- fx$reps[[nm]]
+    expect_equal(series(x, g), want, info = nm)
+    expect_equal(series(x, ROICoords(g)), want, info = nm)
+    expect_equal(series(x, one), want, info = nm)
+    expect_equal(series(x, g[1], g[2], g[3], drop = FALSE), want, check.attributes = FALSE, info = nm)
+    expect_equal(series(x, as.numeric(v), drop = FALSE), want, info = nm)
+    expect_equal(series(x, v), as.vector(want), info = nm)
+    for (r in list(series_roi(x, g), series_roi(x, v), series_roi(x, ROICoords(g)))) {
+      expect_s4_class(r, "ROIVec")
+      expect_equal(unclass(as.matrix(r)), want, check.attributes = FALSE, info = nm)
+    }
+    sc <- split_clusters(x, cv)
+    expect_equal(unclass(as.matrix(sc[[3]])), want, check.attributes = FALSE, info = nm)
+    expect_equal(split_reduce(x, fac), want_mean, info = nm)
+    expect_equal(suppressWarnings(split_reduce(x, fac, max)), want_max, info = nm)
+  }
+})
+
+test_that("a single time point does not break series() on a coordinate matrix (VEC-10)", {
+  sp4 <- NeuroSpace(c(3L, 3L, 3L, 1L), c(1, 1, 1))
+  arr <- array(seq_len(27), c(3, 3, 3, 1))
+  f <- tempfile(fileext = ".nii")
+  write_vec(DenseNeuroVec(arr, sp4), f, data_type = "DOUBLE")
+  for (x in list(DenseNeuroVec(arr, sp4), MappedNeuroVec(f), FileBackedNeuroVec(f))) {
+    expect_equal(series(x, matrix(c(2, 3, 1), 1)), matrix(arr[2, 3, 1, 1], 1, 1))
+  }
 })

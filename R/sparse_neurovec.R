@@ -265,18 +265,19 @@ setMethod("series", signature(x="AbstractSparseNeuroVec", i="ROICoords"),
 setMethod(f="series", signature=signature(x="AbstractSparseNeuroVec", i="matrix"),
          def=function(x,i) {
            idx <- grid_to_index(x@mask, i)
-           callGeneric(x,idx)
+           # A coordinate matrix always gives time x voxels, one voxel too.
+           series(x, as.integer(idx), drop = FALSE)
          })
 
 
 #' @export
 #' @rdname series-methods
 setMethod("series", signature(x="AbstractSparseNeuroVec", i="numeric"),
-          def=function(x,i, j, k) {
+          def=function(x,i, j, k, drop = TRUE) {
             if (missing(j) && missing(k)) {
-              callGeneric(x, as.integer(i))
+              callGeneric(x, as.integer(i), drop = drop)
             } else {
-              callGeneric(x, as.integer(i), as.integer(j), as.integer(k))
+              callGeneric(x, as.integer(i), as.integer(j), as.integer(k), drop = drop)
             }
           })
 

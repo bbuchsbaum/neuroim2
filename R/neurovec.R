@@ -691,7 +691,7 @@ setMethod("series", signature(x="NeuroVec", i="matrix"),
 			}
 
 		  d4 <- dim(x)[4]
-		  expanded <- i[rep(1:nrow(i), each=d4),]
+		  expanded <- i[rep(seq_len(nrow(i)), each=d4), , drop = FALSE]
 		  expanded <- cbind(expanded, 1:d4)
 	    vec <- x[expanded]
 	    matrix(vec, d4, nrow(i))
@@ -780,7 +780,7 @@ setMethod(f="series", signature(x="NeuroVec", i="integer"),
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
               ret <- x[i,j,k,]
-              if (isTRUE(drop)) base::drop(ret) else ret
+              if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
             }
           })
 
@@ -847,7 +847,7 @@ setMethod(f="series", signature=signature(x="DenseNeuroVec", i="integer"),
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
               ret <- x[i,j,k,]
-              if (isTRUE(drop)) base::drop(ret) else ret
+              if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
             }
           })
 
@@ -860,7 +860,7 @@ setMethod("series", signature(x="NeuroVec", i="numeric"),
 		  if (missing(j) && missing(k)) {
 			  callGeneric(x,as.integer(i), drop=drop)
 		  } else {
-		    callGeneric(x,as.integer(i), as.integer(j), as.integer(k))
+		    callGeneric(x,as.integer(i), as.integer(j), as.integer(k), drop=drop)
 		  }
 		})
 
@@ -883,7 +883,7 @@ setMethod("series_roi", signature(x="NeuroVec", i="numeric"),
                 cli::cli_abort("When providing {.arg j} and {.arg k}, {.arg i}, {.arg j}, and {.arg k} must each be length 1.")
               }
               ret <- x[i,j,k,]
-              if (isTRUE(drop)) base::drop(ret) else ret
+              if (isTRUE(drop)) base::drop(ret) else matrix(ret, ncol = 1L)
 
             }
 

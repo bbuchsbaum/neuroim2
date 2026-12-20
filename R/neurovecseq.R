@@ -339,15 +339,11 @@ setMethod("series", signature(x="NeuroVecSeq", i="integer"),
               if (length(i) == 1 && length(j) == 1 && length(k) == 1) {
 
                 ts_list <- lapply(x@vecs, function(v) {
-                  m <- series(v, i, j, k)
-                  m
+                  series(v, i, j, k, drop = TRUE)
                 })
-                #out <- do.call(rbind, ts_list)
                 out <- unlist(ts_list)
-                if (drop) {
-                  out
-                } else {
-                  as.matrix(out)
+                if (!drop) {
+                  out <- matrix(out, ncol = 1L)
                 }
                 return(out)
               } else {
