@@ -200,6 +200,12 @@
   round-trip in their own type. With an explicit integer `data_type`,
   non-finite values are still stored as 0 (no integer code exists for
   them), but now with a warning that says how many.
+* Arithmetic between two `SparseNeuroVec` objects keeps every voxel of the
+  union of their masks. A voxel with an `NA` or `NaN` at any time point (a
+  0/0 in a ratio, say) was dropped from the result, so its finite values at
+  every other time point became zeros; a voxel that came out zero at every
+  time point was dropped too, which made `x - x` an error and broke `concat()`
+  with an operand. Results now equal the dense computation on the union mask.
 
 ## Documentation
 
