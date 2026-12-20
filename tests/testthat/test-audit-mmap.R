@@ -228,3 +228,44 @@ test_that("PERF-5: as.matrix() of a MappedNeuroVec equals the dense read", {
   ref <- as.matrix(read_vec(f))
   expect_identical(as.matrix(MappedNeuroVec(f)), ref)
 })
+
+test_that("review: mapped INT data keeps INT_MIN (an int32 map has no NA)", {
+  x <- array(c(-2^31, 2^31 - 1, 0, -1, 5, -2^31), c(3, 2, 1, 2))
+  f <- tempfile(fileext = ".nii")
+  aw_write_nifti(f, x, "INT")
+  ref <- as.matrix(read_vec(f))
+  expect_equal(as.numeric(ref), as.numeric(x))
+  mv <- suppressMessages(read_vec(f, mode = "mmap"))
+  expect_identical(as.matrix(mv), ref)
+  expect_identical(linear_access(mv, 1:6), as.numeric(x)[1:6])
+  meta <- FileBackedNeuroVec(f)@meta
+  expect_identical(neuroim2:::read_mapped_data(meta, c(1, 4, 6)), c(-2^31, -1, -2^31))
+})
+
+test_that("review: the inflated copy behind read_vec(<.nii.gz>, mode = 'mmap') is removed with the object", {
+  sp <- NeuroSpace(c(4, 4, 2, 3))
+  f <- tempfile(fileext = ".nii.gz")
+  write_vec(DenseNeuroVec(array(1, dim(sp)), sp), f, data_type = "FLOAT")
+  mv <- suppressWarnings(suppressMessages(read_vec(f, mode = "mmap")))
+  inflated <- names(get("filedesc", envir = mv@filemap))
+  expect_true(file.exists(inflated))
+  expect_true(all(as.matrix(mv) == 1))
+  rm(mv)
+  invisible(gc())
+  invisible(gc())
+  expect_false(file.exists(inflated))
+})
+
+test_that("review: compiled gathers reject bad offsets and fractional positions", {
+  f <- tempfile(fileext = ".nii")
+  aw_write_nifti(f, array(1, c(2, 2, 2, 2)), "FLOAT")
+  rd_el <- neuroim2:::nifti_read_elements_cpp
+  rd_mk <- neuroim2:::nifti_read_volumes_masked_cpp
+  expect_error(rd_el(f, -1, c(0, 1), 16L, FALSE, FALSE), "offset")
+  expect_error(rd_el(f, NaN, c(0, 1), 16L, FALSE, FALSE), "offset")
+  expect_error(rd_el(f, 352, c(0, 1.5), 16L, FALSE, FALSE), "whole")
+  expect_error(rd_mk(f, -1, 8, c(1, 2), 1:2, 16L, FALSE, FALSE), "offset")
+  expect_error(rd_mk(f, Inf, 8, c(1, 2), 1:2, 16L, FALSE, FALSE), "offset")
+  expect_error(rd_mk(f, 352, 8, c(1, 1.5), 1:2, 16L, FALSE, FALSE), "whole")
+  expect_equal(rd_el(f, 352, c(0, 15), 16L, FALSE, FALSE), c(1, 1))
+})

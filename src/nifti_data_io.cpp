@@ -188,6 +188,30 @@ static std::string expand_path(const std::string& path) {
   return std::string(R_ExpandFileName(path.c_str()));
 }
 
+// Absolute seeks that do not wrap past 2 GB. On Windows (mingw) off_t and
+// z_off_t are 32-bit longs unless large-file support is switched on, so a
+// cast would silently wrap a late volume's offset; use the 64-bit calls where
+// they exist and refuse an offset the type cannot hold otherwise.
+static bool file_seek_abs(FILE* f, double offset) {
+#ifdef _WIN32
+  if (offset > 9007199254740992.0) return false;
+  return _fseeki64(f, (long long) offset, SEEK_SET) == 0;
+#else
+  if (offset > (double) std::numeric_limits<off_t>::max()) return false;
+  return fseeko(f, (off_t) offset, SEEK_SET) == 0;
+#endif
+}
+
+static bool gz_seek_abs(gzFile g, double offset) {
+#if defined(_WIN32) && defined(_LARGEFILE64_SOURCE) && defined(ZLIB_VERNUM) && ZLIB_VERNUM >= 0x1240
+  if (offset > 9007199254740992.0) return false;
+  return gzseek64(g, (z_off64_t) offset, SEEK_SET) >= 0;
+#else
+  if (offset > (double) std::numeric_limits<z_off_t>::max()) return false;
+  return gzseek(g, (z_off_t) offset, SEEK_SET) >= 0;
+#endif
+}
+
 // A file handle that reads either a plain or a gzipped stream.
 namespace {
 struct InStream {
@@ -206,8 +230,8 @@ struct InStream {
   // Advance to a byte offset. gzseek decompresses up to that point, which is
   // unavoidable for a gzip stream and is what the R path did too.
   bool seek(double offset) {
-    if (gz) return gzseek(gz, (z_off_t) offset, SEEK_SET) >= 0;
-    return fseeko(raw, (off_t) offset, SEEK_SET) == 0;
+    if (gz) return gz_seek_abs(gz, offset);
+    return file_seek_abs(raw, offset);
   }
   size_t read(void* buf, size_t nbytes) {
     if (gz) {
@@ -251,7 +275,7 @@ NumericVector nifti_read_data_cpp(std::string path, double offset, double n,
   InStream in;
   if (!in.open(path, gzipped)) stop("cannot open '%s' for reading", path.c_str());
   if (!in.seek(offset))
-    stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims",
+    stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims, or the offset is beyond what this build can seek to",
          offset, path.c_str());
 
   const size_t CHUNK = 1u << 20;  // elements
@@ -408,7 +432,7 @@ NumericMatrix nifti_read_volumes_cpp(std::string path, double offset, double nel
     double vol_off = offset + (idx - 1.0) * nels * width;
     if (vol_off != expect_pos) {
       if (!in.seek(vol_off))
-        stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims",
+        stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims, or the offset is beyond what this build can seek to",
              vol_off, path.c_str());
     }
     R_xlen_t done = 0;
@@ -474,7 +498,9 @@ NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, dou
                                             int dtype_code, bool swap, bool gzipped) {
   int width = dtype_width(dtype_code);
   if (width == 0) stop("nifti_read_volumes_masked_cpp: unhandled datatype code %d", dtype_code);
-  if (!R_FINITE(nels) || nels < 1) stop("'nels' must be a positive finite count");
+  if (!R_FINITE(offset) || offset < 0) stop("'offset' must be a non-negative finite byte offset");
+  if (!R_FINITE(nels) || nels < 1 || nels != std::floor(nels))
+    stop("'nels' must be a positive whole-number count");
   const R_xlen_t V = vols.size(), NR = rows.size();
   for (R_xlen_t j = 0; j < NR; ++j)
     if (rows[j] == NA_INTEGER || rows[j] < 1 || (double) rows[j] > nels)
@@ -483,7 +509,8 @@ NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, dou
     stop("requested block exceeds R's vector limit");
   std::vector<R_xlen_t> order((size_t) V);
   for (R_xlen_t v = 0; v < V; ++v) {
-    if (!R_FINITE(vols[v]) || vols[v] < 1) stop("volume indices must be finite and >= 1");
+    if (!R_FINITE(vols[v]) || vols[v] < 1 || vols[v] != std::floor(vols[v]))
+      stop("volume indices must be finite whole numbers >= 1");
     order[(size_t) v] = v;
   }
   NumericMatrix out(V, NR);
@@ -517,7 +544,7 @@ NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, dou
     const double vol_off = offset + ((vols[v] - 1.0) * nels + (double) (lo - 1)) * width;
     if (vol_off != expect_pos && !in.seek(vol_off)) {
       in.close();
-      stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims",
+      stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims, or the offset is beyond what this build can seek to",
            vol_off, path.c_str());
     }
     if (read_fully(in, buf.data(), want_bytes) < want_bytes) {
@@ -554,12 +581,14 @@ NumericVector nifti_read_elements_cpp(std::string path, double offset, NumericVe
                                       int dtype_code, bool swap, bool gzipped) {
   int width = dtype_width(dtype_code);
   if (width == 0) stop("nifti_read_elements_cpp: unhandled datatype code %d", dtype_code);
+  if (!R_FINITE(offset) || offset < 0) stop("'offset' must be a non-negative finite byte offset");
   const R_xlen_t N = elems.size();
   NumericVector out(N);
   if (N == 0) return out;
   std::vector<R_xlen_t> order((size_t) N);
   for (R_xlen_t k = 0; k < N; ++k) {
-    if (!R_FINITE(elems[k]) || elems[k] < 0) stop("element positions must be finite and >= 0");
+    if (!R_FINITE(elems[k]) || elems[k] < 0 || elems[k] != std::floor(elems[k]))
+      stop("element positions must be finite whole numbers >= 0");
     order[(size_t) k] = k;
   }
   // Requests from x[...] and series() usually arrive sorted already.
@@ -597,7 +626,7 @@ NumericVector nifti_read_elements_cpp(std::string path, double offset, NumericVe
     const double pos = offset + start * width;
     if (pos != expect_pos && !in.seek(pos)) {
       in.close();
-      stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims",
+      stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims, or the offset is beyond what this build can seek to",
            pos, path.c_str());
     }
     if (read_fully(in, buf.data(), want_bytes) < want_bytes) {

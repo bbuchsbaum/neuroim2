@@ -248,7 +248,7 @@ setMethod(f = "load_data",
 #' @keywords internal
 #' @noRd
 .mapped_decode <- function(x, vals, volumes) {
-  vals <- as.numeric(vals)
+  vals <- .mmap_as_double(vals)
   if (all(x@slope == 1) && all(x@intercept == 0)) return(vals)
   if (length(x@slope) == 1L && length(x@intercept) == 1L) {
     return(vals * x@slope + x@intercept)

@@ -1430,7 +1430,9 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="factor"),
 #' @export
 #' @note
 #' * Memory-mapping (\code{mode = "mmap"}) a gzipped file first inflates it to
-#'   a new temporary file. A file whose byte order differs from the machine's,
+#'   a new temporary file in \code{tempdir()}, which needs as much free space
+#'   as the uncompressed image; the file is deleted when the returned object is
+#'   garbage collected, or when R exits. A file whose byte order differs from the machine's,
 #'   or whose data type is 64-bit integer or unsigned 32-bit, cannot be mapped
 #'   and is refused with an error; read it with \code{"normal"} or
 #'   \code{"filebacked"}.
@@ -1508,7 +1510,14 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
         oname <- tempfile(pattern = "neuroim2-mmap-", fileext = ".nii")
         .gunzip_to(fname, oname)
         warning(paste("uncompressing gzipped file", fname, "to temporary file", oname, "for mem-mapping"))
-        out[[i]] <- load_data(MappedNeuroVecSource(oname))
+        out[[i]] <- tryCatch(load_data(MappedNeuroVecSource(oname)),
+                             error = function(e) {
+                               unlink(oname)
+                               stop(e)
+                             })
+        # The inflated copy lives as long as its mapping: remove it when the
+        # handle is garbage collected, or when R exits.
+        .remove_with_handle(out[[i]]@filemap, oname)
       } else {
         message("loading ", fname, " as mmaped file ")
         out[[i]] <- load_data(MappedNeuroVecSource(fname))

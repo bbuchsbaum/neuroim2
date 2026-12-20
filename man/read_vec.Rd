@@ -107,7 +107,9 @@ dimensions must match.
 }
 \note{
 * Memory-mapping (\code{mode = "mmap"}) a gzipped file first inflates it to
-  a new temporary file. A file whose byte order differs from the machine's,
+  a new temporary file in \code{tempdir()}, which needs as much free space
+  as the uncompressed image; the file is deleted when the returned object is
+  garbage collected, or when R exits. A file whose byte order differs from the machine's,
   or whose data type is 64-bit integer or unsigned 32-bit, cannot be mapped
   and is refused with an error; read it with \code{"normal"} or
   \code{"filebacked"}.

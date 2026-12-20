@@ -94,6 +94,18 @@
   list(map = map, offset = 0)
 }
 
+#' Delete `path` when the mmap handle `handle` is garbage collected or R exits.
+#' @keywords internal
+#' @noRd
+.remove_with_handle <- function(handle, path) {
+  force(path)
+  reg.finalizer(handle, function(e) {
+    try(mmap::munmap(e), silent = TRUE)
+    unlink(path)
+  }, onexit = TRUE)
+  invisible(handle)
+}
+
 #' Is this mmap handle still mapped? A handle restored by readRDS() or sent to
 #' another process keeps its fields but has a NULL pointer.
 #' @keywords internal
@@ -177,7 +189,21 @@ ensure_writer_seekable <- function(con, byte_offset) {
 .read_mmap <- function(meta, idx) {
   m <- .mmap_open(meta)
   on.exit(mmap::munmap(m$map), add = TRUE)
-  as.numeric(if (m$offset == 0) m$map[idx] else m$map[idx + m$offset])
+  .mmap_as_double(if (m$offset == 0) m$map[idx] else m$map[idx + m$offset])
+}
+
+#' Mapped values as double.
+#'
+#' The mmap package returns R integers for the integer modes, and R's integer
+#' NA is the bit pattern of INT_MIN. Only an int32 map can produce it, and an
+#' int32 voxel has no NA, so NA here is a stored -2147483648.
+#' @keywords internal
+#' @noRd
+.mmap_as_double <- function(vals) {
+  if (!is.integer(vals)) return(as.numeric(vals))
+  out <- as.numeric(vals)
+  if (anyNA(vals)) out[is.na(vals)] <- -2147483648
+  out
 }
 
 ## -------------------------------------------------------------------------
