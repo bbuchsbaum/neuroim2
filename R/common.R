@@ -586,11 +586,31 @@ setMethod(f="split_scale", signature=signature(x = "DenseNeuroVec", f="factor", 
 #' @rdname split_scale-methods
 setMethod(f="split_scale", signature=signature(x = "DenseNeuroVec", f="factor", center="logical", scale="logical"),
           def=function(x, f, center, scale) {
-            m <- callGeneric(t(as.matrix(x)), f, center, scale)
-            # m is time x voxels. Hand the constructor voxels x time: it
-            # only transposes when it can tell from the shape, so a square
-            # matrix (as many voxels as volumes) came back transposed.
-            NeuroVec(t(m), space(x))
+            M <- as.matrix(x)                  # voxels x time
+            if (length(f) != ncol(M)) {
+              stop(paste("x must be same length as split variable"))
+            }
+            # The arithmetic of base::scale() per level, done row-wise on the
+            # voxels x time view: statistics over the non-missing values,
+            # centre before scale, root-mean-square when not centred, and
+            # x / 0 for a constant voxel. Transposing to time x voxels and
+            # calling base::scale() (apply() over every voxel) took 12x as
+            # long (audit 2026-12-20, PERF-4).
+            out <- matrix(0, nrow(M), ncol(M))
+            for (keep in split(seq_along(f), f)) {
+              if (length(keep) == 0L) next
+              X <- M[, keep, drop = FALSE]
+              if (center) X <- X - rowMeans(X, na.rm = TRUE)
+              if (scale) {
+                n <- if (anyNA(X)) rowSums(!is.na(X)) else length(keep)
+                X <- X / sqrt(rowSums(X * X, na.rm = TRUE) / pmax(1L, n - 1L))
+              }
+              out[, keep] <- X
+            }
+            # Hand the constructor voxels x time: it only transposes when it
+            # can tell from the shape, so a square matrix (as many voxels as
+            # volumes) came back transposed.
+            NeuroVec(out, space(x))
           })
 
 

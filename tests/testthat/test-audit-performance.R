@@ -121,3 +121,41 @@ test_that("gaussian_blur() of integer-stored data equals that of the same data a
     as.array(neuroim2:::gaussian_blur_sep_cpp(ai + 0, integer(0), 2L, 2, c(2, 2, 3), TRUE, TRUE)))
   expect_true(all(is.finite(as.array(out_d))))
 })
+
+# ---------------------------------------------------------------------------
+# PERF-4: split_scale(<DenseNeuroVec>) transposed the image and ran
+# base::scale() (apply() over every voxel) per level.
+# ---------------------------------------------------------------------------
+
+ref_split_scale <- function(vec, f, center, scale) {
+  M <- t(as.matrix(vec))                       # time x voxels
+  out <- matrix(0, nrow(M), ncol(M))
+  for (keep in split(seq_along(f), f)) {
+    if (length(keep)) out[keep, ] <- base::scale(M[keep, , drop = FALSE], center, scale)
+  }
+  t(out)                                       # voxels x time
+}
+
+test_that("split_scale(<DenseNeuroVec>) equals per-level base::scale()", {
+  set.seed(7)
+  d <- c(4L, 3L, 2L, 11L)
+  a <- array(stats::rnorm(prod(d), 5, 3), d)
+  a[1, 1, 1, ] <- 2                            # constant voxel: 0/0
+  a[2, 1, 1, 3] <- NA                          # one missing value
+  a[3, 1, 1, c(1, 2, 4, 8)] <- NA              # a level reduced to one value
+  a[4, 1, 1, 5] <- Inf                         # Inf - Inf in the centring
+  a[1, 2, 1, c(1, 2, 4, 8, 3, 5, 6, 7, 9, 10, 11)] <- NA   # all missing
+  vec <- DenseNeuroVec(a, NeuroSpace(d))
+  facs <- list(
+    factor(rep(1:3, length.out = 11)),
+    factor(c(rep("a", 5), rep("b", 6)), levels = c("a", "b", "unused")),
+    factor(c(1, 1, 2, 2, 2, NA, 3, 3, 3, 3, 4))              # NA, one-volume level
+  )
+  for (f in facs) for (ce in c(TRUE, FALSE)) for (sc in c(TRUE, FALSE)) {
+    got <- split_scale(vec, f, ce, sc)
+    expect_s4_class(got, "DenseNeuroVec")
+    expect_identical(unname(as.matrix(got)), ref_split_scale(vec, f, ce, sc))
+  }
+  expect_identical(split_scale(vec, facs[[1]]), split_scale(vec, facs[[1]], TRUE, TRUE))
+  expect_identical(split_scale(vec, facs[[1]], FALSE), split_scale(vec, facs[[1]], FALSE, TRUE))
+})
