@@ -283,6 +283,35 @@
   the cluster-count check. Negative voxels now become `FALSE`, and an `NA`
   voxel stays `NA` in the mask.
 
+## Faster, with the same results
+
+From the 2026-12-20 performance audit. Times are CPU on an optimised build.
+Results are identical to before, except `centroid()` of a `NeuroSpace` and
+`grid_to_coord()` / `coord_to_grid()` on oblique affines, which are equal to
+within floating-point rounding (about 1e-15 relative), because the
+arithmetic is grouped differently.
+
+* `conn_comp()` with its default `local_maxima = TRUE` no longer compares
+  every voxel of a plateau (a binary mask, a label image) with every voxel
+  near it: 4.2 s to 0.18 s for a 128 x 128 x 90 mask, and minutes to seconds
+  at 1 mm.
+* `laplace_enhance()` no longer builds its weight matrices: peak memory for
+  65,536 voxels falls from 2.5 GB to the size of R itself, so a whole volume
+  no longer needs tens of gigabytes. It is also slightly faster.
+* `split_scale()` on a `DenseNeuroVec`: 1.35 s to 0.12 s and 1.9 GB to
+  0.77 GB allocated (64 x 64 x 40 x 100, four runs).
+* `mean()` of a `DenseNeuroVec`, `gaussian_blur()` and the first `series()`
+  call on an image no longer copy the whole image (250 MB less for a
+  64 x 64 x 40 x 200 image).
+* `SparseNeuroVec()` from a 4-D array (5x), `vectors()` (9x dense, 24x
+  sparse), sparse-plus-sparse arithmetic on one mask (4.5x), `sparse[,,,t]`
+  (3x, 10x less memory), `show()` of a `DenseNeuroVol` (6.6x, no
+  volume-sized allocation), `centroids()` of a `ClusteredNeuroVol` (20x at
+  1,000 clusters), `centroid()` of a `NeuroSpace` (constant time instead of
+  enumerating every voxel, or every element of a 4-D grid), and the
+  coordinate conversions `index_to_grid()` (5x), `grid_to_index()` (14x),
+  `grid_to_coord()` and `coord_to_grid()` (2x, half the memory).
+
 ## Documentation
 
 * Vignettes now describe lossless `as_canonical()` reorientation and the

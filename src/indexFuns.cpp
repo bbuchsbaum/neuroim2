@@ -4,6 +4,7 @@
 #  pragma clang diagnostic ignored "-Wunknown-warning-option"
 #endif
 #include <Rcpp.h>
+#include <cmath>
 #if defined(__clang__)
 #  pragma clang diagnostic pop
 #endif
@@ -90,8 +91,10 @@ namespace indexfuns {
                      i + 1, v, (double) total);
             }
             int wh1 = v-1;
-            int tmp = 1 + wh1 % array_dim(0);
-            IntegerVector wh = IntegerVector(rank, tmp);
+            // Written straight into the result: an IntegerVector per index
+            // made this 10x slower than arrayInd() (audit 2026-12-20,
+            // SPACES-14).
+            omat(i, 0) = 1 + wh1 % array_dim(0);
             if (rank >= 2) {
                 // int64: the running product of dimensions overflows int for
                 // volumes past ~2^31 voxels, and once it wraps to 0 the division
@@ -100,10 +103,9 @@ namespace indexfuns {
                 for (int j = 1; j < rank; j++) {
                     denom = denom * (int64_t) array_dim(j-1);
                     int64_t nextd1 = (int64_t) wh1 / denom;
-                    wh(j) = (int)(1 + nextd1 % (int64_t) array_dim(j));
+                    omat(i, j) = (int)(1 + nextd1 % (int64_t) array_dim(j));
                 }
             }
-            omat.row(i) = wh;
         }
         return omat;
     }
@@ -122,10 +124,18 @@ namespace indexfuns {
         const int n = voxmat.nrow();
         IntegerVector out = IntegerVector(n);
 
+        // A coordinate within 1e-4 of an integer is snapped to it before it
+        // is truncated (see .gridToIndex3D() for why). Done here rather than
+        // in R, where it took three full-size temporaries (SPACES-14). NaN
+        // fails the comparison and is left alone.
+        auto snap = [](double v) {
+            const double r = std::nearbyint(v);
+            return std::fabs(v - r) < 1e-4 ? r : v;
+        };
         for (int i=0; i < n; i++) {
-            const double x = voxmat(i,0);
-            const double y = voxmat(i,1);
-            const double z = voxmat(i,2);
+            const double x = snap(voxmat(i,0));
+            const double y = snap(voxmat(i,1));
+            const double z = snap(voxmat(i,2));
             // Written so that NA/NaN fail the test. The upper bound is
             // `< dim + 1` because 7.9 on a 7-voxel axis truncates to 7.
             const bool inside = x >= 1 && x < (double) (d0 + 1) &&

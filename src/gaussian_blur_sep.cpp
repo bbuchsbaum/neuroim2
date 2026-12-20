@@ -185,17 +185,29 @@ double* separable3(const double* src, double* a, double* b,
 
 } // anonymous namespace
 
+// Read-only view of the image argument. A double array is read through
+// REAL_RO(): `x@.Data` on a dense image is an ALTREP wrapper that shares the
+// payload, and the writable pointer an Rcpp NumericVector parameter asks for
+// makes R duplicate the whole image first (audit 2026-12-20, PERF-10). Any
+// other type is coerced exactly as the NumericVector parameter used to.
+static RObject as_double_ro(SEXP x) {
+    if (TYPEOF(x) == REALSXP) return RObject(x);
+    return RObject(NumericVector(x));
+}
+
 // Separable equivalent of gaussian_blur_cpp(). Same arguments, same return: a
 // numeric vector carrying `dim`, blurred at `mask_idx` and zero elsewhere.
 // [[Rcpp::export]]
-NumericVector gaussian_blur_sep_cpp(NumericVector arr, IntegerVector mask_idx,
+NumericVector gaussian_blur_sep_cpp(SEXP arr_in, IntegerVector mask_idx,
                                     int window, double sigma,
                                     NumericVector spacing, bool normalize = true,
                                     bool full_mask = false) {
     // Read the attribute as a bare SEXP: converting a missing dim straight to
     // IntegerVector throws Rcpp's "Not compatible with requested type" instead
     // of saying what is actually wrong.
-    SEXP dim_attr = arr.attr("dim");
+    const RObject arr_keep = as_double_ro(arr_in);
+    SEXP arr = arr_keep;
+    SEXP dim_attr = Rf_getAttrib(arr, R_DimSymbol);
     if (Rf_isNull(dim_attr) || Rf_xlength(dim_attr) != 3)
         stop("gaussian_blur_sep_cpp: 'arr' must have a 3-D dim attribute");
     IntegerVector dims = dim_attr;
@@ -206,14 +218,14 @@ NumericVector gaussian_blur_sep_cpp(NumericVector arr, IntegerVector mask_idx,
     if (spacing.size() < 3) stop("gaussian_blur_sep_cpp: 'spacing' must have 3 elements");
 
     const R_xlen_t nvox = (R_xlen_t) d0 * d1 * d2;
-    if (nvox > arr.size()) stop("gaussian_blur_sep_cpp: 'arr' is shorter than prod(dim)");
+    if (nvox > Rf_xlength(arr)) stop("gaussian_blur_sep_cpp: 'arr' is shorter than prod(dim)");
 
     const std::vector<double> kx = axis_kernel(window, sigma, spacing[0]);
     const std::vector<double> ky = axis_kernel(window, sigma, spacing[1]);
     const std::vector<double> kz = axis_kernel(window, sigma, spacing[2]);
 
     const R_xlen_t nm = mask_idx.size();
-    const double* ap = REAL(arr);
+    const double* ap = REAL_RO(arr);
 
     NumericVector out(nvox);
     out.attr("dim") = dims;
@@ -419,11 +431,13 @@ struct Blur4DWorker : public RcppParallel::Worker {
 // gaussian_blur_sep_cpp() except that `arr` carries a 4-D dim attribute; the
 // return carries the same one.
 // [[Rcpp::export]]
-NumericVector gaussian_blur_sep_4d_cpp(NumericVector arr, IntegerVector mask_idx,
+NumericVector gaussian_blur_sep_4d_cpp(SEXP arr_in, IntegerVector mask_idx,
                                        int window, double sigma,
                                        NumericVector spacing, bool normalize = true,
                                        bool full_mask = false) {
-    SEXP dim_attr = arr.attr("dim");
+    const RObject arr_keep = as_double_ro(arr_in);
+    SEXP arr = arr_keep;
+    SEXP dim_attr = Rf_getAttrib(arr, R_DimSymbol);
     if (Rf_isNull(dim_attr) || Rf_xlength(dim_attr) != 4)
         stop("gaussian_blur_sep_4d_cpp: 'arr' must have a 4-D dim attribute");
     IntegerVector dims = dim_attr;
@@ -438,7 +452,7 @@ NumericVector gaussian_blur_sep_4d_cpp(NumericVector arr, IntegerVector mask_idx
     P.d0 = d0; P.d1 = d1; P.d2 = d2; P.window = window;
     P.nvox = (R_xlen_t) d0 * d1 * d2;
     P.normalize = normalize;
-    if (P.nvox * (R_xlen_t) d3 > arr.size())
+    if (P.nvox * (R_xlen_t) d3 > Rf_xlength(arr))
         stop("gaussian_blur_sep_4d_cpp: 'arr' is shorter than prod(dim)");
 
     P.kx = axis_kernel(window, sigma, spacing[0]);
@@ -486,7 +500,7 @@ NumericVector gaussian_blur_sep_4d_cpp(NumericVector arr, IntegerVector mask_idx
     NumericVector out((R_xlen_t) P.nvox * d3);
     out.attr("dim") = dims;
 
-    Blur4DWorker worker(REAL(arr), REAL(out), P);
+    Blur4DWorker worker(REAL_RO(arr), REAL(out), P);
     RcppParallel::parallelFor(0, (std::size_t) d3, worker);
     return out;
 }

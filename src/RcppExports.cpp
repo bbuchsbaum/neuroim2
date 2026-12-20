@@ -196,36 +196,36 @@ BEGIN_RCPP
 END_RCPP
 }
 // gaussian_blur_sep_cpp
-NumericVector gaussian_blur_sep_cpp(NumericVector arr, IntegerVector mask_idx, int window, double sigma, NumericVector spacing, bool normalize, bool full_mask);
-RcppExport SEXP _neuroim2_gaussian_blur_sep_cpp(SEXP arrSEXP, SEXP mask_idxSEXP, SEXP windowSEXP, SEXP sigmaSEXP, SEXP spacingSEXP, SEXP normalizeSEXP, SEXP full_maskSEXP) {
+NumericVector gaussian_blur_sep_cpp(SEXP arr_in, IntegerVector mask_idx, int window, double sigma, NumericVector spacing, bool normalize, bool full_mask);
+RcppExport SEXP _neuroim2_gaussian_blur_sep_cpp(SEXP arr_inSEXP, SEXP mask_idxSEXP, SEXP windowSEXP, SEXP sigmaSEXP, SEXP spacingSEXP, SEXP normalizeSEXP, SEXP full_maskSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< NumericVector >::type arr(arrSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type arr_in(arr_inSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type mask_idx(mask_idxSEXP);
     Rcpp::traits::input_parameter< int >::type window(windowSEXP);
     Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type spacing(spacingSEXP);
     Rcpp::traits::input_parameter< bool >::type normalize(normalizeSEXP);
     Rcpp::traits::input_parameter< bool >::type full_mask(full_maskSEXP);
-    rcpp_result_gen = Rcpp::wrap(gaussian_blur_sep_cpp(arr, mask_idx, window, sigma, spacing, normalize, full_mask));
+    rcpp_result_gen = Rcpp::wrap(gaussian_blur_sep_cpp(arr_in, mask_idx, window, sigma, spacing, normalize, full_mask));
     return rcpp_result_gen;
 END_RCPP
 }
 // gaussian_blur_sep_4d_cpp
-NumericVector gaussian_blur_sep_4d_cpp(NumericVector arr, IntegerVector mask_idx, int window, double sigma, NumericVector spacing, bool normalize, bool full_mask);
-RcppExport SEXP _neuroim2_gaussian_blur_sep_4d_cpp(SEXP arrSEXP, SEXP mask_idxSEXP, SEXP windowSEXP, SEXP sigmaSEXP, SEXP spacingSEXP, SEXP normalizeSEXP, SEXP full_maskSEXP) {
+NumericVector gaussian_blur_sep_4d_cpp(SEXP arr_in, IntegerVector mask_idx, int window, double sigma, NumericVector spacing, bool normalize, bool full_mask);
+RcppExport SEXP _neuroim2_gaussian_blur_sep_4d_cpp(SEXP arr_inSEXP, SEXP mask_idxSEXP, SEXP windowSEXP, SEXP sigmaSEXP, SEXP spacingSEXP, SEXP normalizeSEXP, SEXP full_maskSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
-    Rcpp::traits::input_parameter< NumericVector >::type arr(arrSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type arr_in(arr_inSEXP);
     Rcpp::traits::input_parameter< IntegerVector >::type mask_idx(mask_idxSEXP);
     Rcpp::traits::input_parameter< int >::type window(windowSEXP);
     Rcpp::traits::input_parameter< double >::type sigma(sigmaSEXP);
     Rcpp::traits::input_parameter< NumericVector >::type spacing(spacingSEXP);
     Rcpp::traits::input_parameter< bool >::type normalize(normalizeSEXP);
     Rcpp::traits::input_parameter< bool >::type full_mask(full_maskSEXP);
-    rcpp_result_gen = Rcpp::wrap(gaussian_blur_sep_4d_cpp(arr, mask_idx, window, sigma, spacing, normalize, full_mask));
+    rcpp_result_gen = Rcpp::wrap(gaussian_blur_sep_4d_cpp(arr_in, mask_idx, window, sigma, spacing, normalize, full_mask));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -553,6 +553,20 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// row_means_ro
+NumericVector row_means_ro(SEXP data, double nrow, double ncol, bool na_rm);
+RcppExport SEXP _neuroim2_row_means_ro(SEXP dataSEXP, SEXP nrowSEXP, SEXP ncolSEXP, SEXP na_rmSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type data(dataSEXP);
+    Rcpp::traits::input_parameter< double >::type nrow(nrowSEXP);
+    Rcpp::traits::input_parameter< double >::type ncol(ncolSEXP);
+    Rcpp::traits::input_parameter< bool >::type na_rm(na_rmSEXP);
+    rcpp_result_gen = Rcpp::wrap(row_means_ro(data, nrow, ncol, na_rm));
+    return rcpp_result_gen;
+END_RCPP
+}
 // sphere_offsets_cpp
 IntegerMatrix sphere_offsets_cpp(double radius, NumericVector spacing);
 RcppExport SEXP _neuroim2_sphere_offsets_cpp(SEXP radiusSEXP, SEXP spacingSEXP) {
@@ -616,6 +630,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_neuroim2_sphere_roi_at_cpp", (DL_FUNC) &_neuroim2_sphere_roi_at_cpp, 5},
     {"_neuroim2_series_gather_dense", (DL_FUNC) &_neuroim2_series_gather_dense, 3},
     {"_neuroim2_series_gather_sparse", (DL_FUNC) &_neuroim2_series_gather_sparse, 2},
+    {"_neuroim2_row_means_ro", (DL_FUNC) &_neuroim2_row_means_ro, 4},
     {"_neuroim2_sphere_offsets_cpp", (DL_FUNC) &_neuroim2_sphere_offsets_cpp, 2},
     {"_neuroim2_sphere_at_cpp", (DL_FUNC) &_neuroim2_sphere_at_cpp, 4},
     {NULL, NULL, 0}

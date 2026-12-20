@@ -96,9 +96,18 @@ prep_sparsenvec <- function(data, space, mask, orientation = "auto") {
   } else if (length(dim(data)) == 4) {
     dims <- dim(data)
     mask_idx <- which(mask@.Data)
-    data_mat <- matrix(0, nrow = dims[4], ncol = length(mask_idx))
-    for (t in seq_len(dims[4])) {
-      data_mat[t, ] <- as.vector(data[,,,t])[mask_idx]
+    if (!isS4(data) && (is.double(data) || is.integer(data) || is.logical(data))) {
+      # One gather on the voxels x time view. Copying each volume out, then
+      # flattening and indexing it, made three full-volume temporaries per
+      # time point (audit 2026-12-20, PERF-7). Stored as double, as before.
+      dim(data) <- c(prod(dims[1:3]), dims[4])
+      data_mat <- t(data[mask_idx, , drop = FALSE])
+      storage.mode(data_mat) <- "double"
+    } else {
+      data_mat <- matrix(0, nrow = dims[4], ncol = length(mask_idx))
+      for (t in seq_len(dims[4])) {
+        data_mat[t, ] <- as.vector(data[,,,t])[mask_idx]
+      }
     }
     data <- data_mat
     D4 <- dims[4]
@@ -408,6 +417,20 @@ setMethod(f="vectors", signature=signature(x="SparseNeuroVec", subset="missing")
               f <- function(i) series(x, ind[i])
               #lis <- lapply(seq_along(ind), function(i) f)
               deflist::deflist(f, length(ind))
+            } else if (identical(class(x), getClass("SparseNeuroVec")@className) &&
+                       is.matrix(x@data) && is.double(x@data) &&
+                       nrow(x@data) == dim(x)[4]) {
+              # A column of the store, or zeros outside the mask: what
+              # series(x, i, j, k) returns, without a dispatch and a
+              # coordinate lookup per element (audit 2026-12-20, PERF-8).
+              dat <- x@data
+              map <- lookup(x, seq_len(prod(dim(x)[1:3])))
+              zero <- numeric(nrow(dat))
+              f <- function(i) {
+                col <- map[i]
+                if (col > 0L) dat[, col] else zero
+              }
+              deflist::deflist(f, length(map))
             } else {
               ind <- 1:prod(dim(x)[1:3])
               vox <- index_to_grid(x, ind)
@@ -761,8 +784,16 @@ setMethod(f="[", signature=signature(x = "AbstractSparseNeuroVec", i = "numeric"
             }
 
             out_mat <- matrix(0, nrow = ni * nj * nk, ncol = nm)
-            vals <- matricized_access(x, mapped[nz_idx])
-            vals <- vals[m, , drop = FALSE]
+            if (identical(class(x), getClass("SparseNeuroVec")@className) &&
+                is.matrix(x@data)) {
+              # Only the requested time points: gathering every time point
+              # and then keeping row m made x[,,,t] cost T volumes
+              # (audit 2026-12-20, VEC-17).
+              vals <- x@data[m, mapped[nz_idx], drop = FALSE]
+            } else {
+              vals <- matricized_access(x, mapped[nz_idx])
+              vals <- vals[m, , drop = FALSE]
+            }
             out_mat[nz_idx, ] <- t(vals)
 
             dim(out_mat) <- dimout

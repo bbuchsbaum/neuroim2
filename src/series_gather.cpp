@@ -11,14 +11,18 @@
 // REALSXP that Rcpp's Vector<REALSXP> constructor duplicates -- for a
 // 48x56x40x200 volume that is a 164 MB memcpy on *every* series() call, which
 // would make the "fast" path far slower than the R loop it replaces. Taking
-// SEXP and reading REAL() after an explicit type check is guaranteed
-// copy-free.
+// SEXP and reading REAL_RO() after an explicit type check is copy-free.
+// REAL() is not: when the payload is an ALTREP wrapper that shares its data
+// (as a dense image's often is in R >= 4.x), asking for a writable pointer
+// makes R duplicate the whole volume on the first call (audit 2026-12-20,
+// PERF-10).
 
 #if defined(__clang__)
 #  pragma clang diagnostic push
 #  pragma clang diagnostic ignored "-Wunknown-warning-option"
 #endif
 #include <Rcpp.h>
+#include <vector>
 #if defined(__clang__)
 #  pragma clang diagnostic pop
 #endif
@@ -65,7 +69,7 @@ NumericMatrix series_gather_dense(SEXP data, IntegerVector dim, IntegerMatrix co
     }
 
     NumericMatrix out(nt, n);
-    const double* dp = REAL(data);
+    const double* dp = REAL_RO(data);
 
     for (int c = 0; c < n; c++) {
         const R_xlen_t x = coords(c, 0), y = coords(c, 1), z = coords(c, 2);
@@ -106,7 +110,7 @@ NumericMatrix series_gather_sparse(SEXP data, IntegerVector mapped) {
     }
 
     NumericMatrix out(nt, n);
-    const double* dp = REAL(data);
+    const double* dp = REAL_RO(data);
 
     for (int c = 0; c < n; c++) {
         const int m = mapped[c];
@@ -115,6 +119,37 @@ NumericMatrix series_gather_sparse(SEXP data, IntegerVector mapped) {
         const double* src = dp + (R_xlen_t)(m - 1) * nt;
         double* dst = &out(0, c);
         for (R_xlen_t t = 0; t < nt; t++) dst[t] = src[t];
+    }
+    return out;
+}
+
+// Row means of a voxels x time double array held as a flat vector, read through
+// REAL_RO() so the payload is not duplicated. The arithmetic is that of R's
+// .rowMeans(): accumulate column by column in LDOUBLE, divide by the number of
+// columns (or, with na_rm, by the count of non-NaN values in the row).
+// [[Rcpp::export]]
+NumericVector row_means_ro(SEXP data, double nrow, double ncol, bool na_rm) {
+    if (TYPEOF(data) != REALSXP) stop("row_means_ro: 'data' must be a double vector");
+    if (!(nrow >= 0) || !(ncol >= 0)) stop("row_means_ro: dimensions must be non-negative");
+    const R_xlen_t n = (R_xlen_t) nrow, p = (R_xlen_t) ncol;
+    if (p > 0 && n > Rf_xlength(data) / p) stop("row_means_ro: 'data' is shorter than nrow * ncol");
+    const double* d = REAL_RO(data);
+    std::vector<long double> acc((size_t) n, 0.0L);
+    std::vector<R_xlen_t> cnt;
+    if (na_rm) cnt.assign((size_t) n, 0);
+    for (R_xlen_t j = 0; j < p; ++j) {
+        const double* col = d + j * n;
+        if (na_rm) {
+            for (R_xlen_t i = 0; i < n; ++i)
+                if (!ISNAN(col[i])) { acc[(size_t) i] += col[i]; cnt[(size_t) i]++; }
+        } else {
+            for (R_xlen_t i = 0; i < n; ++i) acc[(size_t) i] += col[i];
+        }
+    }
+    NumericVector out(n);
+    for (R_xlen_t i = 0; i < n; ++i) {
+        const long double den = na_rm ? (long double) cnt[(size_t) i] : (long double) p;
+        out[i] = (double) (acc[(size_t) i] / den);
     }
     return out;
 }

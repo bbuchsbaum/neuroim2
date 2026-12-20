@@ -586,11 +586,31 @@ setMethod(f="split_scale", signature=signature(x = "DenseNeuroVec", f="factor", 
 #' @rdname split_scale-methods
 setMethod(f="split_scale", signature=signature(x = "DenseNeuroVec", f="factor", center="logical", scale="logical"),
           def=function(x, f, center, scale) {
-            m <- callGeneric(t(as.matrix(x)), f, center, scale)
-            # m is time x voxels. Hand the constructor voxels x time: it
-            # only transposes when it can tell from the shape, so a square
-            # matrix (as many voxels as volumes) came back transposed.
-            NeuroVec(t(m), space(x))
+            M <- as.matrix(x)                  # voxels x time
+            if (length(f) != ncol(M)) {
+              stop(paste("x must be same length as split variable"))
+            }
+            # The arithmetic of base::scale() per level, done row-wise on the
+            # voxels x time view: statistics over the non-missing values,
+            # centre before scale, root-mean-square when not centred, and
+            # x / 0 for a constant voxel. Transposing to time x voxels and
+            # calling base::scale() (apply() over every voxel) took 12x as
+            # long (audit 2026-12-20, PERF-4).
+            out <- matrix(0, nrow(M), ncol(M))
+            for (keep in split(seq_along(f), f)) {
+              if (length(keep) == 0L) next
+              X <- M[, keep, drop = FALSE]
+              if (center) X <- X - rowMeans(X, na.rm = TRUE)
+              if (scale) {
+                n <- if (anyNA(X)) rowSums(!is.na(X)) else length(keep)
+                X <- X / sqrt(rowSums(X * X, na.rm = TRUE) / pmax(1L, n - 1L))
+              }
+              out[, keep] <- X
+            }
+            # Hand the constructor voxels x time: it only transposes when it
+            # can tell from the shape, so a square matrix (as many voxels as
+            # volumes) came back transposed.
+            NeuroVec(out, space(x))
           })
 
 
@@ -780,9 +800,15 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   # 1e-4 of a voxel is four orders of magnitude finer than any spatial intent a
   # caller could have, so genuinely fractional input (2.6) is untouched and
   # still truncates, matching R's own array-indexing behaviour.
-  # which(): an NA coordinate is left for the range check below to report
-  near <- which(abs(voxmat - round(voxmat)) < 1e-4)
-  voxmat[near] <- round(voxmat[near])
+  # The snap itself is done in the compiled pass (gridToIndex3DCpp); it is
+  # repeated here only on the error path, so the report judges the same
+  # coordinates.
+  snap <- function(v) {
+    # which(): an NA coordinate is left for the range check to report
+    near <- which(abs(v - round(v)) < 1e-4)
+    v[near] <- round(v[near])
+    v
+  }
 
   if (prod(dimensions) > .Machine$integer.max) {
     cli::cli_abort("A grid of {.val {dimensions}} voxels is too large for integer linear indices.")
@@ -795,7 +821,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   # number or an index past the end.
   out <- gridToIndex3DCpp(as.integer(dimensions), voxmat)
   if (anyNA(out) && outside == "error") {
-    .abort_grid_outside(voxmat, dimensions, world = world)
+    .abort_grid_outside(snap(voxmat), dimensions, world = world)
   }
   out
 }
@@ -865,7 +891,14 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 #' @keywords internal
 #' @noRd
 .indexToGrid <- function(idx, array.dim) {
-  if (!all(idx > 0 & idx <= prod(array.dim))) {
+  # min()/max() instead of three full-length logical vectors; with an NA the
+  # original expression is kept, so the error is unchanged.
+  inside <- if (anyNA(idx) || !is.numeric(idx)) {
+    all(idx > 0 & idx <= prod(array.dim))
+  } else {
+    length(idx) == 0L || (min(idx) > 0 && max(idx) <= prod(array.dim))
+  }
+  if (!inside) {
     cli::cli_abort("{.arg idx} contains out-of-bounds values (must be in [1, {prod(array.dim)}]).")
   }
   if (length(array.dim) > 5) {
