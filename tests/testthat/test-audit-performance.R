@@ -159,3 +159,105 @@ test_that("split_scale(<DenseNeuroVec>) equals per-level base::scale()", {
   expect_identical(split_scale(vec, facs[[1]]), split_scale(vec, facs[[1]], TRUE, TRUE))
   expect_identical(split_scale(vec, facs[[1]], FALSE), split_scale(vec, facs[[1]], FALSE, TRUE))
 })
+
+# ---------------------------------------------------------------------------
+# PERF-7: SparseNeuroVec(<4D array>, space, mask) copied each volume out
+# separately. PERF-8: vectors() built an index matrix per element. PERF-9:
+# sparse + sparse on one mask scattered both operands. VEC-17: sparse[,,,t]
+# gathered every time point before keeping one.
+# ---------------------------------------------------------------------------
+
+make_sparse_case <- function(seed = 11, d = c(6L, 5L, 4L, 9L), p = 0.4) {
+  set.seed(seed)
+  arr <- array(stats::rnorm(prod(d)), d)
+  arr[2, 2, 2, 3] <- NA
+  m <- array(stats::runif(prod(d[1:3])) < p, d[1:3])
+  m[1, 1, 1] <- TRUE
+  list(arr = arr, mask = m, sp = NeuroSpace(d, c(2, 2, 3)))
+}
+
+test_that("SparseNeuroVec(<4D array>) stores the masked voxels of every volume", {
+  cs <- make_sparse_case()
+  d <- dim(cs$arr)
+  idx <- which(cs$mask)
+  ref <- vapply(seq_len(d[4]), function(t) as.vector(cs$arr[, , , t])[idx],
+                numeric(length(idx)))
+  ref <- t(matrix(ref, length(idx)))                     # time x voxels
+  for (msk in list(cs$mask, as.vector(cs$mask),
+                   LogicalNeuroVol(cs$mask, drop_dim(cs$sp)))) {
+    sv <- SparseNeuroVec(cs$arr, cs$sp, msk)
+    expect_identical(sv@data, ref)
+    expect_identical(which(as.logical(sv@mask)), idx)
+  }
+  # Integer and logical arrays are stored as double, as before.
+  ai <- array(as.integer(round(cs$arr * 10)), d)
+  expect_identical(SparseNeuroVec(ai, cs$sp, cs$mask)@data, ref_int <- {
+    r <- t(matrix(ai, prod(d[1:3]), d[4])[idx, , drop = FALSE]); storage.mode(r) <- "double"; r
+  })
+  al <- array(cs$arr > 0, d)
+  expect_identical(SparseNeuroVec(al, cs$sp, cs$mask)@data,
+                   { r <- t(matrix(al, prod(d[1:3]), d[4])[idx, , drop = FALSE]) + 0; r })
+  # One volume.
+  a1 <- cs$arr[, , , 1, drop = FALSE]
+  sv1 <- SparseNeuroVec(a1, NeuroSpace(c(d[1:3], 1L), c(2, 2, 3)), cs$mask)
+  expect_identical(sv1@data, matrix(as.vector(a1)[idx], 1))
+})
+
+test_that("vectors() returns each voxel's series for dense and sparse images", {
+  cs <- make_sparse_case(12)
+  d <- dim(cs$arr)
+  dv <- DenseNeuroVec(cs$arr, cs$sp)
+  sv <- SparseNeuroVec(cs$arr, cs$sp, cs$mask)
+  vd <- vectors(dv)
+  vs <- vectors(sv)
+  nv <- prod(d[1:3])
+  expect_length(vd, nv)
+  expect_length(vs, nv)
+  M <- matrix(cs$arr, nv, d[4])
+  for (i in c(1L, 7L, 25L, nv, which(!cs$mask)[1:3])) {
+    expect_identical(vd[[i]], M[i, ])
+    expect_identical(vs[[i]], if (cs$mask[i]) M[i, ] else numeric(d[4]))
+  }
+  expect_identical(vd[c(2, 3)], list(M[2, ], M[3, ]))
+  expect_error(vd[[nv + 1L]])
+  expect_error(vs[[0L]])
+  # Integer storage keeps its type.
+  di <- DenseNeuroVec(array(1:prod(d), d), cs$sp)
+  expect_identical(vectors(di)[[5]], as.integer(5L + (seq_len(d[4]) - 1L) * nv))
+})
+
+test_that("Arith on two SparseNeuroVecs with one mask equals the dense arithmetic", {
+  cs <- make_sparse_case(13)
+  arr2 <- array(stats::rnorm(length(cs$arr)), dim(cs$arr))
+  arr2[3, 1, 1, 2] <- 0
+  s1 <- SparseNeuroVec(cs$arr, cs$sp, cs$mask)
+  s2 <- SparseNeuroVec(arr2, cs$sp, cs$mask)
+  idx <- which(cs$mask)
+  M1 <- matrix(cs$arr, ncol = dim(cs$arr)[4])[idx, ]
+  M2 <- matrix(arr2, ncol = dim(cs$arr)[4])[idx, ]
+  for (op in list(`+`, `-`, `*`, `/`, `^`, `%%`)) {
+    r <- op(s1, s2)
+    expect_s4_class(r, "SparseNeuroVec")
+    expect_identical(which(as.logical(r@mask)), idx)
+    expect_identical(r@data, t(op(M1, M2)))
+  }
+  r0 <- s1 - s1
+  expect_identical(which(as.logical(r0@mask)), idx)       # x - x keeps the mask
+  # Different masks still take the union.
+  m2 <- cs$mask; m2[1, 1, 1] <- FALSE; m2[6, 5, 4] <- TRUE
+  s3 <- SparseNeuroVec(arr2, cs$sp, m2)
+  r3 <- s1 + s3
+  expect_identical(which(as.logical(r3@mask)), sort(union(idx, which(m2))))
+})
+
+test_that("sparse[,,,t] equals the dense extraction", {
+  cs <- make_sparse_case(14)
+  sv <- SparseNeuroVec(cs$arr, cs$sp, cs$mask)
+  dense <- cs$arr
+  for (t in seq_len(dim(dense)[4])) dense[, , , t][!cs$mask] <- 0
+  expect_identical(sv[, , , 3], dense[, , , 3])
+  expect_identical(sv[, , , c(5, 2)], dense[, , , c(5, 2)])
+  expect_identical(sv[2:4, 1:3, 2, 4, drop = FALSE], dense[2:4, 1:3, 2, 4, drop = FALSE])
+  expect_identical(sv[, , 1, ], dense[, , 1, ])
+  expect_identical(sv[1, 1, 1, ], dense[1, 1, 1, ])
+})

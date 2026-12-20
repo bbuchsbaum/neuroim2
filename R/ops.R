@@ -238,6 +238,27 @@ setMethod(f="Arith", signature=signature(e1="SparseNeuroVec", e2="SparseNeuroVec
             # Global voxel indices for each sparse vector
             idx1 <- indices(e1)
             idx2 <- indices(e2)
+
+            # Same mask (two runs of one subject, x - x): operate on the
+            # stores directly. Scattering both into union-aligned copies
+            # cost 3x the time and 3-5x the memory (audit 2026-12-20,
+            # PERF-9). The union path's copies are plain double matrices, so
+            # only stores of that form take this path.
+            d1 <- e1@data
+            d2 <- e2@data
+            if (identical(idx1, idx2) && length(idx1) > 0 &&
+                is.matrix(d1) && is.matrix(d2) &&
+                is.double(d1) && is.double(d2) &&
+                is.null(dimnames(d1)) && is.null(dimnames(d2)) &&
+                identical(dim(d1), dim(d2))) {
+              new_mask <- array(FALSE, space(e1)@dim[1:3])
+              new_mask[idx1] <- TRUE
+              return(SparseNeuroVec(data = callGeneric(d1, d2),
+                                    space = space(e1),
+                                    mask = new_mask,
+                                    orientation = "time_x_voxels"))
+            }
+
             union_idx <- sort(unique(c(idx1, idx2)))
 
             if (length(union_idx) == 0) {
