@@ -738,7 +738,11 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
     if (any(nzchar(labs))) labs else character()
   }
 
-  DenseNeuroVec(out, nspace, volume_labels = volume_labels)
+  res <- DenseNeuroVec(out, nspace, volume_labels = volume_labels)
+  # like sub_vector() and [[, keep the header of the (first) source so TR,
+  # units and sform_code reach a later write
+  res@header <- .source_nifti_header(x)
+  res
 
 }
 

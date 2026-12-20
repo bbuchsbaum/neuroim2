@@ -1710,12 +1710,15 @@ setMethod(f="sub_vector", signature=signature(x="NeuroVec", i="numeric"),
 
             newdim <- c(dim(x)[1:3], length(i))
             bspace <- NeuroSpace(newdim, spacing=spacing(xs), origin=origin(xs), axes(xs), trans(xs))
-            DenseNeuroVec(
+            out <- DenseNeuroVec(
               dat,
               bspace,
               label = x@label,
               volume_labels = .subset_volume_labels(volume_labels(x), i)
             )
+            # the source header carries TR, units and sform_code to a write
+            out@header <- x@header
+            out
           })
 
 #' @rdname sub_vector-methods
@@ -1752,7 +1755,9 @@ setMethod(f="[[", signature=signature(x="NeuroVec", i="numeric"),
             dat <- array(dat, dim=newdim)
             bspace <- NeuroSpace(newdim, spacing=spacing(xs),
                                  origin=origin(xs), axes(xs), trans(xs))
-            DenseNeuroVol(dat, bspace)
+            out <- DenseNeuroVol(dat, bspace)
+            out@header <- x@header
+            out
           })
 
 #' @export

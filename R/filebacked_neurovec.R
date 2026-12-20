@@ -70,11 +70,12 @@ FileBackedNeuroVec <- function(file_name, label = basename(file_name)) {
   sp <- NeuroSpace(meta@dims, meta@spacing, meta@origin,
                    meta@spatial_axes, trans(meta))
 
-  new("FileBackedNeuroVec",
+  out <- new("FileBackedNeuroVec",
       space = sp,
       meta = meta,
       label = label,
       volume_labels = nifti_volume_labels(meta@header, expected_length = meta@dims[4]))
+  .attach_header(out, meta)
 }
 
 #' Extract Sub-vector from FileBackedNeuroVec
@@ -110,12 +111,14 @@ setMethod(f = "sub_vector",
 
             mat <- read_mapped_vols(x@meta, i)
             sp <- add_dim(drop_dim(space(x)), length(i))
-            DenseNeuroVec(
+            out <- DenseNeuroVec(
               mat,
               sp,
               label = x@label,
               volume_labels = .subset_volume_labels(volume_labels(x), i)
             )
+            out@header <- x@header
+            out
           })
 
 #' Convert FileBackedNeuroVec to List

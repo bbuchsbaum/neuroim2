@@ -791,7 +791,8 @@ setMethod(f="sub_vector", signature=signature(x="AbstractSparseNeuroVec", i="num
             # Create new SparseNeuroVec with subset of data
             new("SparseNeuroVec", space=bspace, mask=x@mask,
                 map=x@map, data=res, label=x@label,
-                volume_labels = .subset_volume_labels(volume_labels(x), i))
+                volume_labels = .subset_volume_labels(volume_labels(x), i),
+                header = x@header)
           })
 
 #' [[
@@ -809,7 +810,9 @@ setMethod(f="[[", signature=signature(x="AbstractSparseNeuroVec", i="numeric"),
             dat <- dat[1, , drop = TRUE]
             newdim <- dim(xs)[1:3]
             bspace <- NeuroSpace(newdim, spacing=spacing(xs), origin=origin(xs), axes(xs), trans(xs))
-            SparseNeuroVol(dat, bspace, indices=indices(x))
+            out <- SparseNeuroVol(dat, bspace, indices=indices(x))
+            out@header <- x@header
+            out
           })
 
 
