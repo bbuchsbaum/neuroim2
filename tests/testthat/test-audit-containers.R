@@ -284,3 +284,30 @@ test_that("a single time point does not break series() on a coordinate matrix (V
     expect_equal(series(x, matrix(c(2, 3, 1), 1)), matrix(arr[2, 3, 1, 1], 1, 1))
   }
 })
+
+test_that("concat() refuses arguments on another grid or with another mask (VEC-15)", {
+  sp4 <- NeuroSpace(c(2L, 2L, 2L, 3L), c(1, 1, 1))
+  m_ab <- array(c(TRUE, FALSE, rep(FALSE, 6)), c(2, 2, 2))
+  m_c <- array(c(FALSE, TRUE, rep(FALSE, 6)), c(2, 2, 2))
+  a <- SparseNeuroVec(matrix(1, 3, 1), sp4, mask = m_ab)
+  b <- SparseNeuroVec(matrix(2, 3, 1), sp4, mask = m_ab)
+  cc <- SparseNeuroVec(matrix(3, 3, 1), sp4, mask = m_c)
+  expect_error(concat(a, cc), "index maps")
+  expect_error(concat(a, b, cc), "index maps")
+  ok <- concat(a, b, a)
+  expect_equal(dim(ok), c(2, 2, 2, 9))
+  expect_equal(as.vector(series(ok, 1L)), rep(c(1, 2, 1), each = 3))
+
+  d1 <- DenseNeuroVec(array(1, c(2, 2, 2, 2)), NeuroSpace(c(2L, 2L, 2L, 2L), c(1, 1, 1)))
+  d3 <- DenseNeuroVec(array(1, c(2, 2, 2, 2)),
+                      NeuroSpace(c(2L, 2L, 2L, 2L), c(3, 3, 3), origin = c(10, 10, 10)))
+  d_other <- DenseNeuroVec(array(1, c(4, 1, 2, 2)), NeuroSpace(c(4L, 1L, 2L, 2L), c(1, 1, 1)))
+  expect_error(concat(d1, d3), "different voxel grids")
+  expect_error(concat(d1, d1, d3), "different voxel grids")
+  expect_error(concat(d1, d_other), "spatial dimensions")
+  flipped <- diag(4); flipped[1, 1] <- -1
+  d_flip <- DenseNeuroVec(array(1, c(2, 2, 2, 2)),
+                          NeuroSpace(c(2L, 2L, 2L, 2L), trans = flipped))
+  expect_error(concat(d1, d_flip), "different voxel grids")
+  expect_equal(dim(concat(d1, d1, d1)), c(2, 2, 2, 6))
+})

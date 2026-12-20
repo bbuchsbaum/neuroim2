@@ -434,19 +434,23 @@ setMethod(f="concat", signature=signature(x="AbstractSparseNeuroVec", y="missing
 #' @rdname concat-methods
 setMethod(f="concat", signature=signature(x="SparseNeuroVec", y="SparseNeuroVec"),
           def=function(x,y,...) {
-            if (!all(indices(x) == indices(y))) {
-              stop("cannot concatenate arguments with different index maps")
+            rest <- list(...)
+            if (!all(vapply(rest, is, logical(1), "SparseNeuroVec"))) {
+              return(.concat4D(x, y, ...))
             }
-
-            if (!all(dim(x)[1:3] == dim(y)[1:3])) {
-              stop("cannot concatenate arguments with different spatial dimensions")
+            .check_same_grid(c(list(x, y), rest))
+            # Every argument, not only the first two, must have the same mask:
+            # the data matrices are stacked column for column.
+            ix <- indices(x)
+            for (z in c(list(y), rest)) {
+              if (!identical(as.integer(indices(z)), as.integer(ix))) {
+                stop("cannot concatenate arguments with different index maps")
+              }
             }
 
             ndat <- rbind(x@data, y@data)
             d1 <- dim(x)
             d2 <- dim(y)
-
-            rest <- list(...)
 
 
             if (length(rest) >= 1) {
