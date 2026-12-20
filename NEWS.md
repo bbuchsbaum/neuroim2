@@ -158,12 +158,13 @@
   of the in-tile slice label (orientation letters are drawn 10% larger).
   It was previously fixed at 3.1 and could not be changed by theme settings
   (#51).
-* `coords()` on a `SparseNeuroVec`, a `BigNeuroVec` or an `IndexLookupVol`
-  now returns the grid coordinates of the voxels in the mask. It returned the
-  coordinates of voxels `1..K` (K being the number of mask voxels), a run
-  along the first rows of the volume, for every mask that did not start at
-  voxel 1. Anyone who used `coords()` on a sparse vector to locate its voxels
-  got the wrong positions; `indices()` was and is correct.
+* `coords(x, i)` on a `SparseNeuroVec`, `BigNeuroVec` or `IndexLookupVol`
+  now converts full spatial voxel indices to grid coordinates. Previously it
+  decoded each voxel's position within the mask as a grid index. Voxels
+  outside the mask are omitted. If none match, the result is now a 0 × 3
+  matrix instead of a single `NA`. Use `nrow(coords(x, i)) == 0L` to check
+  for an empty result. Omitting `i` returns all mask voxels in `indices(x)`
+  order on all three classes.
 * `coords(<ROIVec>, real = TRUE)` now returns voxel-centre world coordinates,
   identical to `grid_to_coord()` and to the `ROIVol` method. It was half a
   voxel off on every axis (by `spacing / 2`), which affected the world
@@ -214,9 +215,11 @@
   `series(x, i, j, k)` and `[i, j, k]` on sparse and clustered volumes wrapped
   `i = dim + 1` to the first voxel of the next row; and `grid_to_index()` /
   `coord_to_index()` turned a point outside the grid into a wrapped index, 0,
-  a negative number or an index past the end. A world coordinate outside the
-  field of view (a peak table, say) now stops with a message naming the first
-  such point. `grid_to_index()` also truncates each coordinate on its own: a
+  a negative number or an index past the end. `grid_to_index()` now stops
+  with a message naming the first such point. `coord_to_index()` returns `NA`
+  for a world coordinate outside the field of view (or with a missing
+  coordinate), so one stray point in a peak table does not stop the lookup;
+  filter with `!is.na()`. `grid_to_index()` also truncates each coordinate on its own: a
   fractional y or z no longer leaks into x. Code that relied on the silent
   wrap must now drop or clip points outside the image first.
 * `sub_vector()` with a single volume index on a dense or memory-mapped

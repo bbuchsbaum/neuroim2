@@ -9,7 +9,7 @@
 \alias{index_to_grid,NeuroVol,index-method}
 \alias{index_to_grid,NeuroVol,integer-method}
 \alias{index_to_grid,NeuroObj,numeric-method}
-\title{Convert 1d indices to n-dimensional grid coordinates}
+\title{Convert linear indices to grid coordinates}
 \usage{
 index_to_grid(x, idx)
 
@@ -28,18 +28,17 @@ index_to_grid(x, idx)
 \S4method{index_to_grid}{NeuroObj,numeric}(x, idx)
 }
 \arguments{
-\item{x}{A \code{NeuroSlice} object}
+\item{x}{A \code{NeuroSpace} or an image with a space.}
 
-\item{idx}{Integer vector of linear indices to convert}
+\item{idx}{One-based linear indices in the full array, in R array order.}
 }
 \value{
-A numeric \code{matrix} of grid coordinates.
+A numeric matrix with one row per index and one column per
+  dimension. For a 4D \code{NeuroVec}, the fourth column is the volume number.
 }
 \description{
-Converts linear indices to 2D grid coordinates for a \code{NeuroSlice} object.
-}
-\details{
-Convert Linear Indices to Grid Coordinates
+Dense and sparse images use the same full array, including voxels outside
+any mask. To select only mask voxels in a sparse vector, use \code{\link{coords}}.
 }
 \examples{
 
