@@ -31,7 +31,10 @@ SparseNeuroVecSource <- function(meta_info, indices=NULL, mask) {
 
   if (!inherits(mask, "LogicalNeuroVol")) {
     mask_arr <- normalize_mask(mask, D)
-    mspace <- NeuroSpace(dim(mask_arr), meta_info@spacing, meta_info@origin, meta_info@spatial_axes)
+    # pass the header affine: without it the mask space is RAS and
+    # axis-aligned, whatever the orientation of the image
+    mspace <- NeuroSpace(dim(mask_arr), meta_info@spacing, meta_info@origin,
+                         meta_info@spatial_axes, trans(meta_info))
     mask <- LogicalNeuroVol(mask_arr, mspace)
   }
 

@@ -1807,9 +1807,8 @@ setMethod("as.array", signature(x = "DenseNeuroVec"), function(x, ...) x@.Data)
 setMethod("mask", "DenseNeuroVec",
           function(x) {
             # Extract 3D spatial dimensions for the mask
-            spatial_dims <- dim(x)[1:3]
-            LogicalNeuroVol(array(TRUE, spatial_dims), 
-                           NeuroSpace(spatial_dims, 
-                                     spacing(x)[1:3],
-                                     origin(x)[1:3]))
+            # drop_dim() keeps the affine; a space rebuilt from spacing and
+            # origin alone is RAS and axis-aligned, which mirrors or rotates
+            # the mask of any LAS or oblique image
+            LogicalNeuroVol(array(TRUE, dim(x)[1:3]), drop_dim(space(x)))
           })

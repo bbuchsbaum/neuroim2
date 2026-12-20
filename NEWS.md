@@ -180,6 +180,16 @@
   mapped and sparse vectors now also refuses an index of 0, a negative or
   `NA` index, and an empty index; 0 and negative indices used to produce an
   object whose data did not match its declared number of volumes.
+* `mask()` of a `DenseNeuroVec` or `FileBackedNeuroVec`, and the mask built
+  when `read_vec()` is given `mask =` as an array or vector, now carry the
+  image's affine. They were rebuilt from the voxel size and origin alone,
+  which gives an axis-aligned RAS space: for an LAS image (FSL and MNI
+  templates) the mask was left-right mirrored in world space, for an oblique
+  image rotated, so world coordinates taken from it were wrong, a mask
+  written with `write_vol()` did not overlay its data, and
+  `apply_mask(x, mask(x))` failed. RAS axis-aligned images are unaffected.
+  `mask()` of a `MappedNeuroVec` (`read_vec(mode = "mmap")`) failed with
+  "no slot of name mask"; it now returns the full-grid mask.
 
 ## Documentation
 

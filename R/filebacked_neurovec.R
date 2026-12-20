@@ -216,11 +216,10 @@ setMethod("mask", "FileBackedNeuroVec",
           function(x) {
             # FileBackedNeuroVec represents complete 4D data
             # Return a filled mask for the 3D spatial dimensions
-            spatial_dims <- dim(x)[1:3]
-            LogicalNeuroVol(array(TRUE, spatial_dims),
-                           NeuroSpace(spatial_dims,
-                                     spacing(x)[1:3],
-                                     origin(x)[1:3]))
+            # drop_dim() keeps the affine; a space rebuilt from spacing and
+            # origin alone is RAS and axis-aligned, which mirrors or rotates
+            # the mask of any LAS or oblique image
+            LogicalNeuroVol(array(TRUE, dim(x)[1:3]), drop_dim(space(x)))
           })
 
 #' @rdname apply_mask-methods

@@ -285,7 +285,8 @@ setMethod("as.matrix", "MappedNeuroVec",
 #' @export
 setMethod("mask", "MappedNeuroVec",
           function(x) {
-            x@mask
+            # a mapped vector covers the whole grid and has no mask slot
+            LogicalNeuroVol(array(TRUE, dim(x)[1:3]), drop_dim(space(x)))
           })
 
 #' @rdname apply_mask-methods
