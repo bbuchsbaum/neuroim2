@@ -10,7 +10,7 @@
 #endif
 #include <algorithm>
 #include <cmath>
-#include <map>
+#include <iterator>
 #include <numeric>
 #include <vector>
 
@@ -327,43 +327,6 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     }
   }
 
-  // Group voxels by the frames (among those in use) where they are not
-  // finite. Pattern 0 is "complete". A pair of voxels with the same pattern
-  // uses exactly that pattern's frames, so its residuals can be computed
-  // once per voxel.
-  std::vector<int> vpat(static_cast<size_t>(K) * N, 0);
-  std::vector<std::vector<std::vector<int>>> pat_frames(K);
-  for (int k = 0; k < K; ++k) {
-    std::map<std::vector<int>, int> ids;
-    ids[std::vector<int>()] = 0;
-    pat_frames[k].push_back(used[k]);
-    std::vector<int> bad;
-    for (int i = 0; i < N; ++i) {
-      bad.clear();
-      for (int t : used[k]) {
-        if (!R_finite(value(mask_idx[i] - 1, k, t))) bad.push_back(t);
-      }
-      if (bad.empty()) continue;
-      auto it = ids.find(bad);
-      int id;
-      if (it == ids.end()) {
-        id = static_cast<int>(pat_frames[k].size());
-        ids[bad] = id;
-        std::vector<int> keep;
-        keep.reserve(used[k].size() - bad.size());
-        size_t b = 0;
-        for (int t : used[k]) {
-          if (b < bad.size() && bad[b] == t) { ++b; continue; }
-          keep.push_back(t);
-        }
-        pat_frames[k].push_back(keep);
-      } else {
-        id = it->second;
-      }
-      vpat[static_cast<size_t>(k) * N + i] = id;
-    }
-  }
-
   // Orthonormal basis (columns of length frames.size()) of the weighted
   // nuisance design restricted to `frames`: the rows of Q on those frames
   // span it, so re-orthonormalise them (modified Gram-Schmidt, twice,
@@ -424,38 +387,73 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
     for (int u = 0; u < nD; ++u) ss_res += out[u] * out[u];
   };
 
-  // Per pattern basis, then per voxel residuals on its pattern's frames.
-  std::vector<std::vector<std::vector<double>>> pat_basis(K);
-  std::vector<std::vector<int>> pat_nb(K);
-  for (int k = 0; k < K; ++k) {
-    size_t np = pat_frames[k].size();
-    pat_basis[k].resize(np);
-    pat_nb[k].resize(np);
-    for (size_t pp = 0; pp < np; ++pp) {
-      pat_nb[k][pp] = make_basis(k, pat_frames[k][pp], pat_basis[k][pp]);
-    }
-  }
+  // Per run: the basis on all frames in use, and for each voxel its
+  // weighted series on those frames with non-finite values replaced by the
+  // voxel's weighted mean, projected on that basis. Deleting a set F of
+  // frames from a weighted least-squares fit is the same as adding one
+  // indicator regressor per deleted frame, so the residuals of a pair on its
+  // usable frames follow from these stored residuals by a correction of
+  // size |F| (below). Filling with the mean keeps the stored residuals at
+  // the scale of the data's variation, so the correction does not cancel.
+  std::vector<std::vector<double>> B0(K);
+  std::vector<int> nb0(K, 0);
+  for (int k = 0; k < K; ++k) nb0[k] = make_basis(k, used[k], B0[k]);
+
   std::vector<size_t> res_off(static_cast<size_t>(K) * N + 1, 0);
   for (int k = 0; k < K; ++k) {
     for (int i = 0; i < N; ++i) {
       size_t c = static_cast<size_t>(k) * N + i;
-      res_off[c + 1] = res_off[c] + pat_frames[k][vpat[c]].size();
+      res_off[c + 1] = res_off[c] + used[k].size();
     }
   }
-  std::vector<double> res(res_off.back());
-  std::vector<double> ss_tot(static_cast<size_t>(K) * N, 0.0);
+  std::vector<double> res(res_off.back());          // stored residuals
+  std::vector<double> xfill(res_off.back());        // weighted, mean-filled series
   std::vector<double> ss_res(static_cast<size_t>(K) * N, 0.0);
+  std::vector<double> ss_tot(static_cast<size_t>(K) * N, 0.0);
+  // Non-finite frames of each voxel, as positions in used[k].
+  std::vector<std::vector<int>> bad(static_cast<size_t>(K) * N);
   for (int k = 0; k < K; ++k) {
+    const int nU = static_cast<int>(used[k].size());
 #ifdef _OPENMP
 #pragma omp parallel for schedule(static)
 #endif
     for (int i = 0; i < N; ++i) {
-      size_t c = static_cast<size_t>(k) * N + i;
-      int pp = vpat[c];
-      residualize(k, pat_frames[k][pp], pat_basis[k][pp], pat_nb[k][pp],
-                  mask_idx[i] - 1, res.data() + res_off[c], ss_tot[c], ss_res[c]);
+      const size_t c = static_cast<size_t>(k) * N + i;
+      const int lin_ = mask_idx[i] - 1;
+      double* xf = xfill.data() + res_off[c];
+      double* r = res.data() + res_off[c];
+      double sw_sum = 0.0, wx_sum = 0.0;
+      for (int u = 0; u < nU; ++u) {
+        double v = value(lin_, k, used[k][u]);
+        double sw = sw_of(k, used[k][u]);
+        if (R_finite(v)) { sw_sum += sw * sw; wx_sum += sw * sw * v; }
+        else bad[c].push_back(u);
+      }
+      const double m = (sw_sum > 0.0) ? wx_sum / sw_sum : 0.0;
+      double tot = 0.0;
+      for (int u = 0; u < nU; ++u) {
+        double v = value(lin_, k, used[k][u]);
+        xf[u] = sw_of(k, used[k][u]) * (R_finite(v) ? v : m);
+        r[u] = xf[u];
+        tot += xf[u] * xf[u];
+      }
+      for (int pass = 0; pass < 2; ++pass) {
+        for (int bcol = 0; bcol < nb0[k]; ++bcol) {
+          const double* q = &B0[k][static_cast<size_t>(bcol) * nU];
+          double a = 0.0;
+          for (int u = 0; u < nU; ++u) a += q[u] * r[u];
+          for (int u = 0; u < nU; ++u) r[u] -= a * q[u];
+        }
+      }
+      double rr = 0.0;
+      for (int u = 0; u < nU; ++u) rr += r[u] * r[u];
+      ss_res[c] = rr;
+      ss_tot[c] = tot;
     }
   }
+
+  // Above this many deleted frames in a pair, rebuild the basis directly.
+  const int kMaxIndicators = 16;
 
   // Correlation of voxels mi and mj in run k after the weighted nuisance
   // projection, over the frames in use where both series are finite. Fewer
@@ -464,34 +462,92 @@ List build_cgb_graph_nuis_cpp(NumericVector arr,
   auto run_r = [&](int mi, int mj, int lin, int n_lin, int k) -> double {
     const size_t ci = static_cast<size_t>(k) * N + mi;
     const size_t cj = static_cast<size_t>(k) * N + mj;
-    if (vpat[ci] == vpat[cj]) {
-      const size_t nD = pat_frames[k][vpat[ci]].size();
-      if (nD < 3) return 0.0;
-      if (ss_res[ci] <= kVarTol * ss_tot[ci] || ss_res[cj] <= kVarTol * ss_tot[cj]) return 0.0;
-      const double* ri = res.data() + res_off[ci];
-      const double* rj = res.data() + res_off[cj];
+    const int nU = static_cast<int>(used[k].size());
+    // F: frames deleted for this pair (union of the two non-finite sets).
+    std::vector<int> F;
+    {
+      const std::vector<int>& bi = bad[ci];
+      const std::vector<int>& bj = bad[cj];
+      F.reserve(bi.size() + bj.size());
+      std::set_union(bi.begin(), bi.end(), bj.begin(), bj.end(), std::back_inserter(F));
+    }
+    const int f = static_cast<int>(F.size());
+    if (nU - f < 3) return 0.0;
+
+    if (f > kMaxIndicators) {
+      std::vector<int> frames;
+      frames.reserve(nU - f);
+      size_t b = 0;
+      for (int u = 0; u < nU; ++u) {
+        if (b < F.size() && F[b] == u) { ++b; continue; }
+        frames.push_back(used[k][u]);
+      }
+      std::vector<double> basis;
+      int nb = make_basis(k, frames, basis);
+      const int nD = static_cast<int>(frames.size());
+      std::vector<double> xr(nD), yr(nD);
+      double tx, rx, ty, ry;
+      residualize(k, frames, basis, nb, lin, xr.data(), tx, rx);
+      residualize(k, frames, basis, nb, n_lin, yr.data(), ty, ry);
+      if (rx <= kVarTol * tx || ry <= kVarTol * ty) return 0.0;
       double rxy = 0.0;
-      for (size_t u = 0; u < nD; ++u) rxy += ri[u] * rj[u];
-      return clip_r(rxy / std::sqrt(ss_res[ci] * ss_res[cj]));
+      for (int u = 0; u < nD; ++u) rxy += xr[u] * yr[u];
+      return clip_r(rxy / std::sqrt(rx * ry));
     }
-    // Different missing-value patterns: use the frames where both are finite.
-    std::vector<int> frames;
-    frames.reserve(used[k].size());
-    for (int t : used[k]) {
-      if (R_finite(value(lin, k, t)) && R_finite(value(n_lin, k, t))) frames.push_back(t);
+
+    const double* ex = res.data() + res_off[ci];
+    const double* ey = res.data() + res_off[cj];
+    double exx = ss_res[ci], eyy = ss_res[cj], exy = 0.0;
+    for (int u = 0; u < nU; ++u) exy += ex[u] * ey[u];
+    double tx = ss_tot[ci], ty = ss_tot[cj];
+    if (f > 0) {
+      const double* xf = xfill.data() + res_off[ci];
+      const double* yf = xfill.data() + res_off[cj];
+      for (int s2 = 0; s2 < f; ++s2) {
+        tx -= xf[F[s2]] * xf[F[s2]];
+        ty -= yf[F[s2]] * yf[F[s2]];
+      }
+      // G = I - P[F, F] (P = B0 B0'), the Gram matrix of the projected
+      // indicators; their inner products with a stored residual are the
+      // residual's values at F. Cholesky, skipping dependent indicators
+      // (their direction is already removed).
+      const int nb = nb0[k];
+      const double* B = B0[k].data();
+      std::vector<double> L(static_cast<size_t>(f) * f, 0.0);
+      std::vector<char> skip(f, 0);
+      std::vector<double> zx(f, 0.0), zy(f, 0.0);
+      auto G = [&](int a1, int a2) -> double {
+        double pv = 0.0;
+        for (int bcol = 0; bcol < nb; ++bcol)
+          pv += B[static_cast<size_t>(bcol) * nU + F[a1]] * B[static_cast<size_t>(bcol) * nU + F[a2]];
+        return (a1 == a2 ? 1.0 : 0.0) - pv;
+      };
+      for (int j = 0; j < f; ++j) {
+        double d = G(j, j);
+        for (int q = 0; q < j; ++q) if (!skip[q]) d -= L[j * f + q] * L[j * f + q];
+        if (d <= 1e-10) { skip[j] = 1; continue; }
+        double ljj = std::sqrt(d);
+        L[j * f + j] = ljj;
+        for (int i2 = j + 1; i2 < f; ++i2) {
+          double v = G(i2, j);
+          for (int q = 0; q < j; ++q) if (!skip[q]) v -= L[i2 * f + q] * L[j * f + q];
+          L[i2 * f + j] = v / ljj;
+        }
+        double ax = ex[F[j]], ay = ey[F[j]];
+        for (int q = 0; q < j; ++q) {
+          if (skip[q]) continue;
+          ax -= L[j * f + q] * zx[q];
+          ay -= L[j * f + q] * zy[q];
+        }
+        zx[j] = ax / ljj;
+        zy[j] = ay / ljj;
+        exx -= zx[j] * zx[j];
+        eyy -= zy[j] * zy[j];
+        exy -= zx[j] * zy[j];
+      }
     }
-    const int nD = static_cast<int>(frames.size());
-    if (nD < 3) return 0.0;
-    std::vector<double> basis;
-    int nb = make_basis(k, frames, basis);
-    std::vector<double> xr(nD), yr(nD);
-    double tx, rx, ty, ry;
-    residualize(k, frames, basis, nb, lin, xr.data(), tx, rx);
-    residualize(k, frames, basis, nb, n_lin, yr.data(), ty, ry);
-    if (rx <= kVarTol * tx || ry <= kVarTol * ty) return 0.0;
-    double rxy = 0.0;
-    for (int u = 0; u < nD; ++u) rxy += xr[u] * yr[u];
-    return clip_r(rxy / std::sqrt(rx * ry));
+    if (exx <= kVarTol * tx || eyy <= kVarTol * ty) return 0.0;
+    return clip_r(exy / std::sqrt(exx * eyy));
   };
 
   auto count_row = [&](int mi) -> int {

@@ -239,3 +239,23 @@ test_that("frames missing everywhere and shared missing patterns give the refere
                        time_weights = w, confounds = conf)
   expect_equal(dense_graph(g1), ref_graph(arr, idx, nt, w, conf), tolerance = 1e-8)
 })
+
+test_that("many deleted frames and a spike confound on a deleted frame match the reference", {
+  set.seed(35)
+  d <- c(3L, 2L, 2L)
+  nt <- 60L
+  arr <- array(rnorm(prod(d) * nt), c(d, nt)) + rep(rnorm(nt), each = prod(d))
+  arr[1, 1, 1, seq(2, 60, by = 3)] <- NA   # 20 frames: more than the indicator limit
+  arr[2, 1, 1, c(5, 9)] <- NA
+  arr[3, 2, 2, 9] <- NaN
+  spike <- as.numeric(seq_len(nt) == 9)    # confound living only on a deleted frame
+  conf <- cbind(spike, seq_len(nt))
+  vec <- DenseNeuroVec(arr, NeuroSpace(dim(arr)))
+  w <- runif(nt, 0.2, 1)
+  idx <- seq_len(prod(d))
+  g <- cgb_make_graph(vec, window = 1L, spatial_sigma = 3, topk = 0L,
+                      time_weights = w, confounds = conf)
+  expect_equal(dense_graph(g), ref_graph(arr, idx, nt, w, conf), tolerance = 1e-8)
+  g0 <- cgb_make_graph(vec, window = 1L, spatial_sigma = 3, topk = 0L)
+  expect_equal(dense_graph(g0), ref_graph(arr, idx, nt, rep(1, nt), NULL), tolerance = 1e-8)
+})
