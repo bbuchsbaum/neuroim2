@@ -129,6 +129,31 @@
 * Shared vignette setup now guards optional font dependencies and respects
   each article's theme parameters.
 
+## Corrected results: geometry, resampling and filters
+
+These fixes come from the 2026-12-20 audit. Each one changes numbers that
+earlier versions returned.
+
+* `downsample()` now returns an affine that says where the averaged data are.
+  Each output voxel is the mean of a block of input voxels, but the affine
+  was taken from `rescale_affine()`, which holds the centre voxel of the grid
+  fixed, so the image was reported 0.5 to 1.5 input voxels away from its true
+  position (1 mm for `factor = 0.5` on 2 mm data, with a sign that depended
+  on whether each dimension was odd or even). The output affine now puts each
+  voxel at the centre of its block, and the outer faces of the field of view
+  do not move. Affected: every `downsample()` result for `DenseNeuroVol`,
+  `DenseNeuroVec` and `SparseNeuroVec` unless input and output dimensions
+  were both odd. The voxel values of dense results are unchanged; redo any
+  overlay, ROI lookup or resampling that used the affine of a downsampled
+  image.
+* `downsample()` of a `SparseNeuroVec` now weights a voxel that straddles two
+  output blocks by its overlap with each, as the dense methods do. It used to
+  assign every voxel to a single block, so with a dimension that is not a
+  multiple of the output dimension the blocks were of unequal size and a
+  full-mask sparse image gave different values from the same data held
+  densely. Affected: sparse results where some `old_dim / new_dim` is not a
+  whole number; whole-number blocks give the same values as before.
+
 # neuroim2 0.19.1
 
 * Dense `vectors()` iteration now extracts its underlying array once, avoiding
