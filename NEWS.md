@@ -1,17 +1,5 @@
 # neuroim2 0.19.2.9000
 
-* Breaking change: arithmetic, comparison and `!` on a `DenseNeuroVec`
-  (`vec * 2`, `vec > 0`, `-vec`, `vec + vec`, `!vec`) now return a
-  `DenseNeuroVec` on the same space instead of a bare array, and `is.na()` on
-  the other 4-D classes and on `SparseNeuroVol` returns a logical array
-  instead of a vector or a single value. Base idioms that relied on getting
-  an array change meaning: `mean()` of the result is now the mean image over
-  time, `length()` is the number of volumes, `median()` and `quantile()`
-  error, and `ifelse(vec > 0, a, b)` fills only as many values as there are
-  volumes and leaves the rest `NA`. `sum()`, `sd()`, `which()` and
-  `x[x > 0]` are unaffected. To keep the old results, convert first with
-  `as.array()`, e.g. `mean(as.array(v * 2))` or
-  `ifelse(as.array(v > 0), 1, 0)`.
 * Every 4-D class now supports what `DenseNeuroVec` did (audit of
   2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
   `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and with
