@@ -407,6 +407,24 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// nifti_read_volumes_masked_cpp
+NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, double nels, NumericVector vols, IntegerVector rows, int dtype_code, bool swap, bool gzipped);
+RcppExport SEXP _neuroim2_nifti_read_volumes_masked_cpp(SEXP pathSEXP, SEXP offsetSEXP, SEXP nelsSEXP, SEXP volsSEXP, SEXP rowsSEXP, SEXP dtype_codeSEXP, SEXP swapSEXP, SEXP gzippedSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::string >::type path(pathSEXP);
+    Rcpp::traits::input_parameter< double >::type offset(offsetSEXP);
+    Rcpp::traits::input_parameter< double >::type nels(nelsSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type vols(volsSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type rows(rowsSEXP);
+    Rcpp::traits::input_parameter< int >::type dtype_code(dtype_codeSEXP);
+    Rcpp::traits::input_parameter< bool >::type swap(swapSEXP);
+    Rcpp::traits::input_parameter< bool >::type gzipped(gzippedSEXP);
+    rcpp_result_gen = Rcpp::wrap(nifti_read_volumes_masked_cpp(path, offset, nels, vols, rows, dtype_code, swap, gzipped));
+    return rcpp_result_gen;
+END_RCPP
+}
 // representative_volume_cpp
 NumericVector representative_volume_cpp(NumericMatrix mat, std::string representative);
 RcppExport SEXP _neuroim2_representative_volume_cpp(SEXP matSEXP, SEXP representativeSEXP) {
@@ -557,6 +575,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_neuroim2_nifti_read_data_cpp", (DL_FUNC) &_neuroim2_nifti_read_data_cpp, 6},
     {"_neuroim2_nifti_write_data_cpp", (DL_FUNC) &_neuroim2_nifti_write_data_cpp, 8},
     {"_neuroim2_nifti_read_volumes_cpp", (DL_FUNC) &_neuroim2_nifti_read_volumes_cpp, 7},
+    {"_neuroim2_nifti_read_volumes_masked_cpp", (DL_FUNC) &_neuroim2_nifti_read_volumes_masked_cpp, 8},
     {"_neuroim2_representative_volume_cpp", (DL_FUNC) &_neuroim2_representative_volume_cpp, 2},
     {"_neuroim2_sphere_coords_cpp", (DL_FUNC) &_neuroim2_sphere_coords_cpp, 5},
     {"_neuroim2_sphere_coords_batch_cpp", (DL_FUNC) &_neuroim2_sphere_coords_batch_cpp, 5},

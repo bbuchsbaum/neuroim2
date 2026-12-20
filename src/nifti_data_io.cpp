@@ -423,3 +423,100 @@ NumericMatrix nifti_read_volumes_cpp(std::string path, double offset, double nel
   in.close();
   return out;
 }
+
+// Read exactly `want_bytes` into `buf`, looping over short gzip reads.
+static size_t read_fully(InStream& in, unsigned char* buf, size_t want_bytes) {
+  const size_t STEP = (size_t) 1 << 30;  // gzread takes an unsigned int
+  size_t got = 0;
+  while (got < want_bytes) {
+    size_t r = in.read(buf + got, std::min(STEP, want_bytes - got));
+    if (r == 0) break;
+    got += r;
+  }
+  return got;
+}
+
+//' Gather masked voxels while streaming volumes
+//'
+//' Returns a \code{length(vols) x length(rows)} matrix: the time x voxel
+//' layout \code{SparseNeuroVec} stores, so the caller neither transposes nor
+//' re-gathers. Volumes are visited in file order (one forward pass, which is
+//' what a gzip stream needs) and written to the output row of their position
+//' in \code{vols}; unsorted and repeated indices are allowed. Only the element
+//' span that contains the requested voxels is read from each volume.
+//'
+//' @param path file to read from
+//' @param offset byte offset of the first element of the first volume
+//' @param nels voxels per volume
+//' @param vols 1-based volume indices, in output order
+//' @param rows 1-based voxel indices within a volume, in output order
+//' @param dtype_code NIfTI datatype code of the stored elements
+//' @param swap TRUE when the file's byte order differs from the platform's
+//' @param gzipped TRUE when the file is a gzip stream
+//' @keywords internal
+//' @noRd
+// [[Rcpp::export]]
+NumericMatrix nifti_read_volumes_masked_cpp(std::string path, double offset, double nels,
+                                            NumericVector vols, IntegerVector rows,
+                                            int dtype_code, bool swap, bool gzipped) {
+  int width = dtype_width(dtype_code);
+  if (width == 0) stop("nifti_read_volumes_masked_cpp: unhandled datatype code %d", dtype_code);
+  if (!R_FINITE(nels) || nels < 1) stop("'nels' must be a positive finite count");
+  const R_xlen_t V = vols.size(), NR = rows.size();
+  for (R_xlen_t j = 0; j < NR; ++j)
+    if (rows[j] == NA_INTEGER || rows[j] < 1 || (double) rows[j] > nels)
+      stop("voxel indices must lie in [1, %.0f]", nels);
+  if (V > 0 && NR > 0 && (double) R_XLEN_T_MAX / (double) NR < (double) V)
+    stop("requested block exceeds R's vector limit");
+  std::vector<R_xlen_t> order((size_t) V);
+  for (R_xlen_t v = 0; v < V; ++v) {
+    if (!R_FINITE(vols[v]) || vols[v] < 1) stop("volume indices must be finite and >= 1");
+    order[(size_t) v] = v;
+  }
+  NumericMatrix out(V, NR);
+  if (V == 0 || NR == 0) return out;
+
+  std::stable_sort(order.begin(), order.end(),
+                   [&](R_xlen_t a, R_xlen_t b) { return vols[a] < vols[b]; });
+
+  int lo = rows[0], hi = rows[0];
+  for (R_xlen_t j = 1; j < NR; ++j) {
+    if (rows[j] < lo) lo = rows[j];
+    if (rows[j] > hi) hi = rows[j];
+  }
+  const size_t span = (size_t) (hi - lo + 1);
+  const size_t want_bytes = span * (size_t) width;
+  std::vector<unsigned char> buf(want_bytes);
+  std::vector<double> vol(span);
+
+  InStream in;
+  if (!in.open(path, gzipped)) stop("cannot open '%s' for reading", path.c_str());
+  double* o = REAL(out);
+  double expect_pos = -1.0;
+
+  for (R_xlen_t q = 0; q < V; ++q) {
+    const R_xlen_t v = order[(size_t) q];
+    if (q > 0 && vols[v] == vols[order[(size_t) q - 1]]) {  // repeated index: copy the row
+      const R_xlen_t pv = order[(size_t) q - 1];
+      for (R_xlen_t j = 0; j < NR; ++j) o[v + V * j] = o[pv + V * j];
+      continue;
+    }
+    const double vol_off = offset + ((vols[v] - 1.0) * nels + (double) (lo - 1)) * width;
+    if (vol_off != expect_pos && !in.seek(vol_off)) {
+      in.close();
+      stop("cannot seek to byte %.0f in '%s'; the file is shorter than its header claims",
+           vol_off, path.c_str());
+    }
+    if (read_fully(in, buf.data(), want_bytes) < want_bytes) {
+      in.close();
+      stop("'%s' is truncated: volume %.0f ends before the voxels requested from it",
+           path.c_str(), vols[v]);
+    }
+    if (swap) swap_in_place(buf.data(), span, width);
+    decode_block(buf.data(), vol.data(), span, dtype_code);
+    for (R_xlen_t j = 0; j < NR; ++j) o[v + V * j] = vol[(size_t) (rows[j] - lo)];
+    expect_pos = vol_off + (double) want_bytes;
+  }
+  in.close();
+  return out;
+}

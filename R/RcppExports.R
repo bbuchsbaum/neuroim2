@@ -151,6 +151,29 @@ nifti_read_volumes_cpp <- function(path, offset, nels, vols, dtype_code, swap, g
     .Call(`_neuroim2_nifti_read_volumes_cpp`, path, offset, nels, vols, dtype_code, swap, gzipped)
 }
 
+#' Gather masked voxels while streaming volumes
+#'
+#' Returns a \code{length(vols) x length(rows)} matrix: the time x voxel
+#' layout \code{SparseNeuroVec} stores, so the caller neither transposes nor
+#' re-gathers. Volumes are visited in file order (one forward pass, which is
+#' what a gzip stream needs) and written to the output row of their position
+#' in \code{vols}; unsorted and repeated indices are allowed. Only the element
+#' span that contains the requested voxels is read from each volume.
+#'
+#' @param path file to read from
+#' @param offset byte offset of the first element of the first volume
+#' @param nels voxels per volume
+#' @param vols 1-based volume indices, in output order
+#' @param rows 1-based voxel indices within a volume, in output order
+#' @param dtype_code NIfTI datatype code of the stored elements
+#' @param swap TRUE when the file's byte order differs from the platform's
+#' @param gzipped TRUE when the file is a gzip stream
+#' @keywords internal
+#' @noRd
+nifti_read_volumes_masked_cpp <- function(path, offset, nels, vols, rows, dtype_code, swap, gzipped) {
+    .Call(`_neuroim2_nifti_read_volumes_masked_cpp`, path, offset, nels, vols, rows, dtype_code, swap, gzipped)
+}
+
 representative_volume_cpp <- function(mat, representative) {
     .Call(`_neuroim2_representative_volume_cpp`, mat, representative)
 }
