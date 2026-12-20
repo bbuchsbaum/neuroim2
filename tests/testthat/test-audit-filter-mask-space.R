@@ -49,3 +49,10 @@ test_that("with an aligned mask the result keeps the image's space", {
   # the same holds without a mask
   expect_equal(trans(bilateral_filter(p$img, window = 1)), trans(p$img))
 })
+
+test_that("the mask-space error names the usual cause and its fix", {
+  p <- make_pair()
+  # the common way to get here: a mask built on NeuroSpace(dim(img))
+  expect_error(bilateral_filter(p$img, p$plain), "NeuroSpace\\(dim\\(")
+  expect_error(gaussian_blur(p$img, p$plain, sigma = 2, window = 1), "space\\(img\\)")
+})

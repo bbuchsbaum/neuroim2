@@ -448,23 +448,25 @@ guided_filter <- function(vol, radius = 4, epsilon = 0.7^2, mask = NULL) {
 #' (FILTER-7). `image_space` is the image's 3-D NeuroSpace.
 #' @keywords internal
 #' @noRd
-.check_filter_mask <- function(mask, image_space) {
+.check_filter_mask <- function(mask, image_space, call = parent.frame()) {
   if (!inherits(mask, "NeuroVol")) {
-    cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.")
+    cli::cli_abort("{.arg mask} must be a {.cls NeuroVol} object.", call = call)
   }
   spatial_dim <- as.integer(dim(image_space)[1:3])
   if (!identical(as.integer(dim(mask)), spatial_dim)) {
     cli::cli_abort(c(
       "{.arg mask} and the image must have the same spatial dimensions.",
       i = "The image is {.val {spatial_dim}}, {.arg mask} is {.val {dim(mask)}}."
-    ))
+    ), call = call)
   }
   if (!isTRUE(all.equal(trans(space(mask)), trans(image_space), tolerance = 1e-4,
                         check.attributes = FALSE))) {
     cli::cli_abort(c(
       "{.arg mask} must be in the same space as the image: its affine differs.",
-      i = "Resample the mask to the image (for example with {.fn resample_to}) first."
-    ))
+      i = paste0("A mask built as {.code LogicalNeuroVol(x, NeuroSpace(dim(img)))} has the ",
+                 "default affine; build it with {.code space(img)} instead."),
+      i = "A mask from another image must be resampled to the image first (see {.fn resample_to})."
+    ), call = call)
   }
   invisible(NULL)
 }

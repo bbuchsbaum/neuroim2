@@ -246,7 +246,10 @@ earlier versions returned.
   regardless, and the 3-D results were given the mask's space, so the
   smoothed image was silently relabelled with the mask's geometry.
   Affected: calls with a mask whose affine differs from the image's by more
-  than a relative 1e-4; resample such a mask to the image first.
+  than a relative 1e-4; resample such a mask to the image first. The usual
+  way to hit the new error is a mask built as
+  `LogicalNeuroVol(x, NeuroSpace(dim(img)))` for an image whose affine is
+  not the default one; build it as `LogicalNeuroVol(x, space(img))`.
 * `Kernel()` now evaluates `FUN` at the documented distance, from the centre
   of each voxel to the centre of the kernel in the units of `vdim`. Every
   offset used to be pulled 0.5 units toward the centre on each axis whatever
