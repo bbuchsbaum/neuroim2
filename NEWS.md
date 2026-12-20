@@ -19,7 +19,11 @@
 * The internal NIML reader dropped every attribute of an element (so data
   blocks could not be read) and printed attribute structure to the console;
   attributes are now kept and the reader is quiet. Labels of elements with no
-  attributes no longer keep a trailing `>`.
+  attributes no longer keep a trailing `>`. Text data blocks with several
+  values per node (`ni_type="2*float"`) are read one row per node instead of
+  coming back as `NA` and swallowing the next element; binary `double` blocks
+  are read as 8-byte values; attribute values keep their slashes and, when
+  quoted, their spaces.
 * `matchAnatomy3D()`, `which_dim()` (axis not in the space) and
   `strip_extension()` (file not matching the format) failed while building
   their own error messages ("no method for coercing this S4 class to a
