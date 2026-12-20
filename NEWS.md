@@ -22,8 +22,8 @@
 * One-voxel selections return a time x 1 matrix for every class:
   `series(x, i, drop = FALSE)`, `series(x, <1-row matrix>)` and
   `NeuroVecSeq` coordinate selections used to return a bare vector or
-  mis-shaped matrix for some classes. `split_reduce()` and `vectors()` on an
-  ROI with one voxel are fixed as a result.
+  mis-shaped matrix for some classes. `split_reduce()` with a factor level
+  that holds one voxel is fixed as a result.
 * `concat()` and `NeuroVecSeq()` now refuse inputs on different grids
   (dimensions, spacing or orientation) and sparse inputs with different
   masks; they used to combine them silently. `NeuroVecSeq()` with no
