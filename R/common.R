@@ -793,9 +793,15 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   # 1e-4 of a voxel is four orders of magnitude finer than any spatial intent a
   # caller could have, so genuinely fractional input (2.6) is untouched and
   # still truncates, matching R's own array-indexing behaviour.
-  # which(): an NA coordinate is left for the range check below to report
-  near <- which(abs(voxmat - round(voxmat)) < 1e-4)
-  voxmat[near] <- round(voxmat[near])
+  # The snap itself is done in the compiled pass (gridToIndex3DCpp); it is
+  # repeated here only on the error path, so the report judges the same
+  # coordinates.
+  snap <- function(v) {
+    # which(): an NA coordinate is left for the range check to report
+    near <- which(abs(v - round(v)) < 1e-4)
+    v[near] <- round(v[near])
+    v
+  }
 
   if (prod(dimensions) > .Machine$integer.max) {
     cli::cli_abort("A grid of {.val {dimensions}} voxels is too large for integer linear indices.")
@@ -808,7 +814,7 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
   # number or an index past the end.
   out <- gridToIndex3DCpp(as.integer(dimensions), voxmat)
   if (anyNA(out)) {
-    .abort_grid_outside(voxmat, dimensions, world = world)
+    .abort_grid_outside(snap(voxmat), dimensions, world = world)
   }
   out
 }
@@ -878,7 +884,14 @@ setMethod(f="scale_series", signature=signature(x="NeuroVec", center="missing", 
 #' @keywords internal
 #' @noRd
 .indexToGrid <- function(idx, array.dim) {
-  if (!all(idx > 0 & idx <= prod(array.dim))) {
+  # min()/max() instead of three full-length logical vectors; with an NA the
+  # original expression is kept, so the error is unchanged.
+  inside <- if (anyNA(idx) || !is.numeric(idx)) {
+    all(idx > 0 & idx <= prod(array.dim))
+  } else {
+    length(idx) == 0L || (min(idx) > 0 && max(idx) <= prod(array.dim))
+  }
+  if (!inside) {
     cli::cli_abort("{.arg idx} contains out-of-bounds values (must be in [1, {prod(array.dim)}]).")
   }
   if (length(array.dim) > 5) {

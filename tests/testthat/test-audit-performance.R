@@ -306,3 +306,141 @@ test_that("laplace_enhance() reproduces the matrix implementation", {
     expect_identical(got_m[!as.logical(cs$mask)], as.array(cs$vol)[!as.logical(cs$mask)])
   }
 })
+
+# ---------------------------------------------------------------------------
+# PERF-11 / SPACES-14: coordinate conversions; SPACES-13: centroid() of a
+# space; VOL-13: centroids() of a ClusteredNeuroVol.
+# ---------------------------------------------------------------------------
+
+oblique_space <- function(d = c(17L, 13L, 11L)) {
+  A <- diag(4)
+  A[1:3, 1:3] <- matrix(c(0.98, 0.17, 0.05, -0.17, 0.97, 0.1, -0.03, -0.11, 0.99), 3) %*%
+    diag(c(1.5, 2, 2.5))
+  A[1:3, 4] <- c(-90.25, -126.5, -72.125)
+  NeuroSpace(d, trans = A)
+}
+
+test_that("index_to_grid() equals arrayInd() and keeps its checks", {
+  sp <- oblique_space()
+  set.seed(15)
+  idx <- c(1L, prod(dim(sp)), sample(prod(dim(sp)), 500, TRUE))
+  ref <- arrayInd(idx, dim(sp))
+  storage.mode(ref) <- "double"
+  expect_identical(index_to_grid(sp, idx), ref)
+  expect_identical(index_to_grid(sp, as.numeric(idx)), ref)
+  sp4 <- NeuroSpace(c(4L, 3L, 5L, 6L))
+  ref4 <- arrayInd(1:360, c(4, 3, 5, 6)); storage.mode(ref4) <- "double"
+  expect_identical(index_to_grid(sp4, 1:360), ref4)
+  expect_identical(dim(index_to_grid(sp, integer(0))), c(0L, 3L))
+  expect_error(index_to_grid(sp, 0L))
+  expect_error(index_to_grid(sp, prod(dim(sp)) + 1))
+  expect_error(index_to_grid(sp, c(1L, NA)))
+})
+
+test_that("grid_to_index() equals the plain arithmetic, with the 1e-4 snap", {
+  sp <- oblique_space()
+  d <- dim(sp)
+  set.seed(16)
+  g <- cbind(sample(d[1], 400, TRUE), sample(d[2], 400, TRUE), sample(d[3], 400, TRUE))
+  ref <- as.integer((g[, 3] - 1) * d[1] * d[2] + (g[, 2] - 1) * d[1] + g[, 1])
+  expect_identical(grid_to_index(sp, g), ref)
+  # Within 1e-4 of a voxel centre snaps to it, also from below.
+  jit <- g + matrix(sample(c(-2e-5, 2e-5), length(g), TRUE), nrow(g))
+  expect_identical(grid_to_index(sp, jit), ref)
+  # Genuinely fractional coordinates truncate, axis by axis.
+  fr <- g + 0.6
+  fr[fr[, 1] >= d[1] + 1, 1] <- d[1]
+  fr[fr[, 2] >= d[2] + 1, 2] <- d[2]
+  fr[fr[, 3] >= d[3] + 1, 3] <- d[3]
+  tr <- trunc(fr)
+  expect_identical(grid_to_index(sp, fr),
+                   as.integer((tr[, 3] - 1) * d[1] * d[2] + (tr[, 2] - 1) * d[1] + tr[, 1]))
+  # 0.99999 is voxel 1 after snapping; 0.5 and dim + 1 are outside.
+  expect_identical(grid_to_index(sp, matrix(c(0.99999, 1, 1), 1)), 1L)
+  expect_error(grid_to_index(sp, matrix(c(0.5, 1, 1), 1)), "outside")
+  expect_error(grid_to_index(sp, matrix(c(d[1] + 1, 1, 1), 1)), "outside")
+  expect_error(grid_to_index(sp, matrix(c(NA, 1, 1), 1)), "outside")
+})
+
+test_that("grid_to_coord() and coord_to_grid() apply the affine and its inverse", {
+  sp <- oblique_space()
+  A <- trans(sp)
+  set.seed(17)
+  g <- cbind(stats::runif(300, 1, 17), stats::runif(300, 1, 13), stats::runif(300, 1, 11))
+  ref_w <- t(apply(g, 1, function(p) (A %*% c(p - 1, 1))[1:3]))
+  w <- grid_to_coord(sp, g)
+  expect_equal(w, ref_w, tolerance = 1e-12)
+  expect_identical(dim(w), c(300L, 3L))
+  # The stored inverse (7 significant figures) is what the method applies.
+  Ai <- inverse_trans(sp)
+  ref_g <- t(apply(w, 1, function(p) (Ai %*% c(p, 1))[1:3] + 1))
+  expect_equal(coord_to_grid(sp, w), ref_g, tolerance = 1e-12)
+  expect_equal(coord_to_grid(sp, w), g, tolerance = 1e-5)
+  expect_identical(dim(grid_to_coord(sp, g[1, , drop = FALSE])), c(1L, 3L))
+  # One point through coord_to_grid() has always come back as a vector.
+  expect_null(dim(coord_to_grid(sp, w[1, , drop = FALSE])))
+  expect_equal(coord_to_grid(sp, w[1, ]), ref_g[1, ], tolerance = 1e-12)
+  # Row names pass through.
+  wn <- w[1:3, ]; rownames(wn) <- c("a", "b", "c")
+  expect_identical(rownames(coord_to_grid(sp, wn)), c("a", "b", "c"))
+  gn <- g[1:3, ]; rownames(gn) <- c("a", "b", "c")
+  expect_identical(rownames(grid_to_coord(sp, gn)), c("a", "b", "c"))
+  expect_equal(as.vector(grid_to_coord(sp, g[1, ])), ref_w[1, ], tolerance = 1e-12)
+})
+
+test_that("centroid(<NeuroSpace>) is the mean world coordinate of its voxels", {
+  for (sp in list(oblique_space(c(5L, 4L, 3L)),
+                  NeuroSpace(c(4L, 5L, 3L, 6L), c(2, 3, 4), origin = c(-10, 5, 7)),
+                  NeuroSpace(c(6L, 7L), c(2, 3)))) {
+    nd <- min(3L, ndim(sp))
+    ref <- colMeans(index_to_coord(sp, seq_len(prod(dim(sp)[seq_len(nd)]))))
+    expect_equal(centroid(sp), ref, tolerance = 1e-12)
+    expect_null(names(centroid(sp)))
+  }
+  skip_on_cran()
+  # Enumerating the 1e7 elements of this 4-D grid took about 2 s and 2 GB.
+  big <- NeuroSpace(c(64L, 64L, 64L, 40L))
+  expect_lt(system.time(centroid(big))[["elapsed"]], 0.25)
+})
+
+test_that("centroids(<ClusteredNeuroVol>) are the per-cluster mean grid coordinates", {
+  sp <- NeuroSpace(c(9L, 8L, 7L), c(2, 2, 3))
+  set.seed(18)
+  m <- array(stats::runif(9 * 8 * 7) > 0.4, c(9, 8, 7))
+  ids <- sample(c(4L, 11L, 2L, 30L), sum(m), TRUE)
+  cv <- ClusteredNeuroVol(LogicalNeuroVol(m, sp), ids)
+  g <- arrayInd(which(m), dim(m))
+  ref <- do.call(rbind, lapply(sort(unique(ids)), function(id) colMeans(g[ids == id, , drop = FALSE])))
+  got <- centroids(cv)
+  expect_equal(got, ref, tolerance = 1e-12)
+  expect_null(dimnames(got))
+  # One-voxel cluster.
+  ids1 <- ids; ids1[5] <- 99L
+  expect_equal(centroids(ClusteredNeuroVol(LogicalNeuroVol(m, sp), ids1))[5, ],
+               as.numeric(g[5, ]))
+})
+
+# ---------------------------------------------------------------------------
+# PERF-12: show(<DenseNeuroVol>) copied the non-missing values for range()
+# and built a full-length logical vector to count NAs.
+# ---------------------------------------------------------------------------
+
+test_that("show(<DenseNeuroVol>) reports the range and NA count", {
+  sp <- NeuroSpace(c(4L, 4L, 3L))
+  a <- array(seq(-3, 44), c(4, 4, 3))
+  out <- capture.output(show(NeuroVol(a, sp)))
+  expect_true(any(grepl("[-3.000, 44.000]", out, fixed = TRUE)))
+  expect_false(any(grepl("NAs", out)))
+  a[c(2, 9)] <- NA; a[10] <- NaN
+  out <- capture.output(show(NeuroVol(a, sp)))
+  expect_true(any(grepl("[-3.000, 44.000]", out, fixed = TRUE)))
+  expect_true(any(grepl("NAs.*3", out)))
+})
+
+test_that("show(<DenseNeuroVol>) allocates nothing of the volume's size", {
+  skip_on_cran()
+  skip_if_not(capabilities("profmem"))
+  d <- c(64L, 64L, 40L)
+  vol <- NeuroVol(array(stats::rnorm(prod(d)), d), NeuroSpace(d))
+  expect_identical(n_big_allocs(utils::capture.output(show(vol)), 4 * prod(d)), 0L)
+})

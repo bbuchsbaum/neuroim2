@@ -283,9 +283,13 @@ setMethod("show", "DenseNeuroVol", function(object) {
   show_field("Origin", paste(round(origin(sp), 2), collapse = ", "))
   show_field("Orientation", safe_axcodes(sp))
   show_rule("Data")
-  rng <- range(object@.Data, na.rm = TRUE)
+  dat <- object@.Data
+  # min()/max() and anyNA() read the data in place; range(na.rm = TRUE)
+  # copied the non-missing values and is.na() built a full-length vector on
+  # every autoprint (audit 2026-12-20, PERF-12).
+  rng <- c(min(dat, na.rm = TRUE), max(dat, na.rm = TRUE))
   show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
-  nas <- sum(is.na(object@.Data))
+  nas <- if (anyNA(dat)) sum(is.na(dat)) else 0L
   if (nas > 0) show_field("NAs", format(nas, big.mark = ","))
 })
 
