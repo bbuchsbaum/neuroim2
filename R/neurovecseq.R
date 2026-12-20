@@ -441,6 +441,7 @@ setMethod("vectors", signature(x="NeuroVecSeq", subset="logical"),
 #'          vectors,NeuroVecSeq,missing-method
 #'          vectors,NeuroVecSeq,numeric-method
 #' @export
+NULL
 
 #' @details For a \code{NeuroVecSeq}, \code{mask()} is the union of the masks
 #'   of its components (all \code{TRUE} when a component is dense).

@@ -2,18 +2,9 @@
 % Please edit documentation in R/neurovecseq.R
 \name{[[,NeuroVecSeq,numeric-method}
 \alias{[[,NeuroVecSeq,numeric-method}
-\alias{mask,NeuroVecSeq-method}
-\alias{length,NeuroVecSeq-method}
-\alias{show,NeuroVecSeq-method}
-\alias{series,NeuroVecSeq,numeric-method}
-\alias{vectors,NeuroVecSeq,logical-method}
-\alias{vectors,NeuroVecSeq,missing-method}
-\alias{vectors,NeuroVecSeq,numeric-method}
 \title{Extract Element from NeuroVecSeq}
 \usage{
 \S4method{[[}{NeuroVecSeq,numeric}(x, i)
-
-\S4method{mask}{NeuroVecSeq}(x)
 }
 \arguments{
 \item{x}{A NeuroVecSeq object}
@@ -25,8 +16,4 @@ A NeuroVol object representing the extracted volume
 }
 \description{
 Extracts a single volume from a NeuroVecSeq object at the specified time point.
-}
-\details{
-For a \code{NeuroVecSeq}, \code{mask()} is the union of the masks
-  of its components (all \code{TRUE} when a component is dense).
 }
