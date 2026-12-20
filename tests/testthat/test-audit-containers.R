@@ -55,7 +55,7 @@ test_that("as.array, as.vector and as.dense agree with the array for every Neuro
   expect_equal(volume_labels(as(sv, "DenseNeuroVec")), paste0("t", 1:5))
 })
 
-test_that("NeuroVec op scalar returns a NeuroVec on the same space for every class", {
+test_that("NeuroVec op scalar gives the array result for every class", {
   fx <- .audit_fixture()
   ops <- list(
     times = list(function(x) x * 2, function(a) a * 2),
@@ -71,41 +71,39 @@ test_that("NeuroVec op scalar returns a NeuroVec on the same space for every cla
     for (op in names(ops)) {
       res <- ops[[op]][[1]](fx$reps[[nm]])
       info <- paste(nm, op)
-      expect_true(is(res, "NeuroVec"), info = info)
       expect_equal(dim(res), dim(fx$ref), info = info)
-      expect_equal(trans(space(res)), trans(fx$sp4), info = info)
       expect_equal(.plain(res), ops[[op]][[2]](fx$ref), info = info)
+      if (op %in% c("neg", "pos")) {
+        # unary minus and plus give a DenseNeuroVec, as for the dense class
+        expect_s4_class(res, "DenseNeuroVec")
+        expect_equal(trans(space(res)), trans(fx$sp4), info = info)
+      } else {
+        # vec op number gives the bare array, as it always did for dense
+        expect_false(isS4(res), info = info)
+        expect_true(is.array(res), info = info)
+      }
     }
   }
-  # result class rule: dense stays dense; sparse stays sparse when 0 op x == 0
-  expect_s4_class(fx$reps$dense * 2, "DenseNeuroVec")
-  expect_s4_class(fx$reps$sparse * 2, "SparseNeuroVec")
-  expect_s4_class(-fx$reps$sparse, "SparseNeuroVec")
-  expect_s4_class(fx$reps$sparse + 1, "DenseNeuroVec")
-  expect_s4_class(fx$reps$mapped * 2, "DenseNeuroVec")
-  # labels kept
-  expect_equal(volume_labels(fx$reps$dense * 2), paste0("v", 1:5))
-  expect_equal((fx$reps$dense * 2)@label, "lab")
-  # the temporal mean of a scaled vector is still a volume
-  expect_s4_class(mean(fx$reps$dense * 2), "NeuroVol")
+  # labels kept by unary minus
+  expect_equal(volume_labels(-fx$reps$dense), paste0("v", 1:5))
+  expect_equal(volume_labels(-fx$reps$mapped), paste0("v", 1:5))
 })
 
-test_that("NeuroVec comparisons and ! return a logical DenseNeuroVec for every class", {
+test_that("NeuroVec comparisons and ! return the logical array for every class", {
   fx <- .audit_fixture()
   for (nm in names(fx$reps)) {
     x <- fx$reps[[nm]]
     for (res_ref in list(list(x > 2, fx$ref > 2), list(2 >= x, 2 >= fx$ref),
                          list(x == 0, fx$ref == 0), list(!x, !fx$ref))) {
-      expect_s4_class(res_ref[[1]], "DenseNeuroVec")
-      expect_true(is.logical(res_ref[[1]]@.Data), info = nm)
-      expect_equal(trans(space(res_ref[[1]])), trans(fx$sp4), info = nm)
+      expect_false(isS4(res_ref[[1]]), info = nm)
+      expect_true(is.logical(res_ref[[1]]), info = nm)
       expect_equal(.plain(res_ref[[1]]), res_ref[[2]], info = nm)
     }
   }
-  # vec op vec keeps working, now with its space
-  r <- fx$reps$sparse > fx$reps$dense - 1
-  expect_s4_class(r, "DenseNeuroVec")
-  expect_equal(.plain(r), fx$ref > fx$ref - 1)
+  # vec op vec gives the logical array, as on the dense class
+  r <- fx$reps$sparse > fx$reps$mapped
+  expect_false(isS4(r))
+  expect_equal(.plain(r), fx$ref > fx$ref)
 })
 
 test_that("Math, Math2, Summary and is.na on every NeuroVec class match the array", {
@@ -126,8 +124,32 @@ test_that("Math, Math2, Summary and is.na on every NeuroVec class match the arra
     expect_equal(.plain(is.na(x)), is.na(ref), info = nm)
     expect_equal(trans(space(exp(x))), trans(fx$sp4), info = nm)
   }
-  expect_s4_class(abs(fx$reps$sparse), "SparseNeuroVec")
-  expect_s4_class(exp(fx$reps$sparse), "DenseNeuroVec")
+  # Math gives a DenseNeuroVec for every class, as for the dense class
+  for (nm in names(fx$reps)) {
+    expect_s4_class(abs(fx$reps[[nm]]), "DenseNeuroVec")
+    expect_s4_class(round(fx$reps[[nm]], 1), "DenseNeuroVec")
+  }
+})
+
+test_that("base idioms on op results agree with the plain array for every class", {
+  # A DenseNeuroVec result has length() = number of volumes, which silently
+  # breaks ifelse() and changes mean(); so op results must keep the types
+  # they had on the dense class (review of the audit fixes, 2026-12-20).
+  fx <- .audit_fixture()
+  ref <- fx$ref
+  for (nm in names(fx$reps)) {
+    v <- fx$reps[[nm]]
+    expect_equal(unclass(ifelse(v > 0, 1, 0)), ifelse(ref > 0, 1, 0), info = nm)
+    expect_equal(unclass(ifelse(!v, 1, 0)), ifelse(!ref, 1, 0), info = nm)
+    expect_equal(unclass(ifelse(v == v, 1, 0)), ifelse(ref == ref, 1, 0), info = nm)
+    expect_equal(mean(v * 2), mean(ref * 2), info = nm)
+    expect_equal(length(v * 2), length(ref * 2), info = nm)
+    expect_equal(median(v * 2), median(ref * 2), info = nm)
+    expect_equal(as.numeric(quantile(2 * v)), as.numeric(quantile(2 * ref)), info = nm)
+    expect_equal(length(v > 0), length(ref > 0), info = nm)
+    expect_equal(sum(v > 2), sum(ref > 2), info = nm)
+    expect_equal(which(v > 2), which(ref > 2), info = nm)
+  }
 })
 
 test_that("prod() of a sparse vector with a structural zero is 0, as for the array (VEC-18 l)", {
@@ -225,9 +247,9 @@ test_that("SparseNeuroVol arithmetic, comparison, Math and summaries match the d
     }
   }
   expect_equal(plain(-sa), -a)
-  expect_s4_class(-sa, "SparseNeuroVol")
+  expect_s4_class(-sa, "DenseNeuroVol")  # as for a DenseNeuroVol
   expect_equal(plain(abs(sa)), abs(a))
-  expect_s4_class(abs(sa), "SparseNeuroVol")
+  expect_s4_class(abs(sa), "DenseNeuroVol")
   expect_equal(plain(sqrt(abs(sa))), sqrt(abs(a)))
   expect_equal(plain(exp(sa)), exp(a))
   expect_equal(plain(round(sa / 7, 2)), round(a / 7, 2))

@@ -25,8 +25,8 @@ Logical negation (\code{!}) for neuroimaging volumes. Returns a
   \code{FALSE} and zero voxels become \code{TRUE}.
 }
 \details{
-\code{!} on a \code{NeuroVec} returns a \code{DenseNeuroVec}
-  holding logical values.
+\code{!} on a \code{NeuroVec} returns a plain logical 4-D
+  array, as it always has for a \code{DenseNeuroVec}.
 }
 \examples{
 sp <- NeuroSpace(c(5L, 5L, 5L), c(1, 1, 1))

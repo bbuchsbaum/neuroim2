@@ -50,8 +50,9 @@ Methods for comparing neuroimaging objects.
 }
 \details{
 \strong{NeuroVec comparisons} (with a number or with another
-\code{NeuroVec}) return a \code{DenseNeuroVec} holding logical values, on
-the space of the first image operand.
+\code{NeuroVec}) return a plain logical 4-D array, as they always have for
+a \code{DenseNeuroVec}; every other \code{NeuroVec} class gives the same
+array.
 
 \strong{Volumes of different classes} (sparse with dense, sparse with
 sparse, clustered) are compared through their dense form and return a

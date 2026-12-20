@@ -443,7 +443,7 @@ setMethod(f="Compare", signature=signature(e1="NeuroVec", e2="NeuroVec"),
               dim(out) <- dim(e1)
               out
             }
-            .as_vec_result(e1, ret)
+            ret
           })
 
 
@@ -642,67 +642,34 @@ setMethod(f="!", signature=signature(x="SparseNeuroVol"),
 
 # ---- NeuroVec with a scalar, unary operators, Math, Summary ------------------
 #
-# Rule for every NeuroVec class: the result is a NeuroVec on the same space.
-# A DenseNeuroVec stays dense. A SparseNeuroVec stays sparse (same mask) when
-# the operation maps 0 to 0, so the values outside the mask are unchanged;
-# otherwise, and for every other class (memory-mapped, file-backed, big,
-# sequence, clustered), the data are read into a DenseNeuroVec. Comparisons
-# return a DenseNeuroVec holding logical values.
-
-#' @keywords internal
-#' @noRd
-.as_vec_result <- function(x, data) {
-  DenseNeuroVec(data, space(x), label = x@label, volume_labels = x@volume_labels)
-}
-
-#' @keywords internal
-#' @noRd
-.maps_zero_to_zero <- function(z) {
-  length(z) == 1L && !is.na(z) && z == 0
-}
+# Rule: a DenseNeuroVec gives exactly the result type it gave before these
+# methods existed (vec op number and comparisons give a bare array; unary
+# minus and Math functions give a DenseNeuroVec), so code relying on
+# length(), ifelse(), mean() or median() of those results is unchanged. Every
+# other NeuroVec class (sparse, memory-mapped, file-backed, big, sequence),
+# for which these operations used to fail, is read into a DenseNeuroVec first
+# and so returns the same type as the dense class.
 
 #' @details
 #' \strong{NeuroVec with a number:} \code{vec op x} and \code{x op vec}
-#' return a \code{NeuroVec} on the same space for every \code{NeuroVec}
-#' class. A \code{DenseNeuroVec} stays dense; a \code{SparseNeuroVec} stays
-#' sparse, with the same mask, when \code{0 op x} is \code{0} (as for
-#' \code{vec * 2}), and is returned as a \code{DenseNeuroVec} otherwise
-#' (as for \code{vec + 1}); every other class is read into a
-#' \code{DenseNeuroVec}. Unary \code{-} and \code{+} follow the same rule.
+#' return a plain 4-D array, as they always have for a \code{DenseNeuroVec};
+#' wrap the result in \code{DenseNeuroVec(result, space(vec))} to keep the
+#' space. Every other \code{NeuroVec} class (sparse, memory-mapped,
+#' file-backed, big, sequence) gives the same array. Unary \code{-} and
+#' \code{+} return a \code{DenseNeuroVec} on the same space for every class,
+#' as they do for a \code{DenseNeuroVec}.
 #' @rdname Arith-methods
 #' @export
 setMethod(f="Arith", signature=signature(e1="DenseNeuroVec", e2="numeric"),
           def=function(e1, e2) {
-            .as_vec_result(e1, callGeneric(e1@.Data, e2))
+            callGeneric(e1@.Data, e2)
           })
 
 #' @rdname Arith-methods
 #' @export
 setMethod(f="Arith", signature=signature(e1="numeric", e2="DenseNeuroVec"),
           def=function(e1, e2) {
-            .as_vec_result(e2, callGeneric(e1, e2@.Data))
-          })
-
-#' @rdname Arith-methods
-#' @export
-setMethod(f="Arith", signature=signature(e1="SparseNeuroVec", e2="numeric"),
-          def=function(e1, e2) {
-            if (.maps_zero_to_zero(callGeneric(0, e2))) {
-              e1@data <- callGeneric(e1@data, e2)
-              return(e1)
-            }
-            callGeneric(as.dense(e1), e2)
-          })
-
-#' @rdname Arith-methods
-#' @export
-setMethod(f="Arith", signature=signature(e1="numeric", e2="SparseNeuroVec"),
-          def=function(e1, e2) {
-            if (.maps_zero_to_zero(callGeneric(e1, 0))) {
-              e2@data <- callGeneric(e1, e2@data)
-              return(e2)
-            }
-            callGeneric(e1, as.dense(e2))
+            callGeneric(e1, e2@.Data)
           })
 
 #' @rdname Arith-methods
@@ -723,19 +690,21 @@ setMethod(f="Arith", signature=signature(e1="numeric", e2="NeuroVec"),
 #' @export
 setMethod(f="Arith", signature=signature(e1="NeuroVec", e2="missing"),
           def=function(e1, e2) {
-            # unary minus or plus: 0L - x and 0L + x, so integer storage stays
-            # integer as it does for -<integer array> (a double stays double)
-            callGeneric(0L, e1)
+            # unary minus or plus: 0L - x and 0L + x on the dense data, so
+            # integer storage stays integer as it does for -<integer array>
+            out <- as.dense(e1)
+            out@.Data <- callGeneric(0L, out@.Data)
+            out
           })
 
 #' @rdname Arith-methods
 #' @export
 setMethod(f="Arith", signature=signature(e1="SparseNeuroVol", e2="missing"),
           def=function(e1, e2) {
-            if (.Generic == "-") {
-              e1@data@x <- -e1@data@x
-            }
-            e1
+            # same type as unary minus/plus on a DenseNeuroVol
+            out <- as.dense(e1)
+            out@.Data <- callGeneric(0L, out@.Data)
+            out
           })
 
 #' @rdname Arith-methods
@@ -756,20 +725,21 @@ setMethod(f="Arith", signature=signature(e1="ClusteredNeuroVol", e2="SparseNeuro
 
 #' @details
 #' \strong{NeuroVec comparisons} (with a number or with another
-#' \code{NeuroVec}) return a \code{DenseNeuroVec} holding logical values, on
-#' the space of the first image operand.
+#' \code{NeuroVec}) return a plain logical 4-D array, as they always have for
+#' a \code{DenseNeuroVec}; every other \code{NeuroVec} class gives the same
+#' array.
 #' @rdname Compare-methods
 #' @export
 setMethod(f="Compare", signature=signature(e1="DenseNeuroVec", e2="numeric"),
           def=function(e1, e2) {
-            .as_vec_result(e1, callGeneric(e1@.Data, e2))
+            callGeneric(e1@.Data, e2)
           })
 
 #' @rdname Compare-methods
 #' @export
 setMethod(f="Compare", signature=signature(e1="numeric", e2="DenseNeuroVec"),
           def=function(e1, e2) {
-            .as_vec_result(e2, callGeneric(e1, e2@.Data))
+            callGeneric(e1, e2@.Data)
           })
 
 #' @rdname Compare-methods
@@ -805,12 +775,12 @@ setMethod(f="Compare", signature=signature(e1="NeuroVol", e2="NeuroVol"),
 #' (\code{abs}, \code{sqrt}, \code{exp}, \code{log}, \code{round},
 #' \code{signif}, ...).
 #'
-#' The result is an image on the same space. A dense image stays dense. A
-#' sparse image (\code{SparseNeuroVec}, \code{SparseNeuroVol}) stays sparse
-#' when the function maps 0 to 0 (\code{abs}, \code{sqrt}, \code{round}) and
-#' is returned dense otherwise (\code{exp}, \code{cos}). Memory-mapped,
-#' file-backed, big and sequence vectors are read into a
-#' \code{DenseNeuroVec}. The cumulative functions (\code{cumsum},
+#' On a \code{DenseNeuroVec} the result is a \code{DenseNeuroVec} on the
+#' same space, as it always was. Every other \code{NeuroVec} class
+#' (sparse, memory-mapped, file-backed, big, sequence) is read into a
+#' \code{DenseNeuroVec} and gives the same result. A \code{SparseNeuroVol}
+#' (and a \code{ClusteredNeuroVol}) gives a \code{DenseNeuroVol}, as a
+#' \code{DenseNeuroVol} does. The cumulative functions (\code{cumsum},
 #' \code{cumprod}, \code{cummax}, \code{cummin}) return a plain vector in
 #' array order, as they do for a base array.
 #'
@@ -819,9 +789,9 @@ setMethod(f="Compare", signature=signature(e1="NeuroVol", e2="NeuroVol"),
 #' @return An image of the same space (see Details), or a plain vector for the
 #'   cumulative functions.
 #' @name Math-methods
-#' @aliases Math,NeuroVec-method Math,SparseNeuroVec-method
+#' @aliases Math,NeuroVec-method
 #'   Math,SparseNeuroVol-method Math2,NeuroVec-method
-#'   Math2,SparseNeuroVec-method Math2,SparseNeuroVol-method
+#'   Math2,SparseNeuroVol-method
 #' @examples
 #' sp <- NeuroSpace(c(2L, 2L, 2L, 3L), c(1, 1, 1))
 #' vec <- DenseNeuroVec(array(-11:12, c(2, 2, 2, 3)), sp)
@@ -834,18 +804,9 @@ setMethod(f="Math", signature=signature(x="NeuroVec"),
             if (startsWith(.Generic, "cum")) {
               return(callGeneric(as.vector(x)))
             }
-            .as_vec_result(x, callGeneric(as.array(x)))
-          })
-
-#' @rdname Math-methods
-#' @export
-setMethod(f="Math", signature=signature(x="SparseNeuroVec"),
-          def=function(x) {
-            if (!startsWith(.Generic, "cum") && .maps_zero_to_zero(callGeneric(0))) {
-              x@data <- callGeneric(x@data)
-              return(x)
-            }
-            callGeneric(as.dense(x))
+            out <- as.dense(x)
+            out@.Data <- callGeneric(out@.Data)
+            out
           })
 
 #' @rdname Math-methods
@@ -855,34 +816,24 @@ setMethod(f="Math", signature=signature(x="SparseNeuroVol"),
             if (startsWith(.Generic, "cum")) {
               return(callGeneric(as.vector(x)))
             }
-            if (.maps_zero_to_zero(callGeneric(0))) {
-              x@data@x <- callGeneric(x@data@x)
-              return(x)
-            }
-            DenseNeuroVol(callGeneric(as.array(x)), space(x))
+            # same type as for a DenseNeuroVol (which these used to need)
+            callGeneric(as.dense(x))
           })
 
 #' @rdname Math-methods
 #' @export
 setMethod(f="Math2", signature=signature(x="NeuroVec"),
           def=function(x, digits) {
-            .as_vec_result(x, callGeneric(as.array(x), digits))
-          })
-
-#' @rdname Math-methods
-#' @export
-setMethod(f="Math2", signature=signature(x="SparseNeuroVec"),
-          def=function(x, digits) {
-            x@data <- callGeneric(x@data, digits)
-            x
+            out <- as.dense(x)
+            out@.Data <- callGeneric(out@.Data, digits)
+            out
           })
 
 #' @rdname Math-methods
 #' @export
 setMethod(f="Math2", signature=signature(x="SparseNeuroVol"),
           def=function(x, digits) {
-            x@data@x <- callGeneric(x@data@x, digits)
-            x
+            callGeneric(as.dense(x), digits)
           })
 
 #' @details \code{Summary} on any other \code{NeuroVec} (memory-mapped,
@@ -902,13 +853,13 @@ setMethod(f="Summary", signature=signature(x="DenseNeuroVec"),
             callGeneric(x@.Data, ..., na.rm = na.rm)
           })
 
-#' @details \code{!} on a \code{NeuroVec} returns a \code{DenseNeuroVec}
-#'   holding logical values.
+#' @details \code{!} on a \code{NeuroVec} returns a plain logical 4-D
+#'   array, as it always has for a \code{DenseNeuroVec}.
 #' @rdname not-methods
 #' @export
 setMethod(f="!", signature=signature(x="NeuroVec"),
           def=function(x) {
-            .as_vec_result(x, !as.array(x))
+            !as.dense(x)@.Data
           })
 
 #' Missing values in neuroimaging objects

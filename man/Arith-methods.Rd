@@ -23,8 +23,6 @@
 \alias{Arith,NeuroVol,ClusteredNeuroVol-method}
 \alias{Arith,DenseNeuroVec,numeric-method}
 \alias{Arith,numeric,DenseNeuroVec-method}
-\alias{Arith,SparseNeuroVec,numeric-method}
-\alias{Arith,numeric,SparseNeuroVec-method}
 \alias{Arith,NeuroVec,numeric-method}
 \alias{Arith,numeric,NeuroVec-method}
 \alias{Arith,NeuroVec,missing-method}
@@ -74,10 +72,6 @@
 \S4method{Arith}{DenseNeuroVec,numeric}(e1, e2)
 
 \S4method{Arith}{numeric,DenseNeuroVec}(e1, e2)
-
-\S4method{Arith}{SparseNeuroVec,numeric}(e1, e2)
-
-\S4method{Arith}{numeric,SparseNeuroVec}(e1, e2)
 
 \S4method{Arith}{NeuroVec,numeric}(e1, e2)
 
@@ -149,10 +143,10 @@ zero, and the result does not grow to the union of the two ROIs. Values are
 aligned by linear voxel index before the operation.
 
 \strong{NeuroVec with a number:} \code{vec op x} and \code{x op vec}
-return a \code{NeuroVec} on the same space for every \code{NeuroVec}
-class. A \code{DenseNeuroVec} stays dense; a \code{SparseNeuroVec} stays
-sparse, with the same mask, when \code{0 op x} is \code{0} (as for
-\code{vec * 2}), and is returned as a \code{DenseNeuroVec} otherwise
-(as for \code{vec + 1}); every other class is read into a
-\code{DenseNeuroVec}. Unary \code{-} and \code{+} follow the same rule.
+return a plain 4-D array, as they always have for a \code{DenseNeuroVec};
+wrap the result in \code{DenseNeuroVec(result, space(vec))} to keep the
+space. Every other \code{NeuroVec} class (sparse, memory-mapped,
+file-backed, big, sequence) gives the same array. Unary \code{-} and
+\code{+} return a \code{DenseNeuroVec} on the same space for every class,
+as they do for a \code{DenseNeuroVec}.
 }

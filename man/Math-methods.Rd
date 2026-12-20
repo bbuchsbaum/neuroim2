@@ -3,22 +3,16 @@
 \name{Math-methods}
 \alias{Math-methods}
 \alias{Math,NeuroVec-method}
-\alias{Math,SparseNeuroVec-method}
 \alias{Math,SparseNeuroVol-method}
 \alias{Math2,NeuroVec-method}
-\alias{Math2,SparseNeuroVec-method}
 \alias{Math2,SparseNeuroVol-method}
 \title{Mathematical functions on neuroimaging objects}
 \usage{
 \S4method{Math}{NeuroVec}(x)
 
-\S4method{Math}{SparseNeuroVec}(x)
-
 \S4method{Math}{SparseNeuroVol}(x)
 
 \S4method{Math2}{NeuroVec}(x, digits)
-
-\S4method{Math2}{SparseNeuroVec}(x, digits)
 
 \S4method{Math2}{SparseNeuroVol}(x, digits)
 }
@@ -37,12 +31,12 @@ Methods for the \code{Math} and \code{Math2} group generics
 \code{signif}, ...).
 }
 \details{
-The result is an image on the same space. A dense image stays dense. A
-sparse image (\code{SparseNeuroVec}, \code{SparseNeuroVol}) stays sparse
-when the function maps 0 to 0 (\code{abs}, \code{sqrt}, \code{round}) and
-is returned dense otherwise (\code{exp}, \code{cos}). Memory-mapped,
-file-backed, big and sequence vectors are read into a
-\code{DenseNeuroVec}. The cumulative functions (\code{cumsum},
+On a \code{DenseNeuroVec} the result is a \code{DenseNeuroVec} on the
+same space, as it always was. Every other \code{NeuroVec} class
+(sparse, memory-mapped, file-backed, big, sequence) is read into a
+\code{DenseNeuroVec} and gives the same result. A \code{SparseNeuroVol}
+(and a \code{ClusteredNeuroVol}) gives a \code{DenseNeuroVol}, as a
+\code{DenseNeuroVol} does. The cumulative functions (\code{cumsum},
 \code{cumprod}, \code{cummax}, \code{cummin}) return a plain vector in
 array order, as they do for a base array.
 }
