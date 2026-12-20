@@ -105,8 +105,9 @@ test_that("matrixToQuatern hits a<=0.5 branch for 180-degree rotation", {
   mat[1:3, 4] <- c(1, 2, 3)
 
   res <- matrixToQuatern(mat)
-  expect_length(res$quaternion, 3)
-  expect_true(res$qfac %in% c(-1, 1))
+  # a proper rotation by 180 degrees about x: quaternion (b, c, d) = (1, 0, 0)
+  expect_equal(res$quaternion, c(1, 0, 0))
+  expect_equal(res$qfac, 1)
 
   mat2 <- quaternToMatrix(res$quaternion, mat[1:3, 4], c(1, 1, 1), res$qfac)
   expect_equal(mat2[1:3, 1:3], mat[1:3, 1:3], tolerance = 1e-8)
@@ -133,8 +134,9 @@ test_that("matrixToQuatern handles degenerate zero-length columns", {
   mat <- diag(4)
   mat[1:3, 1] <- 0
   res <- matrixToQuatern(mat)
-  expect_length(res$quaternion, 3)
-  expect_true(res$qfac %in% c(-1, 1))
+  # the zero column is replaced by its unit axis, leaving the identity
+  expect_equal(res$quaternion, c(0, 0, 0))
+  expect_equal(res$qfac, 1)
 })
 
 test_that("quaternToMatrix renormalizes when quaternion norm >= 1", {
@@ -281,7 +283,7 @@ test_that("bootstrap_searchlight rejects empty nonzero mask via resampled path",
   mask <- LogicalNeuroVol(array(FALSE, dim(sp)), sp)
   expect_warning(
     expect_error(bootstrap_searchlight(mask, radius = 1, iter = 3), "nonzero"),
-    regexp = NULL
+    "deprecated"
   )
 })
 
@@ -361,6 +363,15 @@ test_that("enhance_stat_map on tiny volume hits C++ guided path", {
   expect_s4_class(out, "NeuroVol")
   expect_equal(dim(out), dim(vol))
   expect_true(all(is.finite(as.array(out))))
+  # voxels outside the mask are zero
+  expect_true(all(as.array(out)[!as.array(mask)] == 0))
+
+  # a constant map stays constant
+  full <- LogicalNeuroVol(array(TRUE, dim(sp)), sp)
+  flat <- enhance_stat_map(DenseNeuroVol(array(2, dim(sp)), sp), full,
+                           method = "guided", radius = 1, detail_gain = 1.2,
+                           despike = TRUE)
+  expect_equal(as.array(flat), array(2, dim(sp)), ignore_attr = TRUE)
 })
 
 test_that("laplace_enhance on tiny volume hits C++ multilayer path", {
@@ -371,6 +382,11 @@ test_that("laplace_enhance on tiny volume hits C++ multilayer path", {
   expect_s4_class(out, "NeuroVol")
   expect_equal(dim(out), dim(vol))
   expect_true(all(is.finite(as.array(out))))
+
+  # a constant volume stays constant
+  flat <- laplace_enhance(DenseNeuroVol(array(3, dim(vol)), space(vol)), mask = mask,
+                          k = 1, patch_size = 3, search_radius = 1, h = 0.5)
+  expect_equal(as.array(flat), array(3, dim(vol)), ignore_attr = TRUE)
 })
 
 # ---------------------------------------------------------------------------

@@ -75,13 +75,15 @@ test_that("NeuroHyperVec logical mask and apply_mask shrink active voxels", {
   # Drop one of the four active voxels via apply_mask
   submask <- mask_arr
   submask[2L, 2L, 2L] <- FALSE
-  expect_true(exists("apply_mask", mode = "function"))
   h2 <- apply_mask(hvec, submask)
 
   expect_s4_class(h2, "NeuroHyperVec")
   expect_equal(dim(h2@data), c(5L, 2L, 3L))
   expect_equal(sum(h2@mask), 3L)
   expect_false(as.array(h2@mask)[2L, 2L, 2L])
+  # (2,2,2) is the first active voxel in column-major order; the others keep
+  # their data
+  expect_equal(h2@data, hvec@data[, , 2:4, drop = FALSE])
 })
 
 test_that("NeuroHyperVec matrix constructors reject invalid inputs", {

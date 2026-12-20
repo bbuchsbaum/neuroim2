@@ -70,6 +70,7 @@ test_that("MappedNeuroVecSource loads file-backed volumes", {
   mv <- load_data(src)
   expect_s4_class(mv, "MappedNeuroVec")
   expect_equal(dim(mv)[1:3], dim(read_vol(path)))
+  expect_equal(as.array(mv), as.array(read_vec(path)), ignore_attr = TRUE)
 })
 
 # ---------------------------------------------------------------------------
@@ -140,10 +141,13 @@ test_that("as_mmap FileBackedNeuroVec and coerce MetaInfo to NIFTIMetaInfo", {
   expect_s4_class(fb, "FileBackedNeuroVec")
   mm <- as_mmap(fb)
   expect_s4_class(mm, "MappedNeuroVec")
+  expect_equal(as.array(mm), as.array(fb), ignore_attr = TRUE)
 
   meta <- read_header(path)
   nifti_meta <- as(meta, "NIFTIMetaInfo")
   expect_s4_class(nifti_meta, "NIFTIMetaInfo")
+  expect_equal(dim(nifti_meta), dim(meta))
+  expect_equal(trans(nifti_meta), trans(meta))
 })
 
 
@@ -166,11 +170,17 @@ test_that("series_roi on NeuroVecSeq covers 1/2/3+ concat branches", {
   roi2 <- series_roi(two, coords)
   expect_s4_class(roi2, "ROIVec")
   expect_equal(nrow(roi2@.Data), 9L)
+  expect_equal(unclass(roi2@.Data), rbind(series(v1, coords), series(v2, coords)),
+               ignore_attr = TRUE)
 
   three <- NeuroVecSeq(v1, v2, v3)
   roi3 <- series_roi(three, coords)
   expect_s4_class(roi3, "ROIVec")
   expect_equal(nrow(roi3@.Data), 12L)
+  expect_equal(unclass(roi3@.Data),
+               rbind(series(v1, coords), series(v2, coords), series(v3, coords)),
+               ignore_attr = TRUE)
+  expect_equal(unclass(roi1@.Data), series(v1, coords), ignore_attr = TRUE)
 
   expect_error(series_roi(three, matrix(1:4, ncol = 2)), "3 columns")
 })
