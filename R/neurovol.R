@@ -288,11 +288,9 @@ setMethod("show", "DenseNeuroVol", function(object) {
   show_field("Origin", paste(round(origin(sp), 2), collapse = ", "))
   show_field("Orientation", safe_axcodes(sp))
   show_rule("Data")
-  dat <- object@.Data
-  # show_range() reads the data in place; is.na() builds a full-length vector,
-  # so count missing values only when there are some (PERF-12).
-  show_range(dat)
-  nas <- if (anyNA(dat)) sum(is.na(dat)) else 0L
+  # show_range() reads the data in place and counts the missing values in the
+  # same pass; is.na() would build a full-length vector (PERF-12).
+  nas <- show_range(object@.Data)
   if (nas > 0) show_field("NAs", format(nas, big.mark = ","))
 })
 

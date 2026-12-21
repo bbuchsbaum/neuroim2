@@ -567,6 +567,17 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// range_na_ro
+NumericVector range_na_ro(SEXP data);
+RcppExport SEXP _neuroim2_range_na_ro(SEXP dataSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type data(dataSEXP);
+    rcpp_result_gen = Rcpp::wrap(range_na_ro(data));
+    return rcpp_result_gen;
+END_RCPP
+}
 // sphere_offsets_cpp
 IntegerMatrix sphere_offsets_cpp(double radius, NumericVector spacing);
 RcppExport SEXP _neuroim2_sphere_offsets_cpp(SEXP radiusSEXP, SEXP spacingSEXP) {
@@ -631,6 +642,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_neuroim2_series_gather_dense", (DL_FUNC) &_neuroim2_series_gather_dense, 3},
     {"_neuroim2_series_gather_sparse", (DL_FUNC) &_neuroim2_series_gather_sparse, 2},
     {"_neuroim2_row_means_ro", (DL_FUNC) &_neuroim2_row_means_ro, 4},
+    {"_neuroim2_range_na_ro", (DL_FUNC) &_neuroim2_range_na_ro, 1},
     {"_neuroim2_sphere_offsets_cpp", (DL_FUNC) &_neuroim2_sphere_offsets_cpp, 2},
     {"_neuroim2_sphere_at_cpp", (DL_FUNC) &_neuroim2_sphere_at_cpp, 4},
     {NULL, NULL, 0}

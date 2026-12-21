@@ -23,6 +23,8 @@
 #include <string>
 #include <vector>
 
+#include "ro_double.h"
+
 using namespace Rcpp;
 
 // NIfTI datatype codes we handle as a raw block of fixed-width elements.
@@ -326,7 +328,7 @@ NumericVector nifti_read_data_cpp(std::string path, double offset, double n,
 double nifti_write_data_cpp(std::string path, RawVector header, SEXP data,
                             int dtype_code, double slope, double inter,
                             bool swap, bool gzipped) {
-  // `data` is taken as a plain SEXP and read through REAL_RO: an Rcpp
+  // `data` is taken as a plain SEXP and read through RoDoubles: an Rcpp
   // NumericVector parameter asks for a writable pointer, which duplicates the
   // whole payload when it arrives as an ALTREP wrapper such as `x@.Data`.
   if (TYPEOF(data) != REALSXP) stop("nifti_write_data_cpp: 'data' must be a double vector");
@@ -363,17 +365,17 @@ double nifti_write_data_cpp(std::string path, RawVector header, SEXP data,
   }
 
   R_xlen_t N = Rf_xlength(data);
-  const double* d = REAL_RO(data);
+  const RoDoubles d(data);
   const bool rescale = (slope != 1.0 || inter != 0.0);
   const size_t CHUNK = 1u << 20;
   std::vector<unsigned char> buf(CHUNK * (size_t) width);
   std::vector<double> staged;
-  if (rescale) staged.resize(CHUNK);
+  if (rescale || !d.direct()) staged.resize((size_t) std::min<R_xlen_t>((R_xlen_t) CHUNK, N));
 
   R_xlen_t done = 0;
   while (done < N) {
     size_t take = (size_t) std::min<R_xlen_t>((R_xlen_t) CHUNK, N - done);
-    const double* src = d + done;
+    const double* src = d.block(done, (R_xlen_t) take, staged.data());
     if (rescale) {
       for (size_t i = 0; i < take; ++i) staged[i] = (src[i] - inter) / slope;
       src = staged.data();
@@ -662,13 +664,13 @@ NumericVector nifti_read_elements_cpp(std::string path, double offset, NumericVe
 // [[Rcpp::export]]
 List nifti_scan_values_cpp(SEXP data, double slope, double inter, double lo, double hi) {
   if (TYPEOF(data) != REALSXP) stop("nifti_scan_values_cpp: 'data' must be a double vector");
-  const double* d = REAL_RO(data);
+  const RoDoubles d(data);
   const R_xlen_t N = Rf_xlength(data);
   double n_finite = 0;
   double mn = R_PosInf, mx = R_NegInf;
   bool all_integer = true, stored_exact = true;
   for (R_xlen_t i = 0; i < N; ++i) {
-    const double v = d[i];
+    const double v = d.elt(i);
     if (!R_FINITE(v)) {
       stored_exact = false;
       continue;
