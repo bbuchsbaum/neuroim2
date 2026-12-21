@@ -63,13 +63,17 @@ show_field <- function(label, ..., width = 14) {
 show_range <- function(x) {
   if (length(x) == 0L) {
     show_field("Range", "none (no values)")
-  } else if (anyNA(x) && all(is.na(x))) {
+    return(invisible(0))
+  }
+  # One pass that reads x in place. range(na.rm = TRUE) copies x, and from
+  # R 4.6 so do min(), max() and anyNA() when x shares an image's data.
+  s <- range_na_ro(x)
+  if (s[3] == length(x)) {
     show_field("Range", "all NA")
   } else {
-    # min()/max() read x in place; range(na.rm = TRUE) would copy it.
-    rng <- c(min(x, na.rm = TRUE), max(x, na.rm = TRUE))
-    show_field("Range", sprintf("[%.3f, %.3f]", rng[1], rng[2]))
+    show_field("Range", sprintf("[%.3f, %.3f]", s[1], s[2]))
   }
+  invisible(s[3])
 }
 
 #' Safely retrieve orientation axis codes

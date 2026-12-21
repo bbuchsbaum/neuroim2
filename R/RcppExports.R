@@ -241,6 +241,10 @@ row_means_ro <- function(data, nrow, ncol, na_rm) {
     .Call(`_neuroim2_row_means_ro`, data, nrow, ncol, na_rm)
 }
 
+range_na_ro <- function(data) {
+    .Call(`_neuroim2_range_na_ro`, data)
+}
+
 sphere_offsets_cpp <- function(radius, spacing) {
     .Call(`_neuroim2_sphere_offsets_cpp`, radius, spacing)
 }
