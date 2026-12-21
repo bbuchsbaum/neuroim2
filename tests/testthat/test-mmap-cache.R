@@ -22,6 +22,9 @@ test_that("memory-mapped reads return the file's values and hold no handle", {
   ref <- as.matrix(read_vec(fname))
 
   expect_false(exists(".mmap_cache", envir = ns, inherits = FALSE))
+  # Close handles that earlier test files left for the garbage collector, so a
+  # collection during this test cannot lower the count.
+  gc()
   fds_before <- aw_open_fds()
 
   expect_equal(read_data(meta1, c(1L, 2L, 3L)), as.numeric(ref)[1:3])
