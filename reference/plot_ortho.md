@@ -125,7 +125,8 @@ plot_ortho(
 
   Logical; if `TRUE` (default) return one assembled patchwork figure; if
   `FALSE` return the named list of the `axial`, `coronal` and `sagittal`
-  ggplots.
+  ggplots. The assembled figure needs the suggested patchwork package;
+  the list does not.
 
 - overlay:
 
@@ -183,10 +184,15 @@ Other plot_neuro:
 ``` r
 # \donttest{
 bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
-p <- plot_ortho(bg, coord = c(24, 26, 26))
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_ortho(bg, coord = c(24, 26, 26))
+  ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 9, height = 3.5)
+}
 #> ℹ `coord` are read as voxel indices; panels are labelled in mm.
 #>   Pass `unit = "mm"` to give positions in world coordinates.
 #> This message is displayed once every 8 hours.
-ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 9, height = 3.5)
+# Without patchwork, ask for the three views as a list of ggplot panels
+views <- plot_ortho(bg, coord = c(24, 26, 26), assemble = FALSE)
 # }
 ```

@@ -126,7 +126,8 @@ plot_checkerboard(
 - assemble:
 
   Logical; return one patchwork figure (default) or the list of panel
-  ggplots.
+  ggplots. The assembled figure needs the suggested patchwork package;
+  the list does not.
 
 - n_slices:
 
@@ -184,7 +185,10 @@ Other plot_neuro:
 fixed <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 moving <- fixed
 moving[] <- sqrt(fixed[c(2:dim(fixed)[1], 1), , ])   # shifted, different contrast
-p <- plot_checkerboard(fixed, moving)
-ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_checkerboard(fixed, moving)
+  ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+}
 # }
 ```

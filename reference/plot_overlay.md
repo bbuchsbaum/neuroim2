@@ -170,7 +170,8 @@ plot_overlay(
 - assemble:
 
   Logical; if `TRUE` (default), return one assembled patchwork figure.
-  If `FALSE`, return the list of per-slice ggplots.
+  If `FALSE`, return the list of per-slice ggplots. The assembled figure
+  needs the suggested patchwork package; the list does not.
 
 - colorbar:
 
@@ -292,8 +293,13 @@ Other plot_neuro:
 bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 stat <- bg
 stat[] <- rnorm(length(stat)) * (bg[] > stats::quantile(bg[], 0.6))
-p <- plot_overlay(bg, stat, ov_thresh = 1.5, cbar_title = "z")
-tf <- tempfile(fileext = ".png")
-ggplot2::ggsave(tf, p, width = 7, height = 5)
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_overlay(bg, stat, ov_thresh = 1.5, cbar_title = "z")
+  tf <- tempfile(fileext = ".png")
+  ggplot2::ggsave(tf, p, width = 7, height = 5)
+}
+# Without patchwork, ask for the slices as a list of ggplot panels
+panels <- plot_overlay(bg, stat, ov_thresh = 1.5, assemble = FALSE)
 # }
 ```

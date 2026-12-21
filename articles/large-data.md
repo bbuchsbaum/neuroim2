@@ -1,5 +1,8 @@
 # Large data
 
+The memory-mapped and `BigNeuroVec` backends rely on the suggested
+packages `mmap` and `bigstatsr`; install them to run every example here.
+
 ``` r
 
 library(neuroim2)
@@ -120,17 +123,17 @@ timings <- rbind(
 
 signif(timings, 2)
 #>            volumes  series
-#> dense       0.0023 0.00005
-#> sparse      0.0019 0.00010
-#> mapped      0.0048 0.00015
-#> filebacked  0.0064 0.00020
+#> dense       0.0025 0.00005
+#> sparse      0.0023 0.00010
+#> mapped      0.0050 0.00015
+#> filebacked  0.0064 0.00040
 ```
 
 ``` r
 
 round(timings["filebacked", "series"] / timings[c("dense", "sparse", "mapped"), "series"])
 #>  dense sparse mapped 
-#>      4      2      1
+#>      8      4      3
 ```
 
 Seconds per call, and the ratio is computed rather than quoted, so it

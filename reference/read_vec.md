@@ -40,9 +40,10 @@ read_vec(
 - mode:
 
   The IO mode which is one of: \* "normal": Standard in-memory loading
-  \* "mmap": Memory-mapped access (more memory efficient) \* "bigvec":
-  Optimized for large datasets with masking \* "filebacked": File-backed
-  storage with on-demand loading
+  \* "mmap": Memory-mapped access (more memory efficient); needs the
+  suggested mmap package \* "bigvec": Optimized for large datasets with
+  masking; needs the suggested bigstatsr package \* "filebacked":
+  File-backed storage with on-demand loading
 
 ## Value
 
@@ -154,14 +155,22 @@ dimensions
 img <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 
 
-# Memory-mapped loading for large files
-big_img <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"), mode="mmap")
+# Memory-mapped loading for large files (needs the suggested mmap package)
+if (requireNamespace("mmap", quietly = TRUE)) {
+  big_img <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"), mode="mmap")
+}
 #> loading /home/runner/work/_temp/Library/neuroim2/extdata/global_mask_v4.nii as mmaped file 
 
-# Load masked data for memory efficiency
-mask <- as.logical(big_img[[1]])
+# Read only the voxels in a mask
+mask <- as.logical(img[[1]])
 masked_data <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"),
-               mask=mask, mode="bigvec")
+                        mask=mask)
+
+# File-backed matrix storage (needs the suggested bigstatsr package)
+if (requireNamespace("bigstatsr", quietly = TRUE)) {
+  big_data <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"),
+                       mask=mask, mode="bigvec")
+}
 #> loading /home/runner/work/_temp/Library/neuroim2/extdata/global_mask_v4.nii as bigvec 
 
 ```

@@ -77,8 +77,10 @@ and optional for other modes.</p></dd>
 <dt id="arg-mode">mode<a class="anchor" aria-label="anchor" href="#arg-mode"></a></dt>
 <dd><p>The IO mode which is one of:
 * "normal": Standard in-memory loading
-* "mmap": Memory-mapped access (more memory efficient)
-* "bigvec": Optimized for large datasets with masking
+* "mmap": Memory-mapped access (more memory efficient); needs the suggested
+  <span class="pkg">mmap</span> package
+* "bigvec": Optimized for large datasets with masking; needs the suggested
+  <span class="pkg">bigstatsr</span> package
 * "filebacked": File-backed storage with on-demand loading</p></dd>
 
 </dl></div>
@@ -170,14 +172,22 @@ dimensions must match.</p>
 <span class="r-in"><span><span class="va">img</span> <span class="op">&lt;-</span> <span class="fu">read_vec</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"global_mask_v4.nii"</span>, package<span class="op">=</span><span class="st">"neuroim2"</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Memory-mapped loading for large files</span></span></span>
-<span class="r-in"><span><span class="va">big_img</span> <span class="op">&lt;-</span> <span class="fu">read_vec</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"global_mask_v4.nii"</span>, package<span class="op">=</span><span class="st">"neuroim2"</span><span class="op">)</span>, mode<span class="op">=</span><span class="st">"mmap"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Memory-mapped loading for large files (needs the suggested mmap package)</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"mmap"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">big_img</span> <span class="op">&lt;-</span> <span class="fu">read_vec</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"global_mask_v4.nii"</span>, package<span class="op">=</span><span class="st">"neuroim2"</span><span class="op">)</span>, mode<span class="op">=</span><span class="st">"mmap"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> loading /home/runner/work/_temp/Library/neuroim2/extdata/global_mask_v4.nii as mmaped file </span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Load masked data for memory efficiency</span></span></span>
-<span class="r-in"><span><span class="va">mask</span> <span class="op">&lt;-</span> <span class="fu"><a href="as.logical-methods.html">as.logical</a></span><span class="op">(</span><span class="va">big_img</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="co"># Read only the voxels in a mask</span></span></span>
+<span class="r-in"><span><span class="va">mask</span> <span class="op">&lt;-</span> <span class="fu"><a href="as.logical-methods.html">as.logical</a></span><span class="op">(</span><span class="va">img</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">masked_data</span> <span class="op">&lt;-</span> <span class="fu">read_vec</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"global_mask_v4.nii"</span>, package<span class="op">=</span><span class="st">"neuroim2"</span><span class="op">)</span>,</span></span>
-<span class="r-in"><span>               mask<span class="op">=</span><span class="va">mask</span>, mode<span class="op">=</span><span class="st">"bigvec"</span><span class="op">)</span></span></span>
+<span class="r-in"><span>                        mask<span class="op">=</span><span class="va">mask</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># File-backed matrix storage (needs the suggested bigstatsr package)</span></span></span>
+<span class="r-in"><span><span class="kw">if</span> <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/ns-load.html" class="external-link">requireNamespace</a></span><span class="op">(</span><span class="st">"bigstatsr"</span>, quietly <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span></span>
+<span class="r-in"><span>  <span class="va">big_data</span> <span class="op">&lt;-</span> <span class="fu">read_vec</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/system.file.html" class="external-link">system.file</a></span><span class="op">(</span><span class="st">"extdata"</span>, <span class="st">"global_mask_v4.nii"</span>, package<span class="op">=</span><span class="st">"neuroim2"</span><span class="op">)</span>,</span></span>
+<span class="r-in"><span>                       mask<span class="op">=</span><span class="va">mask</span>, mode<span class="op">=</span><span class="st">"bigvec"</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="op">}</span></span></span>
 <span class="r-msg co"><span class="r-pr">#&gt;</span> loading /home/runner/work/_temp/Library/neuroim2/extdata/global_mask_v4.nii as bigvec </span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span></span></span>

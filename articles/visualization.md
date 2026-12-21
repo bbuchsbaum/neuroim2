@@ -5,6 +5,10 @@
 library(neuroim2)
 ```
 
+The assembled figures below use the suggested package `patchwork`;
+without it, those chunks are shown but not run, and `assemble = FALSE`
+still returns the panels as a list of ggplot objects.
+
 Before anything else, you need to answer one question: *does this look
 right?* The plotting helpers exist for that first visual check. They
 take `NeuroVol` objects, preserve aspect ratio, scale intensities

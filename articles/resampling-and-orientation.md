@@ -5,6 +5,9 @@
 library(neuroim2)
 ```
 
+Resampling an image onto another grid uses the suggested package
+`RNiftyReg`; without it, the chunks that resample are shown but not run.
+
 Resampling changes the grid on which an image is represented.
 Reorientation changes the order and direction of its axes. Both can
 change array dimensions, but they handle voxel values differently:

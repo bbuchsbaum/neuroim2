@@ -139,7 +139,8 @@ plot_montage(
 A figure (class `neuro_fig`, a patchwork wrapping one faceted ggplot
 with one facet per slice), returned visibly; invisibly when
 `draw = TRUE`. Its layout is re-fitted to the device it is drawn on, so
-`ggsave()` at any size gives a filled, centred grid.
+`ggsave()` at any size gives a filled, centred grid. Needs the suggested
+patchwork package.
 
 ## See also
 
@@ -154,7 +155,10 @@ Other plot_neuro:
 ``` r
 # \donttest{
 bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
-p <- plot_montage(bg, title = "MNI152 (downsampled)")
-ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+# The assembled figure needs the suggested patchwork package
+if (requireNamespace("patchwork", quietly = TRUE)) {
+  p <- plot_montage(bg, title = "MNI152 (downsampled)")
+  ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+}
 # }
 ```

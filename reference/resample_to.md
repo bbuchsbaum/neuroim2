@@ -46,9 +46,12 @@ A \`NeuroVol\` in the target space
 
 ``` r
 # \donttest{
-img <- read_vol(system.file("extdata","global_mask_v4.nii", package="neuroim2"))
-sp  <- space(img)
-sp2 <- NeuroSpace(sp@dim*2, sp@spacing/2, origin=sp@origin, trans=trans(img))
-r1  <- resample_to(img, sp2, method = "linear")
+# Resampling needs the suggested RNiftyReg package
+if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+  img <- read_vol(system.file("extdata","global_mask_v4.nii", package="neuroim2"))
+  sp  <- space(img)
+  sp2 <- NeuroSpace(sp@dim*2, sp@spacing/2, origin=sp@origin, trans=trans(img))
+  r1  <- resample_to(img, sp2, method = "linear")
+}
 # }
 ```

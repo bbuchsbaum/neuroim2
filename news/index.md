@@ -58,6 +58,38 @@
   [`write_vec()`](https://bbuchsbaum.github.io/neuroim2/reference/write_vec-methods.md).
   Nothing changes on R 4.5 and earlier.
 
+- `mmap`, `bigstatsr`, `RNiftyReg` and `patchwork` moved from Imports to
+  Suggests, and `stringr` is no longer used, so neuroim2 installs and
+  loads where those packages are unavailable (webR has no binaries for
+  `mmap` or for `bigstatsr`’s `rmio`/`ff` dependencies). Reading, masked
+  reading, file-backed access, arithmetic and `assemble = FALSE` plots
+  need none of them. What does need one now stops with an error naming
+  the package and its
+  [`install.packages()`](https://rdrr.io/r/utils/install.packages.html)
+  call: memory mapping (`read_vec(mode = "mmap")`,
+  [`MappedNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/MappedNeuroVec-class.md),
+  [`as_mmap()`](https://bbuchsbaum.github.io/neuroim2/reference/as_mmap.md))
+  needs `mmap`;
+  [`BigNeuroVec()`](https://bbuchsbaum.github.io/neuroim2/reference/BigNeuroVec-methods.md)
+  and `read_vec(mode = "bigvec")` need `bigstatsr`; resampling an image
+  ([`resample()`](https://bbuchsbaum.github.io/neuroim2/reference/resample-methods.md),
+  [`resample_to()`](https://bbuchsbaum.github.io/neuroim2/reference/resample_to.md),
+  [`deoblique()`](https://bbuchsbaum.github.io/neuroim2/reference/deoblique.md)
+  on a volume) needs `RNiftyReg`; assembled figures
+  ([`plot_montage()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_montage.md),
+  and
+  [`plot_ortho()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_ortho.md),
+  [`plot_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_overlay.md),
+  [`plot_checkerboard()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_checkerboard.md),
+  [`plot_edge_overlay()`](https://bbuchsbaum.github.io/neuroim2/reference/plot_edge_overlay.md)
+  with the default `assemble = TRUE`) need `patchwork`. Users who
+  install neuroim2 from source without these packages, and packages that
+  relied on neuroim2 to pull them in, should install them explicitly.
+  With `assemble = FALSE` the plot functions no longer build the
+  assembled figure at all; the returned panels and assembled figures are
+  unchanged. The `data` slot of `BigNeuroVec` is now declared `"ANY"`,
+  with a validity check that it holds a `bigstatsr` FBM.
+
 - Every 4-D class now supports what `DenseNeuroVec` did (audit of
   2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
   `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and
