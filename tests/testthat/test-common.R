@@ -334,6 +334,19 @@ test_that("split_reduce warns when the factor length fits both voxels and volume
   expect_equal(out2, by_voxel)
 })
 
+test_that("split_reduce default mean agrees with FUN = mean for every storage type", {
+  fac <- factor(c("a", "a", "b"))
+  z <- matrix(c(1+2i, 3+4i, 5i, 2i, 1, 7), ncol = 2)
+  expect_identical(split_reduce(z, fac), split_reduce(z, fac, mean))
+  expect_equal(unname(split_reduce(z, fac)), rbind(c(2+3i, 0.5+1i), c(5i, 7+0i)))
+  for (m in list(matrix(1:6, 3), matrix(c(TRUE, FALSE, NA), 3))) {
+    expect_equal(split_reduce(m, fac), split_reduce(m, fac, mean))
+  }
+  # text is not parsed as numbers
+  chr <- matrix(c("1", "2", "3"))
+  expect_true(all(is.na(suppressWarnings(split_reduce(chr, fac)))))
+})
+
 test_that("split_reduce default mean matches per-group column means, NA and empty levels included", {
   m <- matrix(c(1, NA, 3, NaN, 7,
                 Inf, -Inf, 5, 6, 2,

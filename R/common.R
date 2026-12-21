@@ -450,6 +450,11 @@ setMethod(f="split_reduce", signature=signature(x = "matrix", fac="factor", FUN=
             if (length(fac) != nrow(x)) {
               stop(paste("x must be same length as split variable"))
             }
+            # Only real-valued data can take the double-precision route below;
+            # mean() keeps the imaginary part of complex values.
+            if (!is.numeric(x) && !is.logical(x)) {
+              return(callGeneric(x, fac, mean))
+            }
             # Group means as group sums over group sizes: the same values as
             # apply(x[group, ], 2, mean) (NA, NaN and Inf propagate alike, an
             # empty level gives NaN, NA factor entries are dropped) without a
