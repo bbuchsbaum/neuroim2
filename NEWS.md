@@ -1,5 +1,39 @@
 # neuroim2 0.19.2.9000
 
+* `split_reduce(<NeuroVec>, fac)` with one factor element per volume
+  (grouping time points) always failed with "x must be same length as split
+  variable". It now returns one row per level and one column per voxel, the
+  summary of that voxel's time points in the group. Grouping by voxel is
+  unchanged. When the number of voxels equals the number of volumes the
+  factor length is ambiguous: voxel grouping still takes precedence, now with
+  a warning. The default mean (no `FUN`) is computed from group sums, about
+  150 times faster on a 64 x 64 x 40 x 200 image grouped by time, with the
+  same values.
+* `grid_to_grid(<matrix>, vox)` offset a flipped axis by the size of the
+  transform matrix (always 5 for a 4 x 4 matrix) instead of the image, so any
+  flip gave wrong voxel coordinates. The matrix method gains a `dims`
+  argument, the input grid dimensions, which it requires when the transform
+  flips an axis; the offset now comes from the input axis that feeds each
+  flipped output axis, so permuted flips are correct. It also now refuses a
+  matrix that is not a signed permutation of the axes (entries within 1e-6
+  of -1, 0 or 1 are rounded). The `NeuroSpace`
+  method is unchanged.
+* `read_vol_list()` given volumes of different dimensions now gives its
+  intended "list of volumes must all have same dimensions" error instead of
+  an internal coercion error.
+* The internal NIML reader dropped every attribute of an element (so data
+  blocks could not be read) and printed attribute structure to the console;
+  attributes are now kept and the reader is quiet. Labels of elements with no
+  attributes no longer keep a trailing `>`. Text data blocks with several
+  values per node (`ni_type="2*float"`) are read one row per node instead of
+  coming back as `NA` and swallowing the next element; binary `double` blocks
+  are read as 8-byte values; attribute values keep their slashes and, when
+  quoted, their spaces.
+* `matchAnatomy3D()`, `which_dim()` (axis not in the space) and
+  `strip_extension()` (file not matching the format) failed while building
+  their own error messages ("no method for coercing this S4 class to a
+  vector"); the errors now name the axes or the format.
+
 * On R 4.6 and later, `mean()`, `series()`, `gaussian_blur()`, `write_vec()`
   and `show()` no longer copy the whole dense image. R 4.6 changed read-only
   access to shared vectors so that it duplicates them; these functions now

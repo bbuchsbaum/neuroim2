@@ -1,21 +1,28 @@
 #' @keywords internal
 #' @noRd
 parse_niml_element <- function(el) {
-  items <- strsplit(el, " ")[[1]]
-  if (length(items) > 1) {
-    items <- items[items != "" & items != ">"]
-    label <- items[1]
-    els <- lapply(items[2:length(items)], function(it) {
-      keyval <- strsplit(it, "=")[[1]]
-      c(key=keyval[1], val=keyval[2])
-    })
-    keys <- unlist(map(els, "[[", "key"))
-    vals <- map(els, "[[", "val")
-    names(vals) <- keys
-    list(label=label, attr=vals)
-  } else if (length(items) == 1) {
-    list(label=items[[1]], attr=NULL)
+  # Tokens are the label, then key=value pairs. A value may be quoted, in
+  # which case it keeps any spaces or slashes; a key may lack a value.
+  tokens <- regmatches(el, gregexpr('[^[:space:]"=]+(="[^"]*"|=[^[:space:]"]*)?|/', el))[[1]]
+  tokens <- tokens[!tokens %in% c("", ">", "/")]
+  if (length(tokens) == 0) {
+    return(NULL)
   }
+  # "</name>" and "<name/>" carry the slash on the label only
+  label <- gsub("^/|/?>?$", "", tokens[1])
+  if (length(tokens) == 1) {
+    return(list(label = label, attr = NULL))
+  }
+  pairs <- tokens[-1]
+  keys <- sub("=.*$", "", pairs)
+  vals <- lapply(pairs, function(it) {
+    if (!grepl("=", it, fixed = TRUE)) {
+      return(NA_character_)
+    }
+    gsub('^"|"$', "", sub("^[^=]*=", "", it))
+  })
+  names(vals) <- keys
+  list(label = label, attr = vals)
 }
 
 #' @keywords internal
@@ -43,18 +50,33 @@ read_niml_data <- function(fconn, meta) {
 
   nels <- as.integer(meta$ni_dimen)
 
-  if (!is.null(meta$ni_form) && meta$ni_form == "binary.lsbfirst") {
-    allvals <- readBin(fconn, what=type, size=4, n=nels*nvols)
-    mat <- matrix(allvals, nvols, nels)
+  if (is.null(type)) {
+    stop(paste("unrecognized type: ", dtype[length(dtype)]))
+  }
+  # NIML "double" is 8 bytes; "float" and "int" are 4
+  size <- if (identical(dtype[length(dtype)], "double")) 8L else 4L
+
+  form <- if (is.null(meta$ni_form)) "text" else meta$ni_form
+  if (startsWith(form, "binary")) {
+    endian <- if (form == "binary.msbfirst") "big" else "little"
+    allvals <- readBin(fconn, what=type, size=size, n=nels*nvols, endian=endian)
+    matrix(allvals, nvols, nels)
   } else {
-    ret <- readLines(fconn, n=nels*nvols+1)[-1]
-    if (type == "integer") {
-      matrix(as.integer(stringr::str_trim(ret)), nvols,nels)
-    } else if (type == "double") {
-      matrix(as.numeric(stringr::str_trim(ret)), nvols, nels)
-    } else {
-      stop(paste("unrecognized type: ", type))
+    # Text form: one row per node with nvols values. The header's line may end
+    # right after ">", or the first row may follow it on the same line.
+    rows <- character(0)
+    first <- readLines(fconn, n = 1)
+    if (length(first) && nzchar(stringr::str_trim(first))) {
+      rows <- first
     }
+    rows <- c(rows, readLines(fconn, n = nels - length(rows)))
+    vals <- unlist(strsplit(stringr::str_trim(rows), "[[:space:]]+"))
+    if (length(vals) != nels * nvols) {
+      stop(sprintf("NIML text block holds %d values; expected %d (%d nodes x %d)",
+                   length(vals), nels * nvols, nels, nvols))
+    }
+    vals <- if (type == "integer") as.integer(vals) else as.numeric(vals)
+    matrix(vals, nvols, nels)
   }
 }
 #' @keywords internal
@@ -81,21 +103,18 @@ parse_niml_header <- function(fconn) {
   }
 
   out <- paste(out, collapse="")
-  out <- gsub("\n", "", out)
-  out <- gsub("\"", "", out)
-  out <- gsub("/", "", out)
+  # Newlines separate attributes; quotes and slashes are handled per token
+  out <- gsub("[\r\n\t]", " ", out)
 
   ret <- parse_niml_element(str_trim(out))
   ret
 }
 
 #' @keywords internal
-#' @importFrom utils str
 #' @noRd
 parse_niml_next <- function(fconn) {
   header <- parse_niml_header(fconn)
   if (!is.null(header$attr) && (header$label == "SPARSE_DATA" || header$label == "INDEX_LIST")) {
-    print(str(header$attr))
     header$data <- read_niml_data(fconn, header$attr)
     #while (readChar(fconn,1) != ">") { next }
   }

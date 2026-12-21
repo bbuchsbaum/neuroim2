@@ -354,7 +354,8 @@ setMethod(f = "strip_extension",
               ret <- strsplit(file_name, paste(x@data_extension, "$", sep = ""))[[1]][1]
               substr(ret, 1, nchar(ret) - 1)
             } else {
-              stop(paste("File does not match descriptor:", x))
+              stop(paste0("File does not match descriptor: ", x@file_format,
+                          " (.", x@header_extension, "/.", x@data_extension, ")"))
             }
           })
 

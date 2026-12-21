@@ -75,7 +75,14 @@ for (encoding in c("FLOAT", "SHORT", "UBYTE")) {
         reduced <- rbind(colMeans(want[1:3, , drop = FALSE]),
                          colMeans(want[4:6, , drop = FALSE]))
         rownames(reduced) <- levels(fac)
-        expect_equal(split_reduce(x, fac), reduced, info = name)
+        # With 6 voxels and 6 volumes the factor length is ambiguous: voxel
+        # grouping still applies, now with a warning naming the ambiguity.
+        if (dim(x)[4] == 6L) {
+          expect_warning(got <- split_reduce(x, fac), "ambiguous")
+        } else {
+          got <- split_reduce(x, fac)
+        }
+        expect_equal(got, reduced, info = name)
       }
     })
   }
