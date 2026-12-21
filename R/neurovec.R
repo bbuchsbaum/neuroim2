@@ -1208,6 +1208,8 @@ setMethod("as_mmap", signature(x = "NeuroVec"),
             if (inherits(x, "MappedNeuroVec")) {
               return(x)
             }
+            # Check before writing a file that could not be mapped.
+            .require_mmap()
 
             if (is.null(file)) {
               file <- tempfile(fileext = ".nii")
@@ -1291,8 +1293,10 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="integer")
 #'   and optional for other modes.
 #' @param mode The IO mode which is one of:
 #'   * "normal": Standard in-memory loading
-#'   * "mmap": Memory-mapped access (more memory efficient)
-#'   * "bigvec": Optimized for large datasets with masking
+#'   * "mmap": Memory-mapped access (more memory efficient); needs the suggested
+#'     \pkg{mmap} package
+#'   * "bigvec": Optimized for large datasets with masking; needs the suggested
+#'     \pkg{bigstatsr} package
 #'   * "filebacked": File-backed storage with on-demand loading
 #'
 #' @details
@@ -1371,13 +1375,21 @@ setMethod(f="split_blocks", signature=signature(x="NeuroVec", indices="integer")
 #' img <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 #'
 #'
-#' # Memory-mapped loading for large files
-#' big_img <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"), mode="mmap")
+#' # Memory-mapped loading for large files (needs the suggested mmap package)
+#' if (requireNamespace("mmap", quietly = TRUE)) {
+#'   big_img <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"), mode="mmap")
+#' }
 #'
-#' # Load masked data for memory efficiency
-#' mask <- as.logical(big_img[[1]])
+#' # Read only the voxels in a mask
+#' mask <- as.logical(img[[1]])
 #' masked_data <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"),
-#'                mask=mask, mode="bigvec")
+#'                         mask=mask)
+#'
+#' # File-backed matrix storage (needs the suggested bigstatsr package)
+#' if (requireNamespace("bigstatsr", quietly = TRUE)) {
+#'   big_data <- read_vec(system.file("extdata", "global_mask_v4.nii", package="neuroim2"),
+#'                        mask=mask, mode="bigvec")
+#' }
 #'
 #'
 #' @export
@@ -1434,6 +1446,7 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
 	  lapply(file_name, function(fn) load_data(get_source(fn, indices, mask)))
 	  #load_data(src)
   } else if (mode == "mmap") {
+    .require_mmap()
     if (!is.null(indices)) {
       stop("read_vec: memory mapped mode does not currently support volume 'indices'")
     }
@@ -1481,6 +1494,7 @@ read_vec  <- function(file_name, indices=NULL, mask=NULL, mode=c("normal", "mmap
     if (is.null(mask)) {
       stop("read_vec: 'bigvec' mode requires a mask")
     }
+    .require_bigstatsr()
 
     out <- vector(length(file_name), mode="list")
 

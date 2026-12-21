@@ -73,6 +73,23 @@ check_label_size <- function(label_size) {
   as.numeric(label_size)
 }
 
+#' Validate a panel-grid column count (NULL means automatic)
+#'
+#' Called by each plot function on entry, so a bad value is reported whether or
+#' not the figure is assembled.
+#' @keywords internal
+#' @noRd
+check_ncol <- function(ncol) {
+  if (is.null(ncol)) return(invisible(NULL))
+  ok <- is.numeric(ncol) && length(ncol) == 1L && is.finite(ncol) &&
+    ncol >= 1 && ncol == round(ncol)
+  if (!ok) {
+    cli::cli_abort("{.arg ncol} must be a positive integer (or NULL for automatic).",
+                   call = NULL)
+  }
+  invisible(NULL)
+}
+
 #' Validate a positive whole-number count
 #' @keywords internal
 #' @noRd
@@ -1093,14 +1110,7 @@ neuro_assemble <- function(plots, ncol = NULL, tile_aspect = 1, colorbar = NULL,
                            caption = NULL, widths = NULL, canvas = NULL,
                            label_room = NULL) {
   n <- length(plots)
-  if (!is.null(ncol)) {
-    ok <- is.numeric(ncol) && length(ncol) == 1L && is.finite(ncol) &&
-      ncol >= 1 && ncol == round(ncol)
-    if (!ok) {
-      cli::cli_abort("{.arg ncol} must be a positive integer (or NULL for automatic).",
-                     call = NULL)
-    }
-  }
+  check_ncol(ncol)
   dev <- canvas_size(canvas)
   cb_in <- if (is.null(colorbar)) 0 else 0.8
   key_in <- if (is.null(key)) 0 else 0.28
@@ -1282,13 +1292,32 @@ card_spacer <- function(tokens) {
 #' Follows the ggplot idiom: the figure is returned visibly (so it prints at
 #' the console or in knitr, and can be passed to \code{ggsave()}). With
 #' \code{draw = TRUE} it is also printed immediately and returned invisibly.
+#'
+#' The assembled figure is built here, and only when \code{assemble = TRUE}:
+#' it needs the optional \pkg{patchwork} package, which the list of panels
+#' returned for \code{assemble = FALSE} does not.
+#'
+#' @param build Function of a canvas size (inches) returning the assembled
+#'   figure.
+#' @param canvas The caller's \code{canvas} argument; \code{NULL} makes the
+#'   figure re-fit itself to the device it is drawn on.
+#' @param tokens Style tokens, kept with a device-fitted figure.
+#' @param fig_attrs Named list of attributes to set on the assembled figure.
 #' @keywords internal
 #' @noRd
-neuro_finish <- function(fig, plots, draw, assemble, title, subtitle, caption,
-                         style, panel_names = NULL) {
+neuro_finish <- function(build, canvas, tokens, plots, draw, assemble, title,
+                         subtitle, caption, style, panel_names = NULL,
+                         fig_attrs = list()) {
   if (!is.null(panel_names) && is.null(names(plots))) names(plots) <- panel_names
   attr(plots, "labels") <- list(title = title, subtitle = subtitle, caption = caption)
   if (isTRUE(assemble)) {
+    .require_patchwork()
+    cv0 <- canvas_size(canvas)
+    fig <- build(cv0)
+    # Set before the figure is wrapped, so the wrapper still recognises it as
+    # unmodified.
+    for (nm in names(fig_attrs)) attr(fig, nm) <- fig_attrs[[nm]]
+    if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
     if (isTRUE(draw)) {
       print(fig)
       return(invisible(fig))

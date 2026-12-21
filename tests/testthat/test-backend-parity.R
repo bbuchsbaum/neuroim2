@@ -14,6 +14,7 @@ load_backend_vecs <- function() {
 }
 
 test_that("read_vec backends expose consistent dimensions and classes", {
+  skip_if_not_installed("mmap")
   vecs <- load_backend_vecs()
 
   expect_s4_class(vecs$normal, "DenseNeuroVec")
@@ -31,6 +32,7 @@ test_that("read_vec backends expose consistent dimensions and classes", {
 })
 
 test_that("read_vec backends agree on direct indexing", {
+  skip_if_not_installed("mmap")
   vecs <- load_backend_vecs()
   ref <- vecs$normal
   ind <- c(1L, 25L, 100L, 250L)
@@ -49,6 +51,7 @@ test_that("read_vec backends agree on direct indexing", {
 })
 
 test_that("read_vec backends agree on series extraction", {
+  skip_if_not_installed("mmap")
   vecs <- load_backend_vecs()
   ref <- vecs$normal
   voxel_coords <- rbind(
@@ -69,6 +72,7 @@ test_that("read_vec backends agree on series extraction", {
 })
 
 test_that("read_vec backends agree on sub_vector and matrix conversion", {
+  skip_if_not_installed("mmap")
   vecs <- load_backend_vecs()
   ref <- vecs$normal
 
@@ -80,6 +84,7 @@ test_that("read_vec backends agree on sub_vector and matrix conversion", {
 })
 
 test_that("read_vec backends agree on ROI extraction paths", {
+  skip_if_not_installed("mmap")
   vecs <- load_backend_vecs()
   ref <- vecs$normal
   roi_idx <- 1:10

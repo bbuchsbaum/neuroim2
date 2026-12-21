@@ -41,6 +41,26 @@
   in-place read is slower than the copy it avoids, by roughly 0.1 s per
   200 MB of image for `gaussian_blur()` and `write_vec()`. Nothing changes on
   R 4.5 and earlier.
+* `mmap`, `bigstatsr`, `RNiftyReg` and `patchwork` moved from Imports to
+  Suggests, and `stringr` is no longer used, so neuroim2 installs and loads
+  where those packages are unavailable (webR has no binaries for `mmap` or for
+  `bigstatsr`'s `rmio`/`ff` dependencies). Reading, masked reading,
+  file-backed access, arithmetic and `assemble = FALSE` plots need none of
+  them. What does need one now stops with an error naming the package and
+  its `install.packages()` call: memory mapping (`read_vec(mode = "mmap")`,
+  `MappedNeuroVec()`, `as_mmap()`) needs `mmap`; `BigNeuroVec()` and
+  `read_vec(mode = "bigvec")` need `bigstatsr`; resampling an image
+  (`resample()`, `resample_to()`, `deoblique()` on a volume) needs
+  `RNiftyReg`; assembled figures (`plot_montage()`, and `plot_ortho()`,
+  `plot_overlay()`, `plot_checkerboard()`, `plot_edge_overlay()` with the
+  default `assemble = TRUE`) need `patchwork`. Users who install neuroim2
+  from source without these packages, and packages that relied on neuroim2
+  to pull them in, should install them explicitly. With `assemble = FALSE`
+  the plot functions no longer build the assembled figure at all; the
+  returned panels and assembled figures are unchanged. The
+  `data` slot of `BigNeuroVec` is now declared `"ANY"`, with a validity
+  check that it holds a `bigstatsr` FBM.
+
 * Every 4-D class now supports what `DenseNeuroVec` did (audit of
   2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
   `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and with

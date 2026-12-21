@@ -870,6 +870,7 @@ setAs(from="SparseNeuroVec", to="DenseNeuroVec",
 #' @rdname as_mmap
 setMethod("as_mmap", signature(x = "SparseNeuroVec"),
           function(x, file = NULL, data_type = "FLOAT", overwrite = FALSE, ...) {
+            .require_mmap()
             dense <- as(x, "DenseNeuroVec")
             as_mmap(dense, file = file, data_type = data_type, overwrite = overwrite, ...)
           })

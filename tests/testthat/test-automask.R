@@ -165,6 +165,7 @@ test_that("automask on DenseNeuroVec uses a 3D representative image", {
 })
 
 test_that("mapped and file-backed clip_level paths match dense results", {
+  skip_if_not_installed("mmap")
   set.seed(1)
   fixture <- make_mask_backend_fixture()
   on.exit(unlink(fixture$path), add = TRUE)
@@ -191,6 +192,7 @@ test_that("mapped and file-backed clip_level paths match dense results", {
 })
 
 test_that("mapped and file-backed automask/apply_mask paths match dense results", {
+  skip_if_not_installed("mmap")
   set.seed(2)
   fixture <- make_mask_backend_fixture()
   on.exit(unlink(fixture$path), add = TRUE)

@@ -17,14 +17,17 @@
                          volume_labels = paste0("v", seq_len(D[4])))
   write_vec(dense, fn, data_type = "DOUBLE")
   M <- matrix(ref, prod(D[1:3]), D[4])[which(mask_arr), , drop = FALSE]
+  # MappedNeuroVec and BigNeuroVec need the suggested mmap and bigstatsr
+  # packages; they are part of every check where those are installed.
   reps <- list(
     dense = dense,
     sparse = SparseNeuroVec(M, sp4, mask, orientation = "voxels_x_time"),
-    mapped = MappedNeuroVec(fn),
+    mapped = if (requireNamespace("mmap", quietly = TRUE)) MappedNeuroVec(fn),
     fbacked = FileBackedNeuroVec(fn),
-    big = BigNeuroVec(t(M), sp4, mask),
+    big = if (requireNamespace("bigstatsr", quietly = TRUE)) BigNeuroVec(t(M), sp4, mask),
     seq = NeuroVecSeq(sub_vector(dense, 1:2), sub_vector(dense, 3:5))
   )
+  reps <- Filter(Negate(is.null), reps)
   list(ref = ref, reps = reps, sp4 = sp4, sp3 = sp3, mask = mask,
        mask_arr = mask_arr, file = fn)
 }
@@ -86,7 +89,9 @@ test_that("NeuroVec op scalar gives the array result for every class", {
   }
   # labels kept by unary minus
   expect_equal(volume_labels(-fx$reps$dense), paste0("v", 1:5))
-  expect_equal(volume_labels(-fx$reps$mapped), paste0("v", 1:5))
+  if (!is.null(fx$reps$mapped)) {
+    expect_equal(volume_labels(-fx$reps$mapped), paste0("v", 1:5))
+  }
 })
 
 test_that("NeuroVec comparisons and ! return the logical array for every class", {
@@ -101,7 +106,8 @@ test_that("NeuroVec comparisons and ! return the logical array for every class",
     }
   }
   # vec op vec gives the logical array, as on the dense class
-  r <- fx$reps$sparse > fx$reps$mapped
+  other <- if (!is.null(fx$reps$mapped)) fx$reps$mapped else fx$reps$fbacked
+  r <- fx$reps$sparse > other
   expect_false(isS4(r))
   expect_equal(.plain(r), fx$ref > fx$ref)
 })
@@ -205,7 +211,7 @@ test_that("gaussian_blur, bilateral_filter_4d and cgb accept every NeuroVec clas
                                 temporal_window = 1)
   g <- cgb_make_graph(fx$reps$dense, mask = fx$mask, window = 1L)
   want_c <- cgb_smooth(fx$reps$dense, g)
-  for (nm in c("mapped", "fbacked", "big", "seq")) {
+  for (nm in intersect(c("mapped", "fbacked", "big", "seq"), names(fx$reps))) {
     x <- fx$reps[[nm]]
     expect_equal(.plain(gaussian_blur(x, fx$mask, sigma = 2, window = 1)),
                  .plain(want_g), info = nm)
@@ -302,7 +308,8 @@ test_that("a single time point does not break series() on a coordinate matrix (V
   arr <- array(seq_len(27), c(3, 3, 3, 1))
   f <- tempfile(fileext = ".nii")
   write_vec(DenseNeuroVec(arr, sp4), f, data_type = "DOUBLE")
-  for (x in list(DenseNeuroVec(arr, sp4), MappedNeuroVec(f), FileBackedNeuroVec(f))) {
+  mapped <- if (requireNamespace("mmap", quietly = TRUE)) MappedNeuroVec(f)
+  for (x in Filter(Negate(is.null), list(DenseNeuroVec(arr, sp4), mapped, FileBackedNeuroVec(f)))) {
     expect_equal(series(x, matrix(c(2, 3, 1), 1)), matrix(arr[2, 3, 1, 1], 1, 1))
   }
 })

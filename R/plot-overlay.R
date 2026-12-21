@@ -75,7 +75,8 @@
 #'   is forwarded as arguments to \code{enhance_stat_map()}.
 #' @param assemble Logical; if \code{TRUE} (default), return one assembled
 #'   \pkg{patchwork} figure. If \code{FALSE}, return the list of per-slice
-#'   ggplots.
+#'   ggplots. The assembled figure needs the suggested \pkg{patchwork}
+#'   package; the list does not.
 #' @param colorbar Logical; draw the colorbar (default \code{TRUE}).
 #' @param cbar_title Character; the quantity label drawn above the colorbar.
 #'   Defaults to \code{"value"}; set it to the statistic actually shown (e.g.
@@ -133,9 +134,14 @@
 #' bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 #' stat <- bg
 #' stat[] <- rnorm(length(stat)) * (bg[] > stats::quantile(bg[], 0.6))
-#' p <- plot_overlay(bg, stat, ov_thresh = 1.5, cbar_title = "z")
-#' tf <- tempfile(fileext = ".png")
-#' ggplot2::ggsave(tf, p, width = 7, height = 5)
+#' # The assembled figure needs the suggested patchwork package
+#' if (requireNamespace("patchwork", quietly = TRUE)) {
+#'   p <- plot_overlay(bg, stat, ov_thresh = 1.5, cbar_title = "z")
+#'   tf <- tempfile(fileext = ".png")
+#'   ggplot2::ggsave(tf, p, width = 7, height = 5)
+#' }
+#' # Without patchwork, ask for the slices as a list of ggplot panels
+#' panels <- plot_overlay(bg, stat, ov_thresh = 1.5, assemble = FALSE)
 #' }
 #' @family plot_neuro
 #' @export
@@ -174,6 +180,7 @@ plot_overlay <- function(
   overlay <- apply_enhance_arg(overlay, enhance)
   ov_thresh <- check_overlay_args(ov_thresh, ov_alpha)
   check_count(n_slices, "n_slices")
+  check_ncol(ncol)
   unit_hint(zlevels, unit_missing, bgvol)
   ov_all <- as.numeric(as.array(overlay))
 
@@ -233,7 +240,9 @@ plot_overlay <- function(
                    alpha = ov_alpha, over_hi = scale$over_hi, over_lo = scale$over_lo,
                    show_lo = scale$shown_lo, show_hi = scale$shown_hi)
   }
-  key <- if (isTRUE(show_legend)) {
+  # The key strip is a patchwork element, so it is made inside build(): with
+  # assemble = FALSE the figure is never built and patchwork is not needed.
+  make_key <- function() if (isTRUE(show_legend)) {
     overlay_key(ov_thresh, scale$diverging, cbar_title, tokens, plane = first$plane)
   }
   # How much room the crop left above the anatomy, for the slice labels.
@@ -242,17 +251,13 @@ plot_overlay <- function(
     list(room = crop_win$ylim[2L] - fg_top, label_size = label_size)
   }
   build <- function(cv) neuro_assemble(plots, ncol = ncol, tile_aspect = tile_aspect_of(crop_win, first),
-                        colorbar = cbar, key = key, tokens = tokens,
+                        colorbar = cbar, key = make_key(), tokens = tokens,
                         title = title, subtitle = subtitle, caption = caption,
                         canvas = cv, label_room = label_room)
-  cv0 <- canvas_size(canvas)
-  fig <- build(cv0)
-  # Record the resolved soft-alpha curve on either return form (before the
-  # figure is wrapped, so the wrapper still recognises it as unmodified).
-  attr(fig, "soft_alpha") <- soft
+  # Record the resolved soft-alpha curve on either return form.
   attr(plots, "soft_alpha") <- soft
-  if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
-  neuro_finish(fig, plots, draw = draw, assemble = assemble, title = title,
-               subtitle = subtitle, caption = caption, style = style,
+  neuro_finish(build, canvas, tokens, plots, draw = draw, assemble = assemble,
+               title = title, subtitle = subtitle, caption = caption, style = style,
+               fig_attrs = list(soft_alpha = soft),
                panel_names = vapply(zlevels, function(z) slice_world_label(bgvol, z, along), ""))
 }

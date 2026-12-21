@@ -4,6 +4,7 @@
 library(neuroim2)
 
 test_that("IO-5: paths beginning with ~ can be written and read", {
+  skip_if_not_installed("mmap")
   skip_if_not_installed("withr")
   home <- tempfile("home")
   dir.create(home)

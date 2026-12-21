@@ -33,7 +33,8 @@
 #'   interpreted. Panels are labelled in world coordinates.
 #' @param annotate Logical; draw orientation letters on the first panel.
 #' @param assemble Logical; return one \pkg{patchwork} figure (default) or the
-#'   list of panel ggplots.
+#'   list of panel ggplots. The assembled figure needs the suggested
+#'   \pkg{patchwork} package; the list does not.
 #' @param n_slices Number of automatically chosen slices.
 #' @param match_intensity Logical; map the comparison image's intensities onto
 #'   the reference image's distribution (quantile matching over head voxels)
@@ -61,8 +62,11 @@
 #' fixed <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
 #' moving <- fixed
 #' moving[] <- sqrt(fixed[c(2:dim(fixed)[1], 1), , ])   # shifted, different contrast
-#' p <- plot_checkerboard(fixed, moving)
-#' ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' # The assembled figure needs the suggested patchwork package
+#' if (requireNamespace("patchwork", quietly = TRUE)) {
+#'   p <- plot_checkerboard(fixed, moving)
+#'   ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' }
 #' }
 #' @family plot_neuro
 #' @export
@@ -84,6 +88,7 @@ plot_checkerboard <- function(
   label_size <- check_label_size(label_size)
   labels <- check_labels2(labels)
   check_count(n_slices, "n_slices")
+  check_ncol(ncol)
   unit_hint(zlevels, unit_missing, bgvol)
   zlevels <- resolve_slice_levels(zlevels, bgvol, along, unit = unit, n = n_slices)
   panel_args <- validate_slice_panel_args(zlevels, along, dim(bgvol), 1L)
@@ -184,7 +189,9 @@ plot_checkerboard <- function(
                tokens = tokens, interpolate = isTRUE(interpolate),
                label_size = label_size)
   })
-  key <- if (isTRUE(legend)) {
+  # The key strip is a patchwork element, so it is made inside build(): with
+  # assemble = FALSE the figure is never built and patchwork is not needed.
+  make_key <- function() if (isTRUE(legend)) {
     tile_mm <- tile * min(spacing(space(bgvol))[-along])
     neuro_key_strip(Filter(Negate(is.null), list(
       list(fill = NA, label = sprintf("Top-left tile: %s, alternating with %s", labels[[1L]], labels[[2L]])),
@@ -196,12 +203,9 @@ plot_checkerboard <- function(
   }
   o1 <- orient_volume_slice_for_raster(bgvol, zlevels[[1L]], along = along)
   build <- function(cv) neuro_assemble(plots, ncol = ncol, tile_aspect = tile_aspect_of(window, o1),
-                        key = key, tokens = tokens, title = title,
+                        key = make_key(), tokens = tokens, title = title,
                         subtitle = subtitle, caption = caption, canvas = cv)
-  cv0 <- canvas_size(canvas)
-  fig <- build(cv0)
-  if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
-  neuro_finish(fig, plots, draw = draw, assemble = assemble, title = title,
+  neuro_finish(build, canvas, tokens, plots, draw = draw, assemble = assemble, title = title,
                subtitle = subtitle, caption = caption, style = style,
                panel_names = vapply(zlevels, function(z) slice_world_label(bgvol, z, along), ""))
 }

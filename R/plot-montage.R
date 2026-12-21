@@ -50,12 +50,16 @@
 #' @return A figure (class \code{neuro_fig}, a \pkg{patchwork} wrapping one
 #'   faceted ggplot with one facet per slice), returned visibly; invisibly when
 #'   \code{draw = TRUE}. Its layout is re-fitted to the device it is drawn on,
-#'   so \code{ggsave()} at any size gives a filled, centred grid.
+#'   so \code{ggsave()} at any size gives a filled, centred grid. Needs the
+#'   suggested \pkg{patchwork} package.
 #' @examples
 #' \donttest{
 #' bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
-#' p <- plot_montage(bg, title = "MNI152 (downsampled)")
-#' ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' # The assembled figure needs the suggested patchwork package
+#' if (requireNamespace("patchwork", quietly = TRUE)) {
+#'   p <- plot_montage(bg, title = "MNI152 (downsampled)")
+#'   ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 8, height = 6)
+#' }
 #' }
 #' @family plot_neuro
 #' @export
@@ -69,6 +73,11 @@ plot_montage <- function(
   unit = c("index", "mm"), annotate = TRUE, n_slices = 12L,
   draw = FALSE, canvas = NULL, label_size = 3.1
 ) {
+  # The montage is always a patchwork (see build() below).
+  .require_patchwork(paste(
+    "{.code plot(x)} draws a slice montage with ggplot2 alone, and",
+    "{.fn plot_overlay} with {.code assemble = FALSE} returns the slices as",
+    "ggplot panels."))
   unit_missing <- missing(unit)
   cbar_title_given <- !missing(cbar_title)
   cbar_title <- validate_cbar_title(cbar_title)

@@ -75,6 +75,9 @@ convert_hd <- function(hd, tmat) {
 
 #' Resample a neuroimaging volume
 #'
+#' Resampling a volume uses the NiftyReg engine of the suggested
+#' \pkg{RNiftyReg} package, which must be installed.
+#'
 #' @rdname resample-methods
 #' @param source The source volume to resample
 #' @param target The target space to resample to
@@ -84,16 +87,18 @@ convert_hd <- function(hd, tmat) {
 #' src_vol <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 #' targ_vol <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 #'
-#' # Resample source to match target
-#' resampled <- resample(src_vol, targ_vol, interpolation=1)
+#' # Resample source to match target (needs the suggested RNiftyReg package)
+#' if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+#'   resampled <- resample(src_vol, targ_vol, interpolation=1)
+#' }
 #' 
 #'
 #' @seealso \code{\link{NeuroVol}} for the base volume class
 #' @importFrom RNifti asNifti
-#' @importFrom RNiftyReg buildAffine applyTransform
 #' @export
 setMethod(f="resample", signature=signature("NeuroVol", "NeuroVol"),
           def=function(source, target, interpolation=3L) {
+            .require_rniftyreg()
             .warn_if_disjoint(space(source), space(target))
             # Only the geometry of these headers is used, so name the datatype
             # rather than letting as_nifti_header() scan the values to infer one.
@@ -165,7 +170,6 @@ setMethod(f="resample", signature=signature("NeuroVol", "NeuroVol"),
 #' @param source A NeuroVol object representing the source volume to be resampled.
 #' @param target A NeuroSpace object representing the target space to match the dimensions and orientation of the source volume.
 #' @param interpolation A single integer specifying the type of interpolation to be applied to the final resampled image. May be 0 (nearest neighbor), 1 (trilinear), or 3 (cubic spline). No other values are valid.
-#' @importFrom RNiftyReg buildAffine applyTransform
 #' @rdname resample-methods
 #' @export
 setMethod(f="resample", signature=signature("NeuroVol", "NeuroSpace"),

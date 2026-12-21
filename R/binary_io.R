@@ -67,6 +67,7 @@
 #' @keywords internal
 #' @noRd
 .mmap_open <- function(meta) {
+  .require_mmap()
   .assert_mmap_ok(meta)
   path <- normalizePath(path.expand(meta@data_file), mustWork = TRUE)
   mode <- .getMMapMode(meta@data_type)

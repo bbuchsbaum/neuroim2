@@ -39,6 +39,9 @@ An object representing the resampled \code{source} image, with the same spatial 
 \description{
 This function resamples a source image to match the spatial properties (dimensions, resolution, and orientation) of a target image.
 
+Resampling a volume uses the NiftyReg engine of the suggested
+\pkg{RNiftyReg} package, which must be installed.
+
 This method resamples a NeuroVol object (\code{source}) to match the dimensions and orientation of a NeuroSpace object (\code{target}).
 
 This method preserves discrete cluster labels and label mappings when
@@ -60,7 +63,10 @@ newtrans <- cbind(newtrans4X3, c(space(img)@origin,1))
 
 rspace <- NeuroSpace(rspace@dim*2, rspace@spacing/2, origin=rspace@origin, trans=trans(img))
 \donttest{
-rvol <- resample(img, rspace)
+# Resampling needs the suggested RNiftyReg package
+if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+  rvol <- resample(img, rspace)
+}
 }
 
 
@@ -68,8 +74,10 @@ rvol <- resample(img, rspace)
 src_vol <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 targ_vol <- read_vol(system.file("extdata", "global_mask_v4.nii", package="neuroim2"))
 
-# Resample source to match target
-resampled <- resample(src_vol, targ_vol, interpolation=1)
+# Resample source to match target (needs the suggested RNiftyReg package)
+if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+  resampled <- resample(src_vol, targ_vol, interpolation=1)
+}
 
 
 }

@@ -58,6 +58,7 @@ test_that("IO-8: mapped and file-backed reads carry the header to their dense ex
   write_vec(sub_vector(fb, 1:2), out)
   expect_carried(out, "sub_vector(filebacked)")
 
+  skip_if_not_installed("mmap")
   mv <- suppressMessages(read_vec(f, mode = "mmap"))
   expect_equal(mv@header$pixdim[5], 1.5, tolerance = 1e-6)
   out2 <- tempfile(fileext = ".nii")

@@ -1,3 +1,75 @@
+#' Split one string on a regular expression, keeping empty pieces
+#'
+#' Splits like the former string-package call it replaced: unlike
+#' \code{strsplit()} it keeps a trailing empty piece ("a~b~" gives
+#' \code{c("a", "b", "")}) and returns \code{""} for an empty string. Patterns
+#' are Perl-compatible.
+#'
+#' AFNI headers may carry text in a legacy 8-bit encoding (a Latin-1 note,
+#' say), which is not valid UTF-8. Such a string is split byte by byte and its
+#' pieces are returned with their bytes unchanged, as the string package did.
+#' @param x A single string (only the first element is used).
+#' @param pattern Regular expression to split on (must not match the empty string).
+#' @keywords internal
+#' @noRd
+.str_split1 <- function(x, pattern) {
+  x <- x[1]
+  if (is.na(x)) return(NA_character_)
+  if (validUTF8(x)) {
+    m <- gregexpr(pattern, x, perl = TRUE)[[1]]
+    if (m[1] == -1L) return(x)
+    starts <- c(1L, m + attr(m, "match.length"))
+    ends <- c(m - 1L, nchar(x))
+    return(substring(x, starts, ends))
+  }
+  m <- gregexpr(pattern, x, perl = TRUE, useBytes = TRUE)[[1]]
+  if (m[1] == -1L) return(x)
+  starts <- c(1L, m + attr(m, "match.length"))
+  ends <- c(m - 1L, nchar(x, type = "bytes"))
+  .bytes_substring(x, starts, ends)
+}
+
+#' Substrings of one string by byte positions, bytes kept as they are
+#' @keywords internal
+#' @noRd
+.bytes_substring <- function(x, starts, ends) {
+  raw <- charToRaw(x)
+  out <- vapply(seq_along(starts), function(i) {
+    if (ends[i] < starts[i]) "" else rawToChar(raw[starts[i]:ends[i]])
+  }, character(1))
+  # The string package marked its pieces UTF-8 whatever their bytes.
+  Encoding(out) <- ifelse(vapply(out, function(s) all(charToRaw(s) < as.raw(0x80)),
+                                 logical(1)), "unknown", "UTF-8")
+  out
+}
+
+#' Characters from position \code{start} on, also for strings that are not
+#' valid UTF-8 (counted in bytes there)
+#' @keywords internal
+#' @noRd
+.str_from <- function(x, start) {
+  vapply(x, function(s) {
+    if (is.na(s) || validUTF8(s)) substring(s, start)
+    else .bytes_substring(s, start, nchar(s, type = "bytes"))
+  }, character(1), USE.NAMES = FALSE)
+}
+
+#' Trim leading and trailing whitespace, including Unicode horizontal and
+#' vertical space (\h, \v), not only the ASCII set of \code{trimws()}. A
+#' string that is not valid UTF-8 is trimmed of ASCII whitespace bytes only.
+#' @keywords internal
+#' @noRd
+.str_trim <- function(x) {
+  if (!is.character(x) || all(validUTF8(x[!is.na(x)]))) return(trimws(x, whitespace = "[\\h\\v]"))
+  vapply(x, function(s) {
+    if (is.na(s) || validUTF8(s)) return(trimws(s, whitespace = "[\\h\\v]"))
+    raw <- charToRaw(s)
+    keep <- which(!raw %in% charToRaw(" \t\n\r\f\v"))
+    if (!length(keep)) return("")
+    .bytes_substring(s, min(keep), max(keep))
+  }, character(1), USE.NAMES = FALSE)
+}
+
 #' Parse float attribute
 #'
 #' This function parses one or more lines of text to extract numeric values.
@@ -7,7 +79,7 @@
 #' @keywords internal
 #' @noRd
 parseFloatAttribute <- function(line){
-	as.numeric(str_split(str_trim(paste(line, collapse=" ")), "\\s+")[[1]])
+	as.numeric(.str_split1(.str_trim(paste(line, collapse=" ")), "[\\h\\v]+"))
 }
 
 #' Parse string attribute
@@ -20,12 +92,12 @@ parseFloatAttribute <- function(line){
 #' @noRd
 parseStringAttribute <- function(line) {
 	
-	res <- str_split(line, "~")[[1]]
+	res <- .str_split1(line[1], "~")
 	if (length(res) > 1) {
-		res[1] <- str_sub(res[1], 2)
+		res[1] <- .str_from(res[1], 2)
 		res[1:(length(res)-1)]
 	} else {
-		str_sub(res[1:(length(res)-1)], 2)
+		.str_from(res[1:(length(res)-1)], 2)
 	}
 }
 
@@ -38,9 +110,9 @@ parseStringAttribute <- function(line) {
 #' @keywords internal
 #' @noRd
 parseElement <- function(inputLines) {
-	atype <- str_trim(str_split(inputLines[[1]], "=")[[1]])[2]
-	name <- str_trim(str_split(inputLines[[2]], "=")[[1]])[2]
-	count <- str_trim(str_split(inputLines[[3]], "=")[[1]])[2]
+	atype <- .str_trim(.str_split1(inputLines[[1]], "="))[2]
+	name <- .str_trim(.str_split1(inputLines[[2]], "="))[2]
+	count <- .str_trim(.str_split1(inputLines[[3]], "="))[2]
 
 	content <- if (atype == "string-attribute") {
 		parseStringAttribute(inputLines[4:length(inputLines)])
@@ -89,10 +161,9 @@ read_afni_header <- function(file_name) {
 #' @param line A character vector representing one or more lines of text.
 #' @return An integer vector parsed from the input.
 #' @keywords internal
-#' @importFrom stringr str_split str_trim str_sub
 #' @noRd
 parseIntAttribute <- function(line){
-	as.integer(str_split(str_trim(paste(line, collapse=" ")), "\\s+")[[1]])
+	as.integer(.str_split1(.str_trim(paste(line, collapse=" ")), "[\\h\\v]+"))
 }
 
 

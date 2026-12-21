@@ -36,7 +36,8 @@
 #'   background uses a non-grayscale palette, or \code{cbar_title} is supplied.
 #' @param assemble Logical; if \code{TRUE} (default) return one assembled
 #'   \pkg{patchwork} figure; if \code{FALSE} return the named list of the
-#'   \code{axial}, \code{coronal} and \code{sagittal} ggplots.
+#'   \code{axial}, \code{coronal} and \code{sagittal} ggplots. The assembled figure needs the
+#'   suggested \pkg{patchwork} package; the list does not.
 #' @param overlay Optional 3D statistical volume on the same grid as \code{vol},
 #'   drawn over all three views.
 #' @param ov_thresh,ov_cmap,ov_range,ov_alpha,ov_alpha_mode,ov_symmetric,ov_cap
@@ -62,8 +63,13 @@
 #' @examples
 #' \donttest{
 #' bg <- read_vol(system.file("extdata", "mni_downsampled.nii.gz", package = "neuroim2"))
-#' p <- plot_ortho(bg, coord = c(24, 26, 26))
-#' ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 9, height = 3.5)
+#' # The assembled figure needs the suggested patchwork package
+#' if (requireNamespace("patchwork", quietly = TRUE)) {
+#'   p <- plot_ortho(bg, coord = c(24, 26, 26))
+#'   ggplot2::ggsave(tempfile(fileext = ".png"), p, width = 9, height = 3.5)
+#' }
+#' # Without patchwork, ask for the three views as a list of ggplot panels
+#' views <- plot_ortho(bg, coord = c(24, 26, 26), assemble = FALSE)
 #' }
 #' @family plot_neuro
 #' @export
@@ -263,10 +269,7 @@ plot_ortho <- function(
   build <- function(cv) neuro_assemble(unname(plots[shown]), colorbar = cbar, tokens = tokens,
                         title = title, subtitle = subtitle, caption = caption,
                         widths = unname(widths), canvas = cv)
-  cv0 <- canvas_size(canvas)
-  fig <- build(cv0)
-  if (is.null(canvas)) fig <- neuro_figure(fig, build, cv0, tokens)
-  neuro_finish(fig, plots, draw = draw, assemble = assemble, title = title,
+  neuro_finish(build, canvas, tokens, plots, draw = draw, assemble = assemble, title = title,
                subtitle = subtitle, caption = caption, style = style)
 }
 

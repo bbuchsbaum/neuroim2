@@ -66,11 +66,11 @@ read_niml_data <- function(fconn, meta) {
     # right after ">", or the first row may follow it on the same line.
     rows <- character(0)
     first <- readLines(fconn, n = 1)
-    if (length(first) && nzchar(stringr::str_trim(first))) {
+    if (length(first) && nzchar(.str_trim(first))) {
       rows <- first
     }
     rows <- c(rows, readLines(fconn, n = nels - length(rows)))
-    vals <- unlist(strsplit(stringr::str_trim(rows), "[[:space:]]+"))
+    vals <- unlist(strsplit(.str_trim(rows), "[[:space:]]+"))
     if (length(vals) != nels * nvols) {
       stop(sprintf("NIML text block holds %d values; expected %d (%d nodes x %d)",
                    length(vals), nels * nvols, nels, nvols))
@@ -106,7 +106,7 @@ parse_niml_header <- function(fconn) {
   # Newlines separate attributes; quotes and slashes are handled per token
   out <- gsub("[\r\n\t]", " ", out)
 
-  ret <- parse_niml_element(str_trim(out))
+  ret <- parse_niml_element(.str_trim(out))
   ret
 }
 

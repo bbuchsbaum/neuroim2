@@ -94,14 +94,10 @@ Collate:
 RoxygenNote: 7.3.3
 Imports:
   purrr,
-  mmap,
   Rcpp,
   RcppParallel,
   RNifti,
-  stringr,
   methods,
-  bigstatsr,
-  RNiftyReg,
   future,
   future.apply,
   deflist,
@@ -109,9 +105,12 @@ Imports:
   ggplot2,
   magrittr,
   grid,
-  patchwork,
   scales
 Suggests:
+    bigstatsr,
+    mmap,
+    patchwork,
+    RNiftyReg,
     testthat,
     covr,
     knitr,

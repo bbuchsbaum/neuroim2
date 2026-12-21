@@ -59,7 +59,10 @@ sp_deob <- deoblique(sp_obl)
 # Resample a volume to deobliqued space
 vol <- NeuroVol(array(rnorm(prod(dim(sp_obl))), dim(sp_obl)), sp_obl)
 \donttest{
-vol_deob <- deoblique(vol, method = "linear")
+# Resampling an image needs the suggested RNiftyReg package
+if (requireNamespace("RNiftyReg", quietly = TRUE)) {
+  vol_deob <- deoblique(vol, method = "linear")
+}
 }
 
 }

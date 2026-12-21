@@ -22,10 +22,12 @@ audit_oob_vecs <- function(file) {
   out <- list(
     dense = dense,
     sparse = SparseNeuroVec(vox_by_time, sp, mask = array(TRUE, d), orientation = "voxels_x_time"),
-    mapped = read_vec(file, mode = "mmap"),
     filebacked = read_vec(file, mode = "filebacked"),
     seq = NeuroVecSeq(dense, dense)
   )
+  if (requireNamespace("mmap", quietly = TRUE)) {
+    out$mapped <- read_vec(file, mode = "mmap")
+  }
   if (requireNamespace("bigstatsr", quietly = TRUE)) {
     out$big <- BigNeuroVec(t(vox_by_time), sp, mask = array(TRUE, d))
   }

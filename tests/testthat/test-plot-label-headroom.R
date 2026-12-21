@@ -83,6 +83,7 @@ test_that("raise_tile_top() lifts the window and the label, not the original", {
 })
 
 test_that("a small canvas raises the tiles and a large one leaves them alone", {
+  skip_if_not_installed("patchwork")
   anat <- headroom_anat()
   tiles <- plot_overlay(anat, anat, zlevels = c(20, 24, 28, 32, 36, 40),
                         ov_thresh = 5000, assemble = FALSE)
@@ -112,6 +113,7 @@ test_that("a small canvas raises the tiles and a large one leaves them alone", {
 })
 
 test_that("plot_montage() and plot_overlay() still build at README size", {
+  skip_if_not_installed("patchwork")
   anat <- headroom_anat()
   expect_no_error(plot_montage(anat, zlevels = seq(-30, 60, by = 18), unit = "mm",
                                ncol = 6, canvas = c(7.5, 1.9)))
