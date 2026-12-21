@@ -11,11 +11,12 @@
 // REALSXP that Rcpp's Vector<REALSXP> constructor duplicates -- for a
 // 48x56x40x200 volume that is a 164 MB memcpy on *every* series() call, which
 // would make the "fast" path far slower than the R loop it replaces. Taking
-// SEXP and reading REAL_RO() after an explicit type check is copy-free.
+// SEXP and reading it through RoDoubles (ro_double.h) after an explicit type
+// check is copy-free.
 // REAL() is not: when the payload is an ALTREP wrapper that shares its data
 // (as a dense image's often is in R >= 4.x), asking for a writable pointer
 // makes R duplicate the whole volume on the first call (audit 2026-12-20,
-// PERF-10).
+// PERF-10), and from R 4.6 so does asking for a read-only one.
 
 #if defined(__clang__)
 #  pragma clang diagnostic push
@@ -23,6 +24,7 @@
 #endif
 #include <Rcpp.h>
 #include <vector>
+#include "ro_double.h"
 #if defined(__clang__)
 #  pragma clang diagnostic pop
 #endif
@@ -69,7 +71,7 @@ NumericMatrix series_gather_dense(SEXP data, IntegerVector dim, IntegerMatrix co
     }
 
     NumericMatrix out(nt, n);
-    const double* dp = REAL_RO(data);
+    const RoDoubles dp(data);
 
     for (int c = 0; c < n; c++) {
         const R_xlen_t x = coords(c, 0), y = coords(c, 1), z = coords(c, 2);
@@ -80,7 +82,7 @@ NumericMatrix series_gather_dense(SEXP data, IntegerVector dim, IntegerMatrix co
         const R_xlen_t lin = (x - 1) + (y - 1) * d0 + (z - 1) * slice;
         double* op = &out(0, c);
         for (R_xlen_t t = 0; t < nt; t++) {
-            op[t] = dp[lin + t * nels];
+            op[t] = dp.elt(lin + t * nels);
         }
     }
     return out;
@@ -110,21 +112,21 @@ NumericMatrix series_gather_sparse(SEXP data, IntegerVector mapped) {
     }
 
     NumericMatrix out(nt, n);
-    const double* dp = REAL_RO(data);
+    const RoDoubles dp(data);
 
     for (int c = 0; c < n; c++) {
         const int m = mapped[c];
         if (m == NA_INTEGER || m <= 0) continue;   // leave the column zero
         if (m > nk) stop("series_gather_sparse: mapped index exceeds ncol(data)");
-        const double* src = dp + (R_xlen_t)(m - 1) * nt;
+        const R_xlen_t from = (R_xlen_t)(m - 1) * nt;
         double* dst = &out(0, c);
-        for (R_xlen_t t = 0; t < nt; t++) dst[t] = src[t];
+        for (R_xlen_t t = 0; t < nt; t++) dst[t] = dp.elt(from + t);
     }
     return out;
 }
 
 // Row means of a voxels x time double array held as a flat vector, read through
-// REAL_RO() so the payload is not duplicated. The arithmetic is that of R's
+// RoDoubles so the payload is not duplicated. The arithmetic is that of R's
 // .rowMeans(): accumulate column by column in LDOUBLE, divide by the number of
 // columns (or, with na_rm, by the count of non-NaN values in the row).
 // [[Rcpp::export]]
@@ -133,12 +135,13 @@ NumericVector row_means_ro(SEXP data, double nrow, double ncol, bool na_rm) {
     if (!(nrow >= 0) || !(ncol >= 0)) stop("row_means_ro: dimensions must be non-negative");
     const R_xlen_t n = (R_xlen_t) nrow, p = (R_xlen_t) ncol;
     if (p > 0 && n > Rf_xlength(data) / p) stop("row_means_ro: 'data' is shorter than nrow * ncol");
-    const double* d = REAL_RO(data);
+    const RoDoubles d(data);
+    std::vector<double> buf(d.direct() ? 0 : (size_t) n);
     std::vector<long double> acc((size_t) n, 0.0L);
     std::vector<R_xlen_t> cnt;
     if (na_rm) cnt.assign((size_t) n, 0);
     for (R_xlen_t j = 0; j < p; ++j) {
-        const double* col = d + j * n;
+        const double* col = d.block(j * n, n, buf.data());
         if (na_rm) {
             for (R_xlen_t i = 0; i < n; ++i)
                 if (!ISNAN(col[i])) { acc[(size_t) i] += col[i]; cnt[(size_t) i]++; }
@@ -152,4 +155,40 @@ NumericVector row_means_ro(SEXP data, double nrow, double ncol, bool na_rm) {
         out[i] = (double) (acc[(size_t) i] / den);
     }
     return out;
+}
+
+// Smallest and largest non-missing value and the number of missing values
+// (NA or NaN) of a double, integer or logical vector, without a payload-sized
+// temporary. With no non-missing value the range is c(Inf, -Inf).
+// Returns c(min, max, n_missing).
+// [[Rcpp::export]]
+NumericVector range_na_ro(SEXP data) {
+    const R_xlen_t n = Rf_xlength(data);
+    double lo = R_PosInf, hi = R_NegInf, n_na = 0;
+    auto add = [&](double v) {
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+    };
+    switch (TYPEOF(data)) {
+    case REALSXP: {
+        const RoDoubles d(data);
+        for (R_xlen_t i = 0; i < n; ++i) {
+            const double v = d.elt(i);
+            if (ISNAN(v)) n_na += 1; else add(v);
+        }
+        break;
+    }
+    case INTSXP:
+    case LGLSXP: {
+        const bool is_int = TYPEOF(data) == INTSXP;
+        for (R_xlen_t i = 0; i < n; ++i) {
+            const int v = is_int ? INTEGER_ELT(data, i) : LOGICAL_ELT(data, i);
+            if (v == NA_INTEGER) n_na += 1; else add(v);
+        }
+        break;
+    }
+    default:
+        stop("range_na_ro: 'data' must be a double, integer or logical vector");
+    }
+    return NumericVector::create(lo, hi, n_na);
 }

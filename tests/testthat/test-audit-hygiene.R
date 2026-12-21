@@ -2,10 +2,13 @@
 
 test_that("no S4 method signature, class or top-level function is defined twice in R/ (HEALTH-11)", {
   rdir <- test_path("..", "..", "R")
-  skip_if_not(dir.exists(rdir), "package sources not available")
+  # covr runs the tests from inside the installed package, whose R/ directory
+  # exists but holds the lazy-load database rather than source files.
+  files <- list.files(rdir, pattern = "[.]R$", full.names = TRUE)
+  skip_if(length(files) == 0L, "package sources not available")
   norm <- function(x) gsub("[[:space:]]+", "", paste(deparse(x), collapse = ""))
   seen <- list()
-  for (f in list.files(rdir, pattern = "[.]R$", full.names = TRUE)) {
+  for (f in files) {
     for (e in as.list(parse(f, keep.source = FALSE))) {
       key <- NULL
       if (is.call(e) && (identical(e[[1]], as.name("<-")) || identical(e[[1]], as.name("="))) &&
@@ -26,6 +29,7 @@ test_that("no S4 method signature, class or top-level function is defined twice 
       if (!is.null(key)) seen[[key]] <- c(seen[[key]], basename(f))
     }
   }
+  expect_gt(length(seen), 0L)
   dups <- seen[lengths(seen) > 1]
   expect_equal(names(dups), character(0),
                info = paste(names(dups), vapply(dups, paste, "", collapse = ", "), sep = ": "))
