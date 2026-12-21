@@ -6,22 +6,40 @@
 \alias{grid_to_grid,matrix,matrix-method}
 \title{Generic function to convert voxel coordinates in the reference space (LPI) to native array space.}
 \usage{
-grid_to_grid(x, vox)
+grid_to_grid(x, vox, ...)
 
-\S4method{grid_to_grid}{NeuroSpace,matrix}(x, vox)
+\S4method{grid_to_grid}{NeuroSpace,matrix}(x, vox, ...)
 
-\S4method{grid_to_grid}{matrix,matrix}(x, vox)
+\S4method{grid_to_grid}{matrix,matrix}(x, vox, dims = NULL, ...)
 }
 \arguments{
-\item{x}{the object}
+\item{x}{the object: a \code{NeuroSpace}, or a square matrix whose leading
+block is a signed permutation applied as \code{vox \%*\% x} (row-vector
+convention)}
 
-\item{vox}{a matrix of LPI voxel coordinates}
+\item{vox}{a matrix of voxel coordinates, one point per row (LPI coordinates
+for the \code{NeuroSpace} method)}
+
+\item{...}{additional arguments passed to methods}
+
+\item{dims}{For the matrix method, the dimensions of the input grid (the
+grid \code{vox} indexes). Required when the transform flips an axis, since
+a flipped output axis is offset by the size of the input axis that feeds it.}
 }
 \value{
 A numeric \code{matrix} of native voxel coordinates.
 }
 \description{
 Generic function to convert voxel coordinates in the reference space (LPI) to native array space.
+}
+\details{
+The two methods use different conventions. The \code{NeuroSpace} method
+applies the signed axis permutation of \code{inverse_trans(x)} in column
+convention, \code{tx \%*\% t(vox)}, and offsets each flipped native axis by
+its size in \code{x}. The matrix method uses row convention,
+\code{vox \%*\% x[1:n, 1:n]}, ignores the translation column, and takes the
+flip offsets from \code{dims}. Entries of the matrix within 1e-6 of -1, 0
+or 1 are rounded to those values.
 }
 \examples{
 # Create a simple 3D volume in LPI orientation

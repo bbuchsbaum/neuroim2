@@ -584,8 +584,16 @@ setGeneric(name="split_scale", def=function(x, f, center, scale) standardGeneric
 #'
 #' @details If 'FUN' is supplied, it must take a vector and return a single scalar value. If it returns more than one value, an error will occur.
 #'
-#' If 'x' is a NeuroVec instance, voxels (dimensions 1:3) are treated as columns and time-series (dimension 4) as rows.
-#' The summary function is then applied to groups of voxels. However, if the goal is to apply a function to groups of time-points.
+#' If 'x' is a NeuroVec instance, the length of 'fac' selects the grouping. When it equals the number of voxels
+#' (\code{prod(dim(x)[1:3])}), each group of voxels is summarized at every time point and the result has one row per
+#' level and one column per time point. When it equals the number of volumes (\code{dim(x)[4]}), each group of time
+#' points is summarized for every voxel and the result has one row per level and one column per voxel.
+#' If the number of voxels equals the number of volumes, the length of 'fac' fits both; voxel grouping takes
+#' precedence and a warning names the ambiguity.
+#'
+#' Without 'FUN', the mean of each group is computed as the group sum over the group size, which gives the same
+#' values as \code{mean} (missing values propagate, an empty factor level gives \code{NaN}, and \code{NA}
+#' factor entries are dropped).
 #'
 #' @export
 #' @examples
@@ -1037,8 +1045,12 @@ setGeneric(name="grid_to_coord",   def=function(x, coords) standardGeneric("grid
 
 #' Generic function to convert voxel coordinates in the reference space (LPI) to native array space.
 #'
-#' @param x the object
-#' @param vox a matrix of LPI voxel coordinates
+#' @param x the object: a \code{NeuroSpace}, or a square matrix whose leading
+#'   block is a signed permutation applied as \code{vox \%*\% x} (row-vector
+#'   convention)
+#' @param vox a matrix of voxel coordinates, one point per row (LPI coordinates
+#'   for the \code{NeuroSpace} method)
+#' @param ... additional arguments passed to methods
 #' @return A numeric \code{matrix} of native voxel coordinates.
 #' @export
 #' @examples
@@ -1053,7 +1065,7 @@ setGeneric(name="grid_to_coord",   def=function(x, coords) standardGeneric("grid
 #' new_coords <- grid_to_grid(space_ras, voxel_coords)
 #' print(new_coords)
 #' @rdname grid_to_grid-methods
-setGeneric(name="grid_to_grid",   def=function(x, vox) standardGeneric("grid_to_grid"))
+setGeneric(name="grid_to_grid",   def=function(x, vox, ...) standardGeneric("grid_to_grid"))
 
 
 #' Generic function to convert N-dimensional grid coordinates to 1D indices

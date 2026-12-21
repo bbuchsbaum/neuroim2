@@ -547,7 +547,8 @@ read_vol_list <- function(file_names, mask=NULL) {
 	meta_info <- lapply(file_names, read_header)
 
 	dims <- do.call(rbind, lapply(meta_info, dim))
-	if (!all(map_lgl(1:nrow(dims), function(i) all.equal(dims[1,], dims[i,])))) {
+	# all.equal() returns a string on mismatch, so wrap it in isTRUE().
+	if (!all(map_lgl(1:nrow(dims), function(i) isTRUE(all.equal(dims[1,], dims[i,]))))) {
 		stop("list of volumes must all have same dimensions")
 	}
 

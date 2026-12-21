@@ -353,3 +353,13 @@ test_that("OrientationList3D is a named list of AxisSet3D", {
   expect_true(is.list(OrientationList3D))
   expect_true(all(vapply(OrientationList3D, is, logical(1), "AxisSet3D")))
 })
+
+test_that("matchAnatomy3D names the axes when no orientation matches", {
+  # The error path previously failed while building its own message
+  # ("no method for coercing this S4 class to a vector").
+  expect_error(
+    neuroim2:::matchAnatomy3D(LEFT_RIGHT, LEFT_RIGHT, POST_ANT),
+    "axes: Left-to-Right, Left-to-Right, Posterior-to-Anterior",
+    fixed = TRUE
+  )
+})

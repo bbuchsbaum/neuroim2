@@ -51,3 +51,17 @@ test_that("plot_montage works with downsample > 1", {
   p <- plot_montage(vol, downsample = 2L, zlevels = c(5L, 10L))
   expect_s3_class(p, "gg")
 })
+
+# ---- argument validation (salvaged from PR #70) ----
+
+test_that("plot_montage rejects invalid label_size and n_slices", {
+  vol <- make_vol(c(6L, 6L, 6L))
+  expect_error(plot_montage(vol, label_size = 0), "label_size.*positive")
+  expect_error(plot_montage(vol, n_slices = 0), "n_slices.*positive whole")
+})
+
+test_that("plot_checkerboard rejects labels that are not length 2", {
+  bg <- make_vol(c(8L, 8L, 8L))
+  expect_error(plot_checkerboard(bg, bg, zlevels = 3L, labels = c("a", "b", "c")),
+               "labels.*length 2")
+})

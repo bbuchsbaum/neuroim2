@@ -426,7 +426,7 @@ matchAnatomy3D <- function(axis1, axis2, axis3) {
 	}
 
 	stop("did not find legal matching anatomical orientation for axes: ",
-			axis1, axis2, axis3)
+			axis1@axis, ", ", axis2@axis, ", ", axis3@axis)
 
 }
 

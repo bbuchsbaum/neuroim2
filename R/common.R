@@ -447,7 +447,26 @@ setMethod(f="split_reduce", signature=signature(x = "matrix", fac="integer", FUN
 #' @rdname split_reduce-methods
 setMethod(f="split_reduce", signature=signature(x = "matrix", fac="factor", FUN="missing"),
           def=function(x, fac) {
-            split_reduce(x, fac, mean)
+            if (length(fac) != nrow(x)) {
+              stop(paste("x must be same length as split variable"))
+            }
+            # Group means as group sums over group sizes: the same values as
+            # apply(x[group, ], 2, mean) (NA, NaN and Inf propagate alike, an
+            # empty level gives NaN, NA factor entries are dropped) without a
+            # function call per column.
+            keep <- !is.na(fac)
+            g <- as.integer(fac)[keep]
+            xk <- if (all(keep)) x else x[keep, , drop = FALSE]
+            if (!is.double(xk)) storage.mode(xk) <- "double"
+            nlev <- nlevels(fac)
+            sums <- matrix(0, nlev, ncol(x))
+            if (length(g)) {
+              s <- rowsum(xk, g, reorder = TRUE)
+              sums[as.integer(rownames(s)), ] <- s
+            }
+            out <- sums / tabulate(g, nbins = nlev)
+            dimnames(out) <- list(levels(fac), colnames(x))
+            out
           })
 
 
@@ -469,17 +488,31 @@ setMethod(f="split_reduce", signature=signature(x = "matrix", fac="factor", FUN=
           })
 
 
+#' @keywords internal
+#' @noRd
+.split_reduce_by_voxel <- function(x, fac) {
+  nvox <- prod(dim(x)[1:3])
+  ntime <- dim(x)[4]
+  if (length(fac) == nvox) {
+    if (nvox == ntime) {
+      cli::cli_warn(c(
+        "{.arg fac} has length {length(fac)}, which is both the number of voxels and the number of volumes; this is ambiguous.",
+        "i" = "Grouping by voxel, which takes precedence."
+      ))
+    }
+    TRUE
+  } else if (length(fac) == ntime) {
+    FALSE
+  } else {
+    stop("length of 'fac' must be equal to number of voxels or to number of volumes")
+  }
+}
+
 #' @export
 #' @rdname split_reduce-methods
 setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FUN="function"),
           def=function(x, fac, FUN) {
-            split_by_voxel <- if (length(fac) == prod(dim(x)[1:3])) {
-              TRUE
-            } else if (length(fac) == dim(x)[4]) {
-              FALSE
-            } else {
-              stop("length of 'fac' must be equal to number of voxels or to number of volumes")
-            }
+            split_by_voxel <- .split_reduce_by_voxel(x, fac)
 
             if (split_by_voxel) {
               ind <- split(seq_along(fac), fac)
@@ -492,7 +525,9 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
               row.names(out) <- levels(fac)
               out
             } else {
-              m <- as.matrix(x)
+              # as.matrix() is voxels x time; the matrix method splits rows,
+              # so hand it time x voxels.
+              m <- t(as.matrix(x))
               callGeneric(m, fac, FUN)
             }
           })
@@ -502,13 +537,7 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
 #' @rdname split_reduce-methods
 setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FUN="missing"),
           def=function(x, fac, FUN) {
-            split_by_voxel <- if (length(fac) == prod(dim(x)[1:3])) {
-              TRUE
-            } else if (length(fac) == dim(x)[4]) {
-              FALSE
-            } else {
-              stop("length of 'fac' must be equal to number of voxels or to number of volumes")
-            }
+            split_by_voxel <- .split_reduce_by_voxel(x, fac)
 
             if (split_by_voxel) {
               ind <- split(seq_along(fac), fac)
@@ -519,7 +548,7 @@ setMethod(f="split_reduce", signature=signature(x = "NeuroVec", fac="factor", FU
               row.names(out) <- levels(fac)
               out
             } else {
-              m <- as.matrix(x)
+              m <- t(as.matrix(x))
               callGeneric(m, fac)
             }
           })
