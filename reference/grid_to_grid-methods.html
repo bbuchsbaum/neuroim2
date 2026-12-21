@@ -41,13 +41,13 @@
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">grid_to_grid</span><span class="op">(</span><span class="va">x</span>, <span class="va">vox</span><span class="op">)</span></span>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">grid_to_grid</span><span class="op">(</span><span class="va">x</span>, <span class="va">vox</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'NeuroSpace,matrix'</span></span>
-<span><span class="fu">grid_to_grid</span><span class="op">(</span><span class="va">x</span>, <span class="va">vox</span><span class="op">)</span></span>
+<span><span class="fu">grid_to_grid</span><span class="op">(</span><span class="va">x</span>, <span class="va">vox</span>, <span class="va">...</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># S4 method for class 'matrix,matrix'</span></span>
-<span><span class="fu">grid_to_grid</span><span class="op">(</span><span class="va">x</span>, <span class="va">vox</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu">grid_to_grid</span><span class="op">(</span><span class="va">x</span>, <span class="va">vox</span>, dims <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -55,16 +55,39 @@
 
 
 <dl><dt id="arg-x">x<a class="anchor" aria-label="anchor" href="#arg-x"></a></dt>
-<dd><p>the object</p></dd>
+<dd><p>the object: a <code>NeuroSpace</code>, or a square matrix whose leading
+block is a signed permutation applied as <code>vox %*% x</code> (row-vector
+convention)</p></dd>
 
 
 <dt id="arg-vox">vox<a class="anchor" aria-label="anchor" href="#arg-vox"></a></dt>
-<dd><p>a matrix of LPI voxel coordinates</p></dd>
+<dd><p>a matrix of voxel coordinates, one point per row (LPI coordinates
+for the <code>NeuroSpace</code> method)</p></dd>
+
+
+<dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
+<dd><p>additional arguments passed to methods</p></dd>
+
+
+<dt id="arg-dims">dims<a class="anchor" aria-label="anchor" href="#arg-dims"></a></dt>
+<dd><p>For the matrix method, the dimensions of the input grid (the
+grid <code>vox</code> indexes). Required when the transform flips an axis, since
+a flipped output axis is offset by the size of the input axis that feeds it.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A numeric <code>matrix</code> of native voxel coordinates.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>The two methods use different conventions. The <code>NeuroSpace</code> method
+applies the signed axis permutation of <code>inverse_trans(x)</code> in column
+convention, <code>tx %*% t(vox)</code>, and offsets each flipped native axis by
+its size in <code>x</code>. The matrix method uses row convention,
+<code>vox %*% x[1:n, 1:n]</code>, ignores the translation column, and takes the
+flip offsets from <code>dims</code>. Entries of the matrix within 1e-6 of -1, 0
+or 1 are rounded to those values.</p>
     </div>
 
     <div class="section level2">

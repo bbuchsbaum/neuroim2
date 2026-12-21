@@ -10,6 +10,9 @@ indices(x)
 # S4 method for class 'IndexLookupVol'
 indices(x)
 
+# S4 method for class 'ROIVol'
+indices(x)
+
 # S4 method for class 'ROIVec'
 indices(x)
 
