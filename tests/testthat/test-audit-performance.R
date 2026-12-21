@@ -444,3 +444,44 @@ test_that("show(<DenseNeuroVol>) allocates nothing of the volume's size", {
   vol <- NeuroVol(array(stats::rnorm(prod(d)), d), NeuroSpace(d))
   expect_identical(n_big_allocs(utils::capture.output(show(vol)), 4 * prod(d)), 0L)
 })
+
+# ---------------------------------------------------------------------------
+# From R 4.6 the kernels read a shared image element by element, or in staged
+# blocks, instead of through a pointer (src/ro_double.h). Both routes must give
+# what a plain array gives.
+# ---------------------------------------------------------------------------
+
+test_that("kernels give the same result for a shared image as for a plain array", {
+  set.seed(11)
+  d <- c(7L, 6L, 5L, 35L) # more volumes than two staged blocks of 16
+  a <- array(stats::rnorm(prod(d)), d)
+  vec <- DenseNeuroVec(a, NeuroSpace(d))
+  plain <- function() a + 0 # freshly allocated, so read through a pointer
+  sp <- c(1, 1, 1)
+  mask <- sort(sample(prod(d[1:3]), 120))
+
+  for (norm in c(TRUE, FALSE)) for (full in c(TRUE, FALSE)) {
+    idx <- if (full) integer(0) else mask
+    blurred <- neuroim2:::gaussian_blur_sep_4d_cpp(vec@.Data, idx, 2L, 2, sp, norm, full)
+    expect_identical(blurred,
+      neuroim2:::gaussian_blur_sep_4d_cpp(plain(), idx, 2L, 2, sp, norm, full))
+    vol <- NeuroVol(a[, , , 35], NeuroSpace(d[1:3]))
+    one <- neuroim2:::gaussian_blur_sep_cpp(vol@.Data, idx, 2L, 2, sp, norm, full)
+    expect_identical(one, blurred[, , , 35])
+  }
+
+  crd <- rbind(c(1L, 1L, 1L), c(7L, 6L, 5L), c(3L, 2L, 4L))
+  expect_identical(series(vec, crd), apply(crd, 1, function(v) a[v[1], v[2], v[3], ]))
+  M <- matrix(a, ncol = d[4])
+  expect_identical(neuroim2:::series_gather_sparse(M, c(3L, 0L, 35L)),
+                   cbind(M[, 3], 0, M[, 35]))
+})
+
+test_that("range_na_ro() gives the range and missing count of every storage type", {
+  f <- neuroim2:::range_na_ro
+  expect_identical(f(c(2, NA, NaN, -Inf, 7)), c(-Inf, 7, 2))
+  expect_identical(f(c(5L, NA, -3L)), c(-3, 5, 1))
+  expect_identical(f(c(TRUE, NA, FALSE)), c(0, 1, 1))
+  expect_identical(f(c(NA_real_, NaN)), c(Inf, -Inf, 2))
+  expect_error(f("a"), "double, integer or logical")
+})

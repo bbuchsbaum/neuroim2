@@ -1,5 +1,12 @@
 # neuroim2 0.19.2.9000
 
+* On R 4.6 and later, `mean()`, `series()`, `gaussian_blur()`, `write_vec()`
+  and `show()` no longer copy the whole dense image. R 4.6 changed read-only
+  access to shared vectors so that it duplicates them; these functions now
+  read the shared image without triggering that. Results are unchanged. The
+  in-place read is slower than the copy it avoids, by roughly 0.1 s per
+  200 MB of image for `gaussian_blur()` and `write_vec()`. Nothing changes on
+  R 4.5 and earlier.
 * Every 4-D class now supports what `DenseNeuroVec` did (audit of
   2026-12-20). `MappedNeuroVec`, `FileBackedNeuroVec`, `BigNeuroVec`,
   `NeuroVecSeq` and `SparseNeuroVec` take arithmetic with numbers and with

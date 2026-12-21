@@ -39,10 +39,12 @@
 #if defined(__clang__)
 #  pragma clang diagnostic pop
 #endif
+#include <algorithm>
 #include <memory>
 #include <climits>
 #include <cstring>
 #include <vector>
+#include "ro_double.h"
 
 using namespace Rcpp;
 
@@ -186,9 +188,10 @@ double* separable3(const double* src, double* a, double* b,
 } // anonymous namespace
 
 // Read-only view of the image argument. A double array is read through
-// REAL_RO(): `x@.Data` on a dense image is an ALTREP wrapper that shares the
-// payload, and the writable pointer an Rcpp NumericVector parameter asks for
-// makes R duplicate the whole image first (audit 2026-12-20, PERF-10). Any
+// RoDoubles (ro_double.h): `x@.Data` on a dense image is an ALTREP wrapper that
+// shares the payload, and the writable pointer an Rcpp NumericVector parameter
+// asks for makes R duplicate the whole image first (audit 2026-12-20, PERF-10);
+// from R 4.6 a read-only pointer does the same. Any
 // other type is coerced exactly as the NumericVector parameter used to.
 static RObject as_double_ro(SEXP x) {
     if (TYPEOF(x) == REALSXP) return RObject(x);
@@ -225,7 +228,7 @@ NumericVector gaussian_blur_sep_cpp(SEXP arr_in, IntegerVector mask_idx,
     const std::vector<double> kz = axis_kernel(window, sigma, spacing[2]);
 
     const R_xlen_t nm = mask_idx.size();
-    const double* ap = REAL_RO(arr);
+    const RoDoubles in(arr);
 
     NumericVector out(nvox);
     out.attr("dim") = dims;
@@ -237,11 +240,13 @@ NumericVector gaussian_blur_sep_cpp(SEXP arr_in, IntegerVector mask_idx,
     std::unique_ptr<double[]> bufA_(new double[nvox]), bufB_(new double[nvox]);
     double* bufA = bufA_.get();
     double* bufB = bufB_.get();
+    // Where the input cannot be read in place it is staged in bufB, which is
+    // free until the y pass -- by then the x pass has consumed the input.
 
     if (!normalize) {
         // Legacy path: a plain zero-padded convolution of the input, written
         // only at mask positions. Out-of-mask values are read, as before.
-        const double* res = separable3(ap, bufA, bufB,
+        const double* res = separable3(in.block(0, nvox, bufB), bufA, bufB,
                                        d0, d1, d2, kx, ky, kz, window);
         if (full_mask) {
             std::memcpy(op, res, (size_t) nvox * sizeof(double));
@@ -286,7 +291,7 @@ NumericVector gaussian_blur_sep_cpp(SEXP arr_in, IntegerVector mask_idx,
         const std::vector<double> cy = edge_factor(d1, ky, window);
         const std::vector<double> cz = edge_factor(d2, kz, window);
 
-        const double* num = separable3(ap, bufA, bufB, d0, d1, d2, kx, ky, kz, window);
+        const double* num = separable3(in.block(0, nvox, bufB), bufA, bufB, d0, d1, d2, kx, ky, kz, window);
         const R_xlen_t slice = (R_xlen_t) d0 * d1;
         for (int z = 0; z < d2; z++) {
             for (int y = 0; y < d1; y++) {
@@ -311,7 +316,7 @@ NumericVector gaussian_blur_sep_cpp(SEXP arr_in, IntegerVector mask_idx,
     pass_z(bufA, denom, d0, d1, d2, kz, window);
 
     // blur(y), landing in bufA. Again the masking happens inside the x pass.
-    pass_x_masked(ap, in_mask.data(), bufA, d0, d1, d2, kx, window);
+    pass_x_masked(in.block(0, nvox, bufB), in_mask.data(), bufA, d0, d1, d2, kx, window);
     pass_y(bufA, bufB, d0, d1, d2, ky, window);
     pass_z(bufB, bufA, d0, d1, d2, kz, window);
     const double* num = bufA;
@@ -500,7 +505,22 @@ NumericVector gaussian_blur_sep_4d_cpp(SEXP arr_in, IntegerVector mask_idx,
     NumericVector out((R_xlen_t) P.nvox * d3);
     out.attr("dim") = dims;
 
-    Blur4DWorker worker(REAL_RO(arr), REAL(out), P);
-    RcppParallel::parallelFor(0, (std::size_t) d3, worker);
+    const RoDoubles in(arr);
+    if (in.direct()) {
+        Blur4DWorker worker(in.block(0, 0, nullptr), REAL(out), P);
+        RcppParallel::parallelFor(0, (std::size_t) d3, worker);
+        return out;
+    }
+    // The workers must not call the R API, so where the input cannot be read
+    // in place the main thread stages a few volumes at a time for them.
+    const int STAGE_VOLS = std::min(16, d3);
+    std::unique_ptr<double[]> stage(new double[P.nvox * STAGE_VOLS]);
+    for (int t0 = 0; t0 < d3; t0 += STAGE_VOLS) {
+        const int nt = std::min(STAGE_VOLS, d3 - t0);
+        const R_xlen_t off = (R_xlen_t) t0 * P.nvox;
+        Blur4DWorker worker(in.block(off, nt * P.nvox, stage.get()), REAL(out) + off, P);
+        RcppParallel::parallelFor(0, (std::size_t) nt, worker);
+        Rcpp::checkUserInterrupt();
+    }
     return out;
 }
