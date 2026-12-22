@@ -1,4 +1,4 @@
-# neuroim2 0.19.2.9000
+# neuroim2 0.20.0
 
 * `split_reduce(<NeuroVec>, fac)` with one factor element per volume
   (grouping time points) always failed with "x must be same length as split
@@ -592,6 +592,11 @@ earlier versions returned.
   while the windows are in increasing id order, so with
   `label_map = list(B = 20, A = 10)` the window called "A" held cluster 20.
   Affected: results looked up by name for a `label_map` not sorted by id.
+
+# neuroim2 0.19.2
+
+* The tests for invalid NIfTI headers now accept line breaks in the error
+  messages. This fixes the failures on CRAN's macOS checks.
 
 # neuroim2 0.19.1
 
