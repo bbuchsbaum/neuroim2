@@ -120,6 +120,7 @@ test_that("NeuroHyperVec matrix constructors reject invalid inputs", {
 # ---------------------------------------------------------------------------
 
 test_that("as_mmap writes dense NeuroVec to tempfile .nii MappedNeuroVec", {
+  skip_if_not_installed("mmap")
   set.seed(11)
   vec <- make_vec(c(4L, 4L, 3L), ntime = 2L)
   tmp <- tempfile(fileext = ".nii")
@@ -136,6 +137,7 @@ test_that("as_mmap writes dense NeuroVec to tempfile .nii MappedNeuroVec", {
 })
 
 test_that("as_mmap overwrite and .gz rejection edges", {
+  skip_if_not_installed("mmap")
   set.seed(12)
   vec <- make_vec(c(3L, 3L, 2L), ntime = 2L)
   tmp <- tempfile(fileext = ".nii")
@@ -302,6 +304,8 @@ test_that("read_vol_list errors when volume dimensions disagree", {
 # ---------------------------------------------------------------------------
 
 test_that("read_vec mmap succeeds; mmap+indices and bigvec-without-mask error", {
+  skip_if_not_installed("mmap")
+  skip_if_not_installed("bigstatsr")
   set.seed(51)
   vec <- make_vec(c(4L, 4L, 3L), ntime = 2L)
   vf <- tempfile(fileext = ".nii")

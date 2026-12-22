@@ -55,6 +55,7 @@ test_that("plot_montage works with downsample > 1", {
 # ---- argument validation (salvaged from PR #70) ----
 
 test_that("plot_montage rejects invalid label_size and n_slices", {
+  skip_if_not_installed("patchwork")
   vol <- make_vol(c(6L, 6L, 6L))
   expect_error(plot_montage(vol, label_size = 0), "label_size.*positive")
   expect_error(plot_montage(vol, n_slices = 0), "n_slices.*positive whole")
