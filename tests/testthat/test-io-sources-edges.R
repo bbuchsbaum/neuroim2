@@ -67,6 +67,7 @@ test_that("MappedNeuroVecSource loads file-backed volumes", {
   path <- system.file("extdata", "global_mask_v4.nii", package = "neuroim2")
   src <- MappedNeuroVecSource(path)
   expect_s4_class(src, "MappedNeuroVecSource")
+  skip_if_not_installed("mmap")
   mv <- load_data(src)
   expect_s4_class(mv, "MappedNeuroVec")
   expect_equal(dim(mv)[1:3], dim(read_vol(path)))
@@ -139,15 +140,17 @@ test_that("as_mmap FileBackedNeuroVec and coerce MetaInfo to NIFTIMetaInfo", {
   path <- system.file("extdata", "global_mask_v4.nii", package = "neuroim2")
   fb <- FileBackedNeuroVec(path)
   expect_s4_class(fb, "FileBackedNeuroVec")
-  mm <- as_mmap(fb)
-  expect_s4_class(mm, "MappedNeuroVec")
-  expect_equal(as.array(mm), as.array(fb), ignore_attr = TRUE)
 
   meta <- read_header(path)
   nifti_meta <- as(meta, "NIFTIMetaInfo")
   expect_s4_class(nifti_meta, "NIFTIMetaInfo")
   expect_equal(dim(nifti_meta), dim(meta))
   expect_equal(trans(nifti_meta), trans(meta))
+
+  skip_if_not_installed("mmap")
+  mm <- as_mmap(fb)
+  expect_s4_class(mm, "MappedNeuroVec")
+  expect_equal(as.array(mm), as.array(fb), ignore_attr = TRUE)
 })
 
 

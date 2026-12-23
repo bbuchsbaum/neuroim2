@@ -109,6 +109,7 @@ test_that("as.matrix NeuroVec method and vectors(MappedNeuroVec) work", {
   expect_equal(dim(mat), c(prod(dim(vec)[1:3]), dim(vec)[4]))
   expect_equal(mat[1, ], as.numeric(vec[1, 1, 1, ]))
 
+  skip_if_not_installed("mmap")
   tmp <- tempfile(fileext = ".nii")
   on.exit(unlink(tmp), add = TRUE)
   write_vec(vec, tmp)
