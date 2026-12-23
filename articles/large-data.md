@@ -123,17 +123,17 @@ timings <- rbind(
 
 signif(timings, 2)
 #>            volumes series
-#> dense       0.0012  5e-05
+#> dense       0.0014  5e-05
 #> sparse      0.0014  5e-05
-#> mapped      0.0034  5e-05
-#> filebacked  0.0042  2e-04
+#> mapped      0.0035  1e-04
+#> filebacked  0.0044  2e-04
 ```
 
 ``` r
 
 round(timings["filebacked", "series"] / timings[c("dense", "sparse", "mapped"), "series"])
 #>  dense sparse mapped 
-#>      4      4      4
+#>      4      4      2
 ```
 
 Seconds per call, and the ratio is computed rather than quoted, so it
