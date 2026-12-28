@@ -1,5 +1,6 @@
 # neuroim2 0.20.0
 
+* `DESCRIPTION` now names zlib in `SystemRequirements`.
 * `split_reduce(<NeuroVec>, fac)` with one factor element per volume
   (grouping time points) always failed with "x must be same length as split
   variable". It now returns one row per level and one column per voxel, the
