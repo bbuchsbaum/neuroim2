@@ -19,6 +19,7 @@ Description: A collection of data structures and methods for handling volumetric
     to fMRI analysis can be found in Poldrack et al. (2024, "Handbook of functional MRI data analysis",
     <ISBN:9781108795760>). 
 License: MIT + file LICENSE
+SystemRequirements: zlib
 Encoding: UTF-8
 VignetteBuilder: knitr, rmarkdown
 Depends:
